@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - '.github/workflows/build-sdk-matrix.yml'
+      - '.github/workflows/publish-multiarch-release.yml'
       - 'package/openrung-client/**'
       - 'package/luci-app-openrung/**'
       - 'DISTRIBUTION-NOTICE-ADDENDUM.md'
