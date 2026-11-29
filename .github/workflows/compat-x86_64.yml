@@ -249,11 +249,11 @@ jobs:
           echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "${GITHUB_ENV}"
 
       - name: 编译 OpenRung Linux amd64 客户端
+        working-directory: upstream
         env:
           CGO_ENABLED: "0"
           GOOS: linux
           GOARCH: amd64
-        working-directory: upstream
         run: |
           set -eux
           go build -trimpath -tags 'with_utls,with_external_windivert' \
@@ -285,8 +285,7 @@ jobs:
           CONFIG_PACKAGE_luci-app-openrung=m
           CONFIG_PACKAGE_luci-base=m
           EOF
-          # This is a package-only build. Keep KWRT's device/kernel options
-          # out of the package config; the target is explicitly x86_64 above.
+          # Package-only build: omit firmware-specific kernel/image options.
           make defconfig
           grep -E '^CONFIG_TARGET_x86(_64)?=y$' .config
           grep -E '^CONFIG_PACKAGE_(openrung-client|luci-app-openrung|luci-base)=m$' .config
@@ -299,128 +298,7 @@ jobs:
         run: |
           set -eux
           cd firmware
-          # Bootstrap the native host tools and x86_64 target toolchain first.
-          # A package-only build on a fresh source tree otherwise misses host
-          # binaries (openssl/libdeflate-gzip) and target libc staging files.
-          make -j2 tools/install
-          make -j2 toolchain/install
-          make package/openrung-client/compile package/luci-app-openrung/compile \
-            -j2 V=s
-
-          cd "${GITHUB_WORKSPACE}"
-          mkdir -p dist
-          client="$(find firmware/bin/packages -type f \
-            \( -name 'openrung-client*.apk' -o -name 'openrung-client*.ipk' \) \
-            -print -quit)"
-          luci="$(find firmware/bin/packages -type f \
-            \( -name 'luci-app-openrung*.apk' -o -name 'luci-app-openrung*.ipk' \) \
-            -print -quit)"
-          test -n "${client}"
-          test -n "${luci}"
-
-          client_ext="${client##*.}"
-          luci_ext="${luci##*.}"
-          test "${client_ext}" = "${luci_ext}"
-          cp "${client}" "dist/openrung-client_x86_64.${client_ext}"
-          cp "${luci}" "dist/luci-app-openrung_all.${luci_ext}"
-          cp LICENSE dist/PACKAGING-LICENSE
-          cp upstream/LICENSE dist/OPENRUNG-UPSTREAM-LICENSE
-          cp upstream/THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
-          cat > dist/BUILD-INFO.txt <<EOF
-          Firmware: ${FIRMWARE_ID}
-          Firmware source: https://github.com/${SOURCE_REPO}
-          Firmware branch: ${SOURCE_REF}
-          Firmware commit: ${FIRMWARE_COMMIT}
-          Architecture: x86_64
-          Package format: ${client_ext}
-          Packaging commit: ${GITHUB_SHA}
-          OpenRung upstream commit: ${OPENRUNG_COMMIT}
-          KWRT overlay commit: ${KWRT_OVERLAY_COMMIT:-not-applicable}
-          Build method: native firmware source tree, host tools and target toolchain
-          EOF
-          (cd dist && sha256sum "openrung-client_x86_64.${client_ext}" \
-            "luci-app-openrung_all.${luci_ext}" > SHA256SUMS)
-          test -s "dist/openrung-client_x86_64.${client_ext}"
-          test -s "dist/luci-app-openrung_all.${luci_ext}"
-          ls -lah dist
-
-      - name: 上传独立构建产物
-        uses: actions/upload-artifact@v4
-        with:
-          name: openrung-${{ matrix.id }}-x86_64
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 30
- kwrt-overlay/devices/x86_64/.config
-          echo "KWRT_OVERLAY_COMMIT=$(git -C kwrt-overlay rev-parse HEAD)" >> "${GITHUB_ENV}"
-
-      - name: 检出 OpenRung 上游源码
-        env:
-          INPUT_REF: ${{ inputs.openrung_ref }}
-        run: |
-          set -eux
-          ref="${INPUT_REF:-main}"
-          git clone --filter=blob:none https://github.com/openrung/openrung.git upstream
-          git -C upstream fetch --depth 1 origin "${ref}"
-          git -C upstream checkout --detach FETCH_HEAD
-          echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "${GITHUB_ENV}"
-
-      - name: 编译 OpenRung Linux amd64 客户端
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: amd64
-        working-directory: upstream
-        run: |
-          set -eux
-          go build -trimpath -tags 'with_utls,with_external_windivert' \
-            -ldflags='-s -w' -o ../openrung-client.bin ./cmd/client
-          test -s ../openrung-client.bin
-
-      - name: 准备固件源码 feeds 和 OpenRung 软件包
-        run: |
-          set -eux
-          cd firmware
-          ./scripts/feeds update luci
-          ./scripts/feeds install -p luci luci-base
-
-          mkdir -p package/openrung-client/files
-          cp ../package/openrung-client/Makefile package/openrung-client/Makefile
-          cp ../package/openrung-client/openrung-client-wrapper \
-            ../package/openrung-client/openrung.config \
-            ../package/openrung-client/openrung.init \
-            ../openrung-client.bin ../upstream/LICENSE \
-            ../upstream/THIRD_PARTY_NOTICES.md ../COPYRIGHT.md \
-            package/openrung-client/files/
-          cp -a ../package/luci-app-openrung package/
-          cp ../LICENSE ../COPYRIGHT.md ../DISTRIBUTION-NOTICE-ADDENDUM.md .
-
-          cat > .config <<'EOF'
-          CONFIG_TARGET_x86=y
-          CONFIG_TARGET_x86_64=y
-          CONFIG_PACKAGE_openrung-client=m
-          CONFIG_PACKAGE_luci-app-openrung=m
-          CONFIG_PACKAGE_luci-base=m
-          EOF
-          if [ -s kwrt-x86_64.config ]; then
-            cat kwrt-x86_64.config >> .config
-          fi
-          make defconfig
-          grep -E '^CONFIG_TARGET_x86(_64)?=y$' .config
-          grep -E '^CONFIG_PACKAGE_(openrung-client|luci-app-openrung|luci-base)=m$' .config
-
-      - name: 使用固件自己的工具链编译 APK/IPK
-        env:
-          FIRMWARE_ID: ${{ matrix.id }}
-          SOURCE_REPO: ${{ matrix.source_repo }}
-          SOURCE_REF: ${{ matrix.source_ref }}
-        run: |
-          set -eux
-          cd firmware
-          # Bootstrap the native host tools and x86_64 target toolchain first.
-          # A package-only build on a fresh source tree otherwise misses host
-          # binaries (openssl/libdeflate-gzip) and target libc staging files.
-          make -j2 download
+          # Build host tools and the x86_64 target toolchain before packages.
           make -j2 tools/install
           make -j2 toolchain/install
           make package/openrung-client/compile package/luci-app-openrung/compile \
