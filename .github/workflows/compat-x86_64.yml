@@ -21,7 +21,7 @@ on:
         default: "main"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: x86_64-compat-${{ github.ref }}-${{ github.sha }}
@@ -385,9 +385,14 @@ jobs:
           for family in "${!sources[@]}"; do
             src="artifacts/${sources[$family]}"
             test -d "$src"
-            client="$(find "$src" -maxdepth 1 -type f \( -name 'openrung-client_x86_64.apk' -o -name 'openrung-client_x86_64.ipk' \) -print -quit)"
-            luci="$(find "$src" -maxdepth 1 -type f \( -name 'luci-app-openrung_all.apk' -o -name 'luci-app-openrung_all.ipk' \) -print -quit)"
-            test -n "$client" && test -n "$luci"
+            echo "检查构建产物：$src"
+            find "$src" -type f -maxdepth 3 -printf '%P\n' | sort
+            client="$(find "$src" -type f \( -name 'openrung-client_x86_64.apk' -o -name 'openrung-client_x86_64.ipk' -o -name 'openrung-client*.apk' -o -name 'openrung-client*.ipk' \) ! -name '*.sha256' -print -quit)"
+            luci="$(find "$src" -type f \( -name 'luci-app-openrung_all.apk' -o -name 'luci-app-openrung_all.ipk' -o -name 'luci-app-openrung*.apk' -o -name 'luci-app-openrung*.ipk' \) ! -name '*.sha256' -print -quit)"
+            if [ -z "$client" ] || [ -z "$luci" ]; then
+              echo "::error::缺少 $family 的客户端或 LuCI 安装包"
+              exit 1
+            fi
             test "${client##*.}" = "${luci##*.}"
             ext="${client##*.}"
             cp "$client" "dist/openrung-client-${family}.$ext"
@@ -407,8 +412,11 @@ jobs:
             sha256sum "$f" > "$f.sha256"
           done
           sha256sum *.apk *.ipk install.sh BUILD-MANIFEST.txt > SHA256SUMS
-          test "$(find . -maxdepth 1 -name 'openrung-client-*' | wc -l)" -eq 7
-          test "$(find . -maxdepth 1 -name 'luci-app-openrung-*' | wc -l)" -eq 7
+          client_count="$(find . -maxdepth 1 -type f \( -name 'openrung-client-*.apk' -o -name 'openrung-client-*.ipk' \) | wc -l)"
+          luci_count="$(find . -maxdepth 1 -type f \( -name 'luci-app-openrung-*.apk' -o -name 'luci-app-openrung-*.ipk' \) | wc -l)"
+          echo "客户端包数量：$client_count；LuCI 包数量：$luci_count"
+          test "$client_count" -eq 7
+          test "$luci_count" -eq 7
       - name: 发布独立 x86_64 正式版（保留旧 Release）
         uses: softprops/action-gh-release@v2
         with:
