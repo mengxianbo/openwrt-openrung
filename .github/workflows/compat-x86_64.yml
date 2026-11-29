@@ -228,6 +228,17 @@ jobs:
             "https://github.com/${SOURCE_REPO}.git" firmware
           echo "FIRMWARE_COMMIT=$(git -C firmware rev-parse HEAD)" >> "${GITHUB_ENV}"
 
+      - name: 检出 OpenRung 上游源码
+        env:
+          INPUT_REF: ${{ inputs.openrung_ref }}
+        run: |
+          set -eux
+          ref="${INPUT_REF:-main}"
+          git clone --filter=blob:none https://github.com/openrung/openrung.git upstream
+          git -C upstream fetch --depth 1 origin "${ref}"
+          git -C upstream checkout --detach FETCH_HEAD
+          echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "${GITHUB_ENV}"
+
       - name: 编译 OpenRung Linux amd64 客户端
         env:
           CGO_ENABLED: "0"
@@ -310,8 +321,8 @@ jobs:
           OpenRung upstream commit: ${OPENRUNG_COMMIT}
           Build method: native firmware source tree and toolchain
           EOF
-          (cd dist && sha256sum openrung-client_x86_64." ${client_ext} " \
-            luci-app-openrung_all." ${luci_ext} " > SHA256SUMS)
+          (cd dist && sha256sum "openrung-client_x86_64.${client_ext}" \
+            "luci-app-openrung_all.${luci_ext}" > SHA256SUMS)
           test -s "dist/openrung-client_x86_64.${client_ext}"
           test -s "dist/luci-app-openrung_all.${luci_ext}"
           ls -lah dist
