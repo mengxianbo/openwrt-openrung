@@ -432,17 +432,61 @@ jobs:
           cp install.sh dist/install.sh
           chmod +x dist/install.sh
           cat > dist/BUILD-MANIFEST.txt <<'EOF'
-          Product: OpenRung x86_64 Universal Installer
-          Supported firmware families: OpenWrt, ImmortalWrt, LEDE, iStoreOS, KWRT, X-WRT
-          Architecture: x86_64 only
-          Detection: /etc/openwrt_release + apk/opkg
-          Version policy: no hard-coded firmware version gate; package-manager and ABI checks remain authoritative
+          产品名称：OpenRung x86_64 七固件统一正式版
+          发布版本：v1.0.0
+          支持架构：x86_64（OpenWrt target x86/64）
+          安装器：install.sh（自动识别发行版、架构、APK/IPK 包管理器）
+          版本策略：不按固件版本号硬拦截；依赖与 ABI 仍由对应包管理器检查
+          
+          固件家族 | 构建基线 | 核心客户端文件 | LuCI 管理界面文件
+          EOF
+          for family in openwrt-25.12.6 openwrt-24.10.8 immortalwrt-25.12.2 lede istoreos kwrt x-wrt; do
+            client="$(find dist -maxdepth 1 -type f -name "openrung-client-${family}.*" -print -quit)"
+            luci="$(find dist -maxdepth 1 -type f -name "luci-app-openrung-${family}.*" -print -quit)"
+            test -s "$client" && test -s "$luci"
+            case "$family" in
+              openwrt-25.12.6) label="OpenWrt 官方 25.12.6 x86_64"; source="官方 SDK";;
+              openwrt-24.10.8) label="OpenWrt 官方 24.10.8 x86_64"; source="官方 SDK";;
+              immortalwrt-25.12.2) label="ImmortalWrt 官方 25.12.2 x86_64"; source="官方 SDK";;
+              lede) label="LEDE x86_64"; source="coolsnowwolf/lede 主线源码";;
+              istoreos) label="iStoreOS x86_64"; source="istoreos/istoreos istoreos-25.12";;
+              kwrt) label="KWRT x86_64"; source="kiddin9/Kwrt x86_64 配置 + OpenWrt 25.12 工具链";;
+              x-wrt) label="X-WRT x86_64"; source="x-wrt/x-wrt 主线源码";;
+            esac
+            printf '%s | %s | %s | %s\\n' "$label" "$source" "${client##*/}" "${luci##*/}" >> dist/BUILD-MANIFEST.txt
+          done
+          cat > "dist/固件兼容与安装说明.txt" <<'EOF'
+          OpenRung x86_64 七固件统一正式版 v1.0.0
+          
+          【支持固件】
+          1. OpenWrt 官方 25.12.6 x86_64（APK）
+          2. OpenWrt 官方 24.10.8 x86_64（IPK）
+          3. ImmortalWrt 官方 25.12.2 x86_64（以 SDK 实际包格式为准）
+          4. LEDE x86_64（coolsnowwolf/lede 源码构建）
+          5. iStoreOS x86_64（istoreos-25.12 源码构建）
+          6. KWRT x86_64（KWRT x86_64 设备配置，OpenWrt 25.12 工具链基线）
+          7. X-WRT x86_64（x-wrt/x-wrt 源码构建）
+          
+          【一键安装】
+          路由器 SSH 使用 root 执行：
+          wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh && sh /tmp/openrung-install.sh
+          
+          【文件名称】
+          openrung-client-<固件家族>.apk/ipk：OpenRung 核心客户端。
+          luci-app-openrung-<固件家族>.apk/ipk：LuCI 网页管理界面。
+          同名 .sha256：对应安装包的 SHA256 校验值。
+          SHA256SUMS：Release 总校验清单。
+          BUILD-MANIFEST.txt：固件名称、构建来源和安装包文件对应表。
+          install.sh：统一自动安装器。
+          
+          【兼容性说明】
+          不按固件版本号硬性拦截，不等于所有版本 ABI 无条件通用。安装器按固件标识选择对应原生构建包，并使用 APK/opkg 检查依赖。遇到 ABI 或依赖不兼容会停止安装，不强制覆盖系统组件。本版仅支持 x86_64，不包含 ARM、MIPS、RISC-V。
           EOF
           cd dist
           for f in *.apk *.ipk; do
             sha256sum "$f" > "$f.sha256"
           done
-          sha256sum *.apk *.ipk install.sh BUILD-MANIFEST.txt > SHA256SUMS
+          sha256sum *.apk *.ipk install.sh BUILD-MANIFEST.txt 固件兼容与安装说明.txt > SHA256SUMS
           client_count="$(find . -maxdepth 1 -type f \( -name 'openrung-client-*.apk' -o -name 'openrung-client-*.ipk' \) | wc -l)"
           luci_count="$(find . -maxdepth 1 -type f \( -name 'luci-app-openrung-*.apk' -o -name 'luci-app-openrung-*.ipk' \) | wc -l)"
           echo "客户端包数量：$client_count；LuCI 包数量：$luci_count"
