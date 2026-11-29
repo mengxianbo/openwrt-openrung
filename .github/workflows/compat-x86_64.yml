@@ -301,6 +301,11 @@ jobs:
           # Build host tools and the x86_64 target toolchain before packages.
           make -j2 tools/install
           make -j2 toolchain/install
+          # LEDE master needs the target kernel built before kmod package metadata
+          # and modules (including mdio_devres.ko/modules.builtin) are packaged.
+          if [ "${FIRMWARE_ID}" = "lede-x86_64" ]; then
+            make target/linux/compile -j2 V=s
+          fi
           make package/openrung-client/compile package/luci-app-openrung/compile \
             -j2 V=s
 
