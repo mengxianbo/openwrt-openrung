@@ -377,10 +377,10 @@ jobs:
             [openwrt-25.12.6]=openrung-openwrt-25.12.6-x86_64
             [openwrt-24.10.8]=openrung-openwrt-24.10.8-x86_64
             [immortalwrt-25.12.2]=openrung-immortalwrt-25.12.2-x86_64
-            [lede]=openrung-lede-x86_64
-            [istoreos]=openrung-istoreos-x86_64
-            [kwrt]=openrung-kwrt-x86_64
-            [x-wrt]=openrung-x-wrt-x86_64
+            [lede]=openrung-lede-x86_64-x86_64
+            [istoreos]=openrung-istoreos-x86_64-x86_64
+            [kwrt]=openrung-kwrt-x86_64-x86_64
+            [x-wrt]=openrung-x-wrt-x86_64-x86_64
           )
           for family in "${!sources[@]}"; do
             src="artifacts/${sources[$family]}"
