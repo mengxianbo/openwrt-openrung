@@ -48,7 +48,7 @@ jobs:
           - id: immortalwrt-25.12.2
             label: ImmortalWrt 25.12.2 x86_64（检测原生包格式）
             sdk_url: https://downloads.immortalwrt.org/releases/25.12.2/targets/x86/64/immortalwrt-sdk-25.12.2-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
-            sdk_sha256: 4d4631f134c2f27215a91aa7aef5bf9a01ea96c2450d3b8a5c38048c32462ac60
+            sdk_sha256: 4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60
             expected_format: auto
 
     steps:
