@@ -192,9 +192,9 @@ jobs:
             source_repo: istoreos/istoreos
             source_ref: istoreos-25.12
           - id: kwrt-x86_64
-            label: KWRT x86_64（源码构建）
-            source_repo: kiddin9/Kwrt
-            source_ref: master
+            label: KWRT x86_64（OpenWrt 25.12 基线 + KWRT 配置）
+            source_repo: openwrt/openwrt
+            source_ref: openwrt-25.12
           - id: x-wrt-x86_64
             label: X-WRT x86_64（源码构建）
             source_repo: x-wrt/x-wrt
@@ -228,6 +228,15 @@ jobs:
             "https://github.com/${SOURCE_REPO}.git" firmware
           echo "FIRMWARE_COMMIT=$(git -C firmware rev-parse HEAD)" >> "${GITHUB_ENV}"
 
+      - name: 获取 KWRT x86_64 配置
+        if: matrix.id == 'kwrt-x86_64'
+        run: |
+          set -eux
+          git clone --depth 1 https://github.com/kiddin9/Kwrt.git kwrt-overlay
+          test -s kwrt-overlay/devices/x86_64/.config
+          cp kwrt-overlay/devices/x86_64/.config firmware/kwrt-x86_64.config
+          echo "KWRT_OVERLAY_COMMIT=$(git -C kwrt-overlay rev-parse HEAD)" >> "${GITHUB_ENV}"
+
       - name: 检出 OpenRung 上游源码
         env:
           INPUT_REF: ${{ inputs.openrung_ref }}
@@ -255,8 +264,8 @@ jobs:
         run: |
           set -eux
           cd firmware
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
+          ./scripts/feeds update luci
+          ./scripts/feeds install -p luci luci-base
 
           mkdir -p package/openrung-client/files
           cp ../package/openrung-client/Makefile package/openrung-client/Makefile
@@ -276,6 +285,9 @@ jobs:
           CONFIG_PACKAGE_luci-app-openrung=m
           CONFIG_PACKAGE_luci-base=m
           EOF
+          if [ -s kwrt-x86_64.config ]; then
+            cat kwrt-x86_64.config >> .config
+          fi
           make defconfig
           grep -E '^CONFIG_TARGET_x86(_64)?=y$' .config
           grep -E '^CONFIG_PACKAGE_(openrung-client|luci-app-openrung|luci-base)=m$' .config
@@ -288,6 +300,12 @@ jobs:
         run: |
           set -eux
           cd firmware
+          # Bootstrap the native host tools and x86_64 target toolchain first.
+          # A package-only build on a fresh source tree otherwise misses host
+          # binaries (openssl/libdeflate-gzip) and target libc staging files.
+          make -j2 download
+          make -j2 tools/install
+          make -j2 toolchain/install
           make package/openrung-client/compile package/luci-app-openrung/compile \
             -j2 V=s
 
@@ -319,7 +337,8 @@ jobs:
           Package format: ${client_ext}
           Packaging commit: ${GITHUB_SHA}
           OpenRung upstream commit: ${OPENRUNG_COMMIT}
-          Build method: native firmware source tree and toolchain
+          KWRT overlay commit: ${KWRT_OVERLAY_COMMIT:-not-applicable}
+          Build method: native firmware source tree, host tools and target toolchain
           EOF
           (cd dist && sha256sum "openrung-client_x86_64.${client_ext}" \
             "luci-app-openrung_all.${luci_ext}" > SHA256SUMS)
