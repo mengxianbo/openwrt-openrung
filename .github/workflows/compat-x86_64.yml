@@ -353,3 +353,80 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 30
+
+  publish-universal-x86_64:
+    name: 组装并发布 x86_64 统一正式版
+    needs: [build, build-custom-firmware]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 检出源码与统一安装器
+        uses: actions/checkout@v4
+      - name: 下载全部成功构建产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: openrung-*-x86_64
+          path: artifacts
+          merge-multiple: false
+      - name: 组装六类固件的安装包
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          declare -A sources=(
+            [openwrt-25.12.6]=openrung-openwrt-25.12.6-x86_64
+            [openwrt-24.10.8]=openrung-openwrt-24.10.8-x86_64
+            [immortalwrt-25.12.2]=openrung-immortalwrt-25.12.2-x86_64
+            [lede]=openrung-lede-x86_64
+            [istoreos]=openrung-istoreos-x86_64
+            [kwrt]=openrung-kwrt-x86_64
+            [x-wrt]=openrung-x-wrt-x86_64
+          )
+          for family in "${!sources[@]}"; do
+            src="artifacts/${sources[$family]}"
+            test -d "$src"
+            client="$(find "$src" -maxdepth 1 -type f \( -name 'openrung-client_x86_64.apk' -o -name 'openrung-client_x86_64.ipk' \) -print -quit)"
+            luci="$(find "$src" -maxdepth 1 -type f \( -name 'luci-app-openrung_all.apk' -o -name 'luci-app-openrung_all.ipk' \) -print -quit)"
+            test -n "$client" && test -n "$luci"
+            test "${client##*.}" = "${luci##*.}"
+            ext="${client##*.}"
+            cp "$client" "dist/openrung-client-${family}.$ext"
+            cp "$luci" "dist/luci-app-openrung-${family}.$ext"
+          done
+          cp install.sh dist/install.sh
+          chmod +x dist/install.sh
+          cat > dist/BUILD-MANIFEST.txt <<'EOF'
+          Product: OpenRung x86_64 Universal Installer
+          Supported firmware families: OpenWrt, ImmortalWrt, LEDE, iStoreOS, KWRT, X-WRT
+          Architecture: x86_64 only
+          Detection: /etc/openwrt_release + apk/opkg
+          Version policy: no hard-coded firmware version gate; package-manager and ABI checks remain authoritative
+          EOF
+          cd dist
+          for f in *.apk *.ipk; do
+            sha256sum "$f" > "$f.sha256"
+          done
+          sha256sum *.apk *.ipk install.sh BUILD-MANIFEST.txt > SHA256SUMS
+          test "$(find . -maxdepth 1 -name 'openrung-client-*' | wc -l)" -eq 7
+          test "$(find . -maxdepth 1 -name 'luci-app-openrung-*' | wc -l)" -eq 7
+      - name: 发布独立 x86_64 正式版（保留旧 Release）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: openrung-x86_64-universal-v1.0.0
+          target_commitish: ${{ github.sha }}
+          name: OpenRung x86_64 统一正式版 v1.0.0
+          body: |
+            ## OpenRung x86_64 统一正式版
+
+            支持 OpenWrt、ImmortalWrt、LEDE、iStoreOS、KWRT、X-WRT。
+            安装器自动识别发行版、x86_64 架构及 APK/IPK 包管理器，并选择对应构建产物。
+            不按固件版本号拦截安装；包管理器仍会检查依赖与 ABI，不兼容时安全停止。
+
+            一键安装：
+            `wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh && sh /tmp/openrung-install.sh`
+
+            本版本独立发布，不覆盖原有正式版。
+          files: dist/*
+          draft: false
+          prerelease: false
+          make_latest: false
