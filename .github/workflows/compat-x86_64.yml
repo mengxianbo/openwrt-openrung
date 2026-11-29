@@ -57,8 +57,23 @@ jobs:
 
       - name: 安装构建依赖
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+          set -e
+          apt_retry() {
+            attempt=1
+            while [ "$attempt" -le 4 ]; do
+              if sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 \
+                   -o Acquire::https::Timeout=60 "$@"; then
+                return 0
+              fi
+              echo "APT 网络请求失败，第 $attempt/4 次；30 秒后重试"
+              sleep 30
+              attempt=$((attempt + 1))
+            done
+            echo "APT 连续 4 次失败，终止构建" >&2
+            return 1
+          }
+          apt_retry update
+          apt_retry install -y build-essential clang flex bison g++ gawk \
             gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
             python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd
 
@@ -206,8 +221,23 @@ jobs:
 
       - name: 安装构建依赖
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+          set -e
+          apt_retry() {
+            attempt=1
+            while [ "$attempt" -le 4 ]; do
+              if sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 \
+                   -o Acquire::https::Timeout=60 "$@"; then
+                return 0
+              fi
+              echo "APT 网络请求失败，第 $attempt/4 次；30 秒后重试"
+              sleep 30
+              attempt=$((attempt + 1))
+            done
+            echo "APT 连续 4 次失败，终止构建" >&2
+            return 1
+          }
+          apt_retry update
+          apt_retry install -y build-essential clang flex bison g++ gawk \
             gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
             python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd \
             libelf-dev ecj fastjar java-propose-classpath
@@ -423,18 +453,37 @@ jobs:
         with:
           tag_name: openrung-x86_64-universal-v1.0.0
           target_commitish: ${{ github.sha }}
-          name: OpenRung x86_64 统一正式版 v1.0.0
+          name: OpenRung x86_64 七固件统一正式版 v1.0.0（自动识别 APK/IPK）
           body: |
-            ## OpenRung x86_64 统一正式版
+            ## OpenRung x86_64 七固件统一正式版 v1.0.0
 
-            支持 OpenWrt、ImmortalWrt、LEDE、iStoreOS、KWRT、X-WRT。
-            安装器自动识别发行版、x86_64 架构及 APK/IPK 包管理器，并选择对应构建产物。
-            不按固件版本号拦截安装；包管理器仍会检查依赖与 ABI，不兼容时安全停止。
+            本版包含七套独立构建的 x86_64 原生安装包，并提供统一安装器、单包 SHA256 和总校验清单。
 
-            一键安装：
-            `wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh && sh /tmp/openrung-install.sh`
+            ### 七套固件及构建来源
+            1. **OpenWrt 官方 25.12.6 x86_64**：官方 SDK，APK 格式。
+            2. **OpenWrt 官方 24.10.8 x86_64**：官方 SDK，IPK 格式。
+            3. **ImmortalWrt 官方 25.12.2 x86_64**：官方 SDK，按 SDK 实际格式构建。
+            4. **LEDE x86_64**：coolsnowwolf/lede 主线源码及原生工具链。
+            5. **iStoreOS x86_64**：istoreos/istoreos 的 istoreos-25.12 源码及原生工具链。
+            6. **KWRT x86_64**：kiddin9/Kwrt 的 x86_64 设备配置，OpenWrt 25.12 工具链基线。
+            7. **X-WRT x86_64**：x-wrt/x-wrt 主线源码及原生工具链。
 
-            本版本独立发布，不覆盖原有正式版。
+            ### 安装包文件命名
+            - openrung-client-<固件家族>.apk/ipk：OpenRung 核心客户端。
+            - luci-app-openrung-<固件家族>.apk/ipk：LuCI 网页管理界面。
+            - 每个安装包均附带同名 .sha256 文件。
+            - SHA256SUMS：本次 Release 的总校验清单。
+            - BUILD-MANIFEST.txt：七套固件、构建来源及安装包对应表。
+            - 固件兼容与安装说明.txt：完整中文安装及兼容说明。
+
+            ### 一键安装
+            路由器 SSH 使用 root 执行：
+            wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh && sh /tmp/openrung-install.sh
+
+            ### 兼容性边界
+            不按固件版本号设置硬性拦截，但不同固件的 libc、依赖和 ABI 仍可能不同。安装器按固件家族选择原生构建包，包管理器检查依赖；不兼容时停止安装，不强行覆盖。当前仅支持 x86_64，不包含 ARM、MIPS、RISC-V。
+
+            本版本使用独立标签发布，不覆盖仓库原有正式版。
           files: dist/*
           draft: false
           prerelease: false
