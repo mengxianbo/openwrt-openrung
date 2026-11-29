@@ -25,14 +25,17 @@
 
 ## x86_64 统一安装（自动识别固件，无需填写版本号）
 
-本项目提供一个统一安装入口，支持以下 x86_64 固件家族：
+本项目提供一个统一安装入口，当前正式版构建矩阵包含以下 **7 套 x86_64 固件构建目标**：
 
-- OpenWrt
-- ImmortalWrt
-- LEDE
-- iStoreOS
-- KWRT
-- X-WRT
+1. **OpenWrt 官方 25.12.6 x86_64**：官方 SDK，APK 格式。
+2. **OpenWrt 官方 24.10.8 x86_64**：官方 SDK，IPK 格式。
+3. **ImmortalWrt 官方 25.12.2 x86_64**：官方 SDK，按 SDK 实际包格式构建。
+4. **LEDE x86_64**：使用 `coolsnowwolf/lede` 主线源码及其原生工具链。
+5. **iStoreOS x86_64**：使用 `istoreos/istoreos` 的 `istoreos-25.12` 源码及原生工具链。
+6. **KWRT x86_64**：使用 `kiddin9/Kwrt` 的 x86_64 设备配置，以 OpenWrt 25.12 工具链基线构建。
+7. **X-WRT x86_64**：使用 `x-wrt/x-wrt` 主线源码及原生工具链。
+
+每套固件分别生成两个安装包：`openrung-client-<固件家族>.apk/ipk`（核心客户端）和 `luci-app-openrung-<固件家族>.apk/ipk`（LuCI 网页管理界面）。每个包都有独立的 `.sha256` 校验文件。
 
 安装器自动读取 `/etc/openwrt_release`，识别发行版、x86_64 平台及系统包管理器（APK/IPK），再选择对应固件构建产物。**不再按 OpenWrt 版本号设置硬性拦截条件**。
 
@@ -52,7 +55,7 @@ wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/
 
 ### 手动安装包
 
-正式版 Release 同时提供各固件家族的独立 APK/IPK 包、单包 SHA256 文件、完整校验清单和统一安装器：
+正式版 Release 同时提供七套固件各自的 APK/IPK 核心客户端和 LuCI 管理包、单包 SHA256 文件、总校验清单、`BUILD-MANIFEST.txt` 详细对应表、`固件兼容与安装说明.txt` 中文说明及统一安装器：
 [OpenRung x86_64 统一正式版](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。
 
 ## 许可证与源码对应关系
