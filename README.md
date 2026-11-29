@@ -23,66 +23,37 @@
 
 进入 OpenRung 页面，修改“本地监听端口”（1–65535），保存并应用后重启 OpenRung。状态栏会显示实际监听地址和端口。默认端口为 44025。
 
-## OpenWrt 25.12 APK 安装
+## x86_64 统一安装（自动识别固件，无需填写版本号）
 
-OpenWrt 25.12 x86_64 使用 APK 包格式。下面命令会从统一 Release 下载两个 APK（稳定文件名），并安装、启用服务：
+本项目提供一个统一安装入口，支持以下 x86_64 固件家族：
 
-```sh
-cd /tmp
-wget -O openrung-client_x86_64.apk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-client_x86_64.apk
-wget -O luci-app-openrung_all.apk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/luci-app-openrung_all.apk
+- OpenWrt
+- ImmortalWrt
+- LEDE
+- iStoreOS
+- KWRT
+- X-WRT
 
-apk add --allow-untrusted ./openrung-client_x86_64.apk ./luci-app-openrung_all.apk
+安装器自动读取 `/etc/openwrt_release`，识别发行版、x86_64 平台及系统包管理器（APK/IPK），再选择对应固件构建产物。**不再按 OpenWrt 版本号设置硬性拦截条件**。
 
-uci set openrung.main.enabled='1'
-uci set openrung.main.mode='proxy'
-uci set openrung.main.proxy_port='44025'
-uci set openrung.main.passwall_guard='1'
-uci commit openrung
-
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-sleep 5
-
-/etc/init.d/openrung status
-ubus call service list '{"name":"openrung"}'
-ss -lntp 2>/dev/null | grep ':44025' || netstat -lntp 2>/dev/null | grep ':44025'
-logread -e openrung | tail -50
-```
-
-也可以下载 [APK 合集 ZIP](https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-openwrt-25.12-x86_64-bundle.zip)，其中包含上述两个稳定命名的 APK。
-
-APK 由 OpenWrt 25.12.6 x86/64 官方 SDK 原生构建；原有 IPK 工作流继续保留，适用于使用 opkg 的旧版 OpenWrt。
-
-## 旧版 OpenWrt（opkg / IPK）命令行安装
-
-适用于仍使用 `opkg` 的 OpenWrt 版本。下面命令从统一 Release 下载稳定文件名的两个 IPK，无需手动选择版本号：
+在路由器 SSH 终端以 root 执行以下唯一命令：
 
 ```sh
-cd /tmp
-wget -O openrung-client_x86_64.ipk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-client_x86_64.ipk
-wget -O luci-app-openrung_all.ipk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/luci-app-openrung_all.ipk
-
-opkg install --force-reinstall ./openrung-client_x86_64.ipk
-opkg install --force-reinstall ./luci-app-openrung_all.ipk
-
-uci set openrung.main.enabled='1'
-uci set openrung.main.mode='proxy'
-uci set openrung.main.proxy_port='44025'
-uci set openrung.main.passwall_guard='1'
-uci commit openrung
-
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-sleep 5
-
-/etc/init.d/openrung status
-ubus call service list '{"name":"openrung"}'
-ss -lntp 2>/dev/null | grep ':44025' || netstat -lntp 2>/dev/null | grep ':44025'
-logread -e openrung | tail -50
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh && sh /tmp/openrung-install.sh
 ```
 
-也可以下载 [IPK 合集 ZIP](https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-ipk.zip)，其中包含两个带版本号的 IPK 安装包。
+安装器会自动完成下载、SHA256 校验、软件包安装、服务启用和启动，并检查默认本地代理端口 `44025` 是否监听。无需手动判断 APK/IPK，也无需输入固件版本号。
+
+### 兼容性边界
+
+“取消版本号限制”不等于所有固件 ABI 都能无条件通用。各固件仍可能存在 libc、内核、LuCI 或依赖包差异。本安装器优先按发行版选择对应的原生构建包，并由 APK/opkg 检查依赖；如果系统标识无法识别则回退到相同包管理器的 OpenWrt x86_64 基线包。若依赖或 ABI 不兼容，安装会报错停止，不会强制覆盖依赖或架构。
+
+本正式版范围为 **x86_64**，不代表 ARM、MIPS、RISC-V 等架构已包含在本次发布中。
+
+### 手动安装包
+
+正式版 Release 同时提供各固件家族的独立 APK/IPK 包、单包 SHA256 文件、完整校验清单和统一安装器：
+[OpenRung x86_64 统一正式版](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。
 
 ## 许可证与源码对应关系
 
