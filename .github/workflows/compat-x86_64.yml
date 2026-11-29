@@ -234,7 +234,8 @@ jobs:
           set -eux
           git clone --depth 1 https://github.com/kiddin9/Kwrt.git kwrt-overlay
           test -s kwrt-overlay/devices/x86_64/.config
-          grep -q '^CONFIG_TARGET_x86_64=y
+          grep -q '^CONFIG_TARGET_x86_64=y$' kwrt-overlay/devices/x86_64/.config
+          echo "KWRT_OVERLAY_COMMIT=$(git -C kwrt-overlay rev-parse HEAD)" >> "${GITHUB_ENV}"
 
       - name: 检出 OpenRung 上游源码
         env:
