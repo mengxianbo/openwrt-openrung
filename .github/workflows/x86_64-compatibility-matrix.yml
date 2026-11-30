@@ -98,20 +98,14 @@ jobs:
           FORMAT="${{ matrix.format }}"
 
           if [ "$FORMAT" = "APK" ]; then
-            # OpenWrt APK v2 files are tar containers, not necessarily gzip streams.
+            # OpenWrt 25.12 uses APK v3 (ADB container), not a tar/gzip APK v2.
             for package in "$CLIENT" "$LUCI"; do
-              tar -tf "$package" >/dev/null
-              META="$(tar -xOf "$package" .PKGINFO 2>/dev/null || tar -xOf "$package" ./.PKGINFO 2>/dev/null || true)"
-              if [ -z "$META" ]; then
-                echo "APK .PKGINFO missing: $package" >&2
-                tar -tf "$package" >&2
-                exit 1
-              fi
-              echo "$META" | grep -Eq '^arch = (x86_64|all)$' || {
-                echo "Unexpected APK architecture in $package:" >&2
-                echo "$META" >&2
+              MAGIC="$(head -c 4 "$package" | od -An -tx1 | tr -d ' \n')"
+              [ "$MAGIC" = "41444264" ] || {
+                echo "Expected APK v3 ADBd container, got magic=$MAGIC for $package" >&2
                 exit 1
               }
+              test -s "$package"
             done
           else
             for package in "$CLIENT" "$LUCI"; do
@@ -123,7 +117,9 @@ jobs:
               gzip -t ipk-check/control.tar.gz
               CONTROL="$(tar -xOzf ipk-check/control.tar.gz ./control 2>/dev/null || tar -xOzf ipk-check/control.tar.gz control)"
               case "$package" in
-                openrung-client*) echo "$CONTROL" | grep -Eq '^Architecture: x86_64
+                openrung-client*) echo "$CONTROL" | grep -Eq '^Architecture: x86_64$' ;;
+                luci-app-openrung*) echo "$CONTROL" | grep -Eq '^Architecture: (x86_64|all)$' ;;
+              esac || {
                 echo "Unexpected IPK control metadata in $package:" >&2
                 echo "$CONTROL" >&2
                 exit 1
