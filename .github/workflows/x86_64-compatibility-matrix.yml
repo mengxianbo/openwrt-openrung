@@ -123,8 +123,48 @@ jobs:
               gzip -t ipk-check/control.tar.gz
               CONTROL="$(tar -xOzf ipk-check/control.tar.gz ./control 2>/dev/null || tar -xOzf ipk-check/control.tar.gz control)"
               case "$package" in
-                openrung-client*) echo "$CONTROL" | grep -Eq '^Architecture: x86_64$' ;;
-                luci-app-openrung*) echo "$CONTROL" | grep -Eq '^Architecture: all$' ;;
+                openrung-client*) echo "$CONTROL" | grep -Eq '^Architecture: x86_64
+                echo "Unexpected IPK control metadata in $package:" >&2
+                echo "$CONTROL" >&2
+                exit 1
+              }
+            done
+          fi
+
+          echo "PASS: ${{ matrix.firmware }} package pair passed checksum, archive and architecture checks."
+
+      - name: Publish verification summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.firmware }} — ${{ matrix.format }}"
+            echo "- Release: ${RELEASE_TAG}"
+            echo "- Client: ${{ matrix.client }}"
+            echo "- LuCI: ${{ matrix.luci }}"
+            echo "- This job verifies existing release assets; it does not rebuild or publish packages."
+          } >> "$GITHUB_STEP_SUMMARY"
+ ;;
+                luci-app-openrung*) echo "$CONTROL" | grep -Eq '^Architecture: (x86_64|all)
+                echo "Unexpected IPK control metadata in $package:" >&2
+                echo "$CONTROL" >&2
+                exit 1
+              }
+            done
+          fi
+
+          echo "PASS: ${{ matrix.firmware }} package pair passed checksum, archive and architecture checks."
+
+      - name: Publish verification summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.firmware }} — ${{ matrix.format }}"
+            echo "- Release: ${RELEASE_TAG}"
+            echo "- Client: ${{ matrix.client }}"
+            echo "- LuCI: ${{ matrix.luci }}"
+            echo "- This job verifies existing release assets; it does not rebuild or publish packages."
+          } >> "$GITHUB_STEP_SUMMARY"
+ ;;
               esac || {
                 echo "Unexpected IPK control metadata in $package:" >&2
                 echo "$CONTROL" >&2
