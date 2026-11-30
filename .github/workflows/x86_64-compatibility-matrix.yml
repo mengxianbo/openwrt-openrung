@@ -25,44 +25,30 @@ jobs:
             format: APK
             client: openrung-client-openwrt-25.12.6.apk
             luci: luci-app-openrung-openwrt-25.12.6.apk
-            client_arch: x86_64
-            luci_arch: all
           - firmware: OpenWrt 24.10.8
             format: IPK
             client: openrung-client-openwrt-24.10.8.ipk
             luci: luci-app-openrung-openwrt-24.10.8.ipk
-            client_arch: x86_64
-            luci_arch: all
           - firmware: ImmortalWrt 25.12.2
             format: APK
             client: openrung-client-immortalwrt-25.12.2.apk
             luci: luci-app-openrung-immortalwrt-25.12.2.apk
-            client_arch: x86_64
-            luci_arch: all
           - firmware: LEDE 23.05
             format: IPK
             client: openrung-client-lede.ipk
             luci: luci-app-openrung-lede.ipk
-            client_arch: x86_64
-            luci_arch: all
           - firmware: iStoreOS
             format: APK
             client: openrung-client-istoreos.apk
             luci: luci-app-openrung-istoreos.apk
-            client_arch: x86_64
-            luci_arch: all
           - firmware: KWRT
             format: APK
             client: openrung-client-kwrt.apk
             luci: luci-app-openrung-kwrt.apk
-            client_arch: x86_64
-            luci_arch: all
           - firmware: X-WRT
             format: APK
             client: openrung-client-x-wrt.apk
             luci: luci-app-openrung-x-wrt.apk
-            client_arch: x86_64
-            luci_arch: all
 
     env:
       RELEASE_TAG: openrung-x86_64-universal-v1.0.0
@@ -98,7 +84,7 @@ jobs:
           FORMAT="${{ matrix.format }}"
 
           if [ "$FORMAT" = "APK" ]; then
-            # OpenWrt 25.12 uses APK v3 (ADB container), not a tar/gzip APK v2.
+            # OpenWrt 25.12 uses APK v3, an ADB container.
             for package in "$CLIENT" "$LUCI"; do
               MAGIC="$(head -c 4 "$package" | od -An -tx1 | tr -d ' \n')"
               [ "$MAGIC" = "41444264" ] || {
@@ -111,7 +97,8 @@ jobs:
             for package in "$CLIENT" "$LUCI"; do
               gzip -t "$package"
               tar -tzf "$package" >/dev/null
-              rm -rf ipk-check && mkdir ipk-check
+              rm -rf ipk-check
+              mkdir ipk-check
               tar -xzf "$package" -C ipk-check
               [ -s ipk-check/control.tar.gz ]
               gzip -t ipk-check/control.tar.gz
@@ -119,48 +106,6 @@ jobs:
               case "$package" in
                 openrung-client*) echo "$CONTROL" | grep -Eq '^Architecture: x86_64$' ;;
                 luci-app-openrung*) echo "$CONTROL" | grep -Eq '^Architecture: (x86_64|all)$' ;;
-              esac || {
-                echo "Unexpected IPK control metadata in $package:" >&2
-                echo "$CONTROL" >&2
-                exit 1
-              }
-            done
-          fi
-
-          echo "PASS: ${{ matrix.firmware }} package pair passed checksum, archive and architecture checks."
-
-      - name: Publish verification summary
-        if: always()
-        run: |
-          {
-            echo "### ${{ matrix.firmware }} — ${{ matrix.format }}"
-            echo "- Release: ${RELEASE_TAG}"
-            echo "- Client: ${{ matrix.client }}"
-            echo "- LuCI: ${{ matrix.luci }}"
-            echo "- This job verifies existing release assets; it does not rebuild or publish packages."
-          } >> "$GITHUB_STEP_SUMMARY"
- ;;
-                luci-app-openrung*) echo "$CONTROL" | grep -Eq '^Architecture: (x86_64|all)
-                echo "Unexpected IPK control metadata in $package:" >&2
-                echo "$CONTROL" >&2
-                exit 1
-              }
-            done
-          fi
-
-          echo "PASS: ${{ matrix.firmware }} package pair passed checksum, archive and architecture checks."
-
-      - name: Publish verification summary
-        if: always()
-        run: |
-          {
-            echo "### ${{ matrix.firmware }} — ${{ matrix.format }}"
-            echo "- Release: ${RELEASE_TAG}"
-            echo "- Client: ${{ matrix.client }}"
-            echo "- LuCI: ${{ matrix.luci }}"
-            echo "- This job verifies existing release assets; it does not rebuild or publish packages."
-          } >> "$GITHUB_STEP_SUMMARY"
- ;;
               esac || {
                 echo "Unexpected IPK control metadata in $package:" >&2
                 echo "$CONTROL" >&2
