@@ -162,9 +162,20 @@ done
 if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   # Universal x86_64 detection: combine OpenWrt release variables, os-release,
   # package manager and ABI. Never select a package solely from CPU architecture.
-  ARCH="$(read_value DISTRIB_ARCH)"
-  [ -n "$ARCH" ] || ARCH="$(opkg print-architecture 2>/dev/null | awk '$1 == "arch" && $2 == "x86_64" {print $2; exit}')"
-  [ "$ARCH" = "x86_64" ] || die "系统报告的包架构为 $ARCH，不是已构建的 x86_64 ABI。"
+  # Confirm the package ABI using the active package manager, not CPU name alone.
+  if [ "$PM" = "apk" ]; then
+    ARCH="$(apk --print-arch 2>/dev/null || true)"
+    [ "$ARCH" = "x86_64" ] || die "APK 报告的包架构为 ${ARCH:-未知}，不是已构建的 x86_64 ABI。"
+    DIST_ARCH="$(read_value DISTRIB_ARCH)"
+    [ -z "$DIST_ARCH" ] || [ "$DIST_ARCH" = "x86_64" ] || die "固件 DISTRIB_ARCH=$DIST_ARCH 与 APK ABI=$ARCH 不一致。"
+  else
+    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+    printf '%s\\n' "$OPKG_ARCHES" | awk '$1 == "arch" && $2 == "x86_64" {found=1} END {exit !found}' \
+      || die "opkg 未明确声明 x86_64 软件包架构；拒绝仅凭 uname -m 安装。"
+    ARCH="x86_64"
+    DIST_ARCH="$(read_value DISTRIB_ARCH)"
+    [ -z "$DIST_ARCH" ] || [ "$DIST_ARCH" = "x86_64" ] || die "固件 DISTRIB_ARCH=$DIST_ARCH 与 opkg ABI=$ARCH 不一致。"
+  fi
 
   OS_ID="$(lower "$(read_value DISTRIB_ID)")"
   OS_DESC="$(lower "$(read_value DISTRIB_DESCRIPTION)")"
