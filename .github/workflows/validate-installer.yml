@@ -24,6 +24,30 @@ jobs:
         run: sh -n install.sh
       - name: Run ShellCheck
         run: shellcheck -s sh -S error install.sh
+      - name: Verify SHA256 manifest path normalization
+        run: |
+          set -eu
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf 'client package' > "$tmp/openrung-client.ipk"
+          printf 'LuCI package' > "$tmp/luci-app-openrung.ipk"
+          (
+            cd "$tmp"
+            sha256sum ./openrung-client.ipk ./luci-app-openrung.ipk > SHA256SUMS
+            awk -v a="openrung-client.ipk" -v b="luci-app-openrung.ipk" '
+              {
+                name = $2
+                sub(/^\\*/, "", name)
+                sub(/^\\.\\//, "", name)
+                if (name == a || name == b) {
+                  print
+                  found[name] = 1
+                }
+              }
+              END { if (!found[a] || !found[b]) exit 2 }
+            ' SHA256SUMS > selected.sha256
+            sha256sum -c selected.sha256
+          )
       - name: Check architecture guardrails
         run: |
           set -eu
