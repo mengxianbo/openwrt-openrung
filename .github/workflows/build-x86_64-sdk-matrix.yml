@@ -50,6 +50,13 @@ jobs:
             format: APK
             sdk_file: "immortalwrt-sdk-25.12.2-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
             sdk_sha256: "4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60"
+          - distro: OpenWrt
+            distro_slug: openwrt
+            sdk_base_url: "https://downloads.openwrt.org/releases"
+            release: "23.05.6"
+            format: IPK
+            sdk_file: "openwrt-sdk-23.05.6-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz"
+            sdk_sha256: "f22bdac5b702bb823a0ee802e9bbda2a56c0f7a2687e5090113b00910dac995f"
 
     steps:
       - name: Checkout packaging repository
@@ -80,7 +87,11 @@ jobs:
           wget --https-only --tries=3 --timeout=30 -O "/tmp/${SDK_FILE}" "${SDK_URL}"
           echo "${SDK_SHA256}  /tmp/${SDK_FILE}" | sha256sum -c -
           mkdir -p "${RUNNER_TEMP}/openwrt-sdk"
-          tar --zstd -xf "/tmp/${SDK_FILE}" -C "${RUNNER_TEMP}/openwrt-sdk" --strip-components=1
+          case "${SDK_FILE}" in
+            *.tar.zst) tar --zstd -xf "/tmp/${SDK_FILE}" -C "${RUNNER_TEMP}/openwrt-sdk" --strip-components=1 ;;
+            *.tar.xz) tar -xJf "/tmp/${SDK_FILE}" -C "${RUNNER_TEMP}/openwrt-sdk" --strip-components=1 ;;
+            *) echo "Unsupported SDK archive format: ${SDK_FILE}" >&2; exit 1 ;;
+          esac
           echo "SDK_DIR=${RUNNER_TEMP}/openwrt-sdk" >> "${GITHUB_ENV}"
 
       - name: Checkout official OpenRung source
