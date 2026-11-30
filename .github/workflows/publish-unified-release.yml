@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
           # Replace only the four SDK-built x86_64 distro packages; preserve
           # the previous release's remaining x86_64 and all ARM assets.
-          find dist/sdk -type f \\( \
+          find dist/sdk -type f \( \
             -name 'openrung-client-openwrt-*.apk' -o \
             -name 'openrung-client-openwrt-*.ipk' -o \
             -name 'luci-app-openrung-openwrt-*.apk' -o \
@@ -60,8 +60,8 @@ jobs:
             -name 'luci-app-openrung-immortalwrt-*.apk' -o \
             -name 'luci-app-openrung-immortalwrt-*.ipk' -o \
             -name 'openrung-openwrt-*-x86_64-bundle.zip' -o \
-            -name 'openrung-immortalwrt-*-x86_64-bundle.zip' \\) \
-            -exec cp -f {} dist/release/ \\;
+            -name 'openrung-immortalwrt-*-x86_64-bundle.zip' \) \
+            -exec cp -f {} dist/release/ \;
 
           for file in \
             openrung-client-openwrt-25.12.6.apk \
@@ -83,7 +83,7 @@ jobs:
           rm -f dist/release/SHA256SUMS
           (
             cd dist/release
-            find . -maxdepth 1 -type f \\( -name '*.apk' -o -name '*.ipk' \\) -print0 \
+            find . -maxdepth 1 -type f \( -name '*.apk' -o -name '*.ipk' \) -print0 \
               | sort -z | xargs -0 sha256sum > SHA256SUMS
           )
           cp install.sh dist/release/install.sh
