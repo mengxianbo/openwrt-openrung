@@ -204,6 +204,7 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
         case "$PM:$RELEASE" in
           apk:25.12.6*) FW="openwrt-25.12.6" ;;
           opkg:24.10.8*) FW="openwrt-24.10.8" ;;
+          opkg:23.05.6*) FW="openwrt-23.05.6" ;;
           opkg:23.05*) FW="lede" ;;
           *) die "检测到 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
         esac
@@ -226,6 +227,8 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
       CLIENT="openrung-client-openwrt-25.12.6.apk"; LUCI="luci-app-openrung-openwrt-25.12.6.apk"; EXPECT_PM="apk" ;;
     openwrt-24.10.8)
       CLIENT="openrung-client-openwrt-24.10.8.ipk"; LUCI="luci-app-openrung-openwrt-24.10.8.ipk"; EXPECT_PM="opkg" ;;
+    openwrt-23.05.6)
+      CLIENT="openrung-client-openwrt-23.05.6.ipk"; LUCI="luci-app-openrung-openwrt-23.05.6.ipk"; EXPECT_PM="opkg" ;;
     immortalwrt-25.12.2)
       CLIENT="openrung-client-immortalwrt-25.12.2.apk"; LUCI="luci-app-openrung-immortalwrt-25.12.2.apk"; EXPECT_PM="apk" ;;
     lede)
