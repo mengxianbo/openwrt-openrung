@@ -1,4 +1,4 @@
-name: 更新七固件正式版 Release 说明与安装器
+name: 更新 v1.1.0 正式版安装器
 
 on:
   push:
@@ -39,14 +39,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eux
-          TAG="openrung-x86_64-universal-v1.0.0"
+          TAG="openrung-x86_64-universal-v1.1.0"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "OpenRung 七固件统一正式版 v1.0.0（x86_64 + ARM64 + ARMv7）" \
-            --notes-file RELEASE-NOTES.md
-          # Release 仅保留二进制安装包、SHA256 清单和构建元数据。
-          # 说明文档与安装器源码统一保存在仓库，不上传到 Release。
-          gh release delete-asset "$TAG" INSTALL-GUIDE.md --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release delete-asset "$TAG" install.sh --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release delete-asset "$TAG" default.md --repo "$GITHUB_REPOSITORY" --yes || true
-          gh release delete-asset "$TAG" default.txt --repo "$GITHUB_REPOSITORY" --yes || true
+          # Keep the v1.1.0 tag and package assets unchanged; replace only
+          # the installer so existing one-line install commands receive the fix.
+          gh release upload "$TAG" install.sh --repo "$GITHUB_REPOSITORY" --clobber
