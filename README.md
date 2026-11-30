@@ -10,7 +10,7 @@
 
 ## 固定正式版 v1.0.0 与统一安装（x86_64 通用识别 / ARM64 / ARMv7 自动识别）
 
-**一键安装命令（SSH 以 root 执行；固定安装 openrung-x86_64-universal-v1.0.0）：**
+**一键安装命令（SSH 以 root 执行；固定安装 openrung-x86_64-universal-v1.1.0）：**
 
 ```sh
 # SSH 登录 OpenWrt 后，以 root 身份完整复制执行
@@ -42,7 +42,7 @@ sh "$OUT"
 逐固件下载命令、SHA256 校验、安装后初始化、状态检查、LuCI 使用、升级卸载及故障排查，见[《七固件安装使用说明》](./七固件安装使用说明.md)。
 
 
-> **本安装器固定使用指定正式版：** [openrung-x86_64-universal-v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。脚本不会切换到其他 Release；会先验证该 Release 不是 Draft / Pre-release，再按设备 CPU 架构、固件 ID/版本/系统描述、固件 ABI 和实际包管理器进行通用识别，从该 Release 的附件中选择对应核心包、LuCI 包及校验清单。Release 只存放二进制安装包、校验清单和构建元数据；详细中文说明与安装脚本源码只保存在仓库。
+> **本安装器固定使用指定正式版：** [openrung-x86_64-universal-v1.1.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)。脚本不会切换到其他 Release；会先验证该 Release 不是 Draft / Pre-release，再按设备 CPU 架构、固件 ID/版本/系统描述、固件 ABI 和实际包管理器进行通用识别，从该 Release 的附件中选择对应核心包、LuCI 包及校验清单。Release 只存放二进制安装包、校验清单和构建元数据；详细中文说明与安装脚本源码只保存在仓库。
 
 | 固件 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
