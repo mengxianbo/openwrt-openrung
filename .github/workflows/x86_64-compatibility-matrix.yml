@@ -78,12 +78,15 @@ jobs:
           curl --fail --location --retry 3 "${RELEASE_BASE}/SHA256SUMS" -o SHA256SUMS
           for package in "${{ matrix.client }}" "${{ matrix.luci }}"; do
             curl --fail --location --retry 3 "${RELEASE_BASE}/${package}" -o "${package}"
-            grep -E "[[:space:]]\*?${package//./\\.}$" SHA256SUMS >/dev/null || {
-              echo "Missing checksum entry: ${package}" >&2
-              exit 1
-            }
           done
-          sha256sum -c <(grep -E "[[:space:]]\*?(${{ matrix.client }}|${{ matrix.luci }})$" SHA256SUMS)
+          awk -v a="${{ matrix.client }}" -v b="${{ matrix.luci }}" '
+            NF >= 2 && ($2 == a || $2 == "*" a || $2 == b || $2 == "*" b) { print; found[$2]=1 }
+            END {
+              if (!found[a] && !found["*" a]) exit 2
+              if (!found[b] && !found["*" b]) exit 2
+            }
+          ' SHA256SUMS > selected.sha256
+          sha256sum -c selected.sha256
 
       - name: Verify package container and architecture metadata
         shell: bash
