@@ -1,0 +1,131 @@
+name: Publish OpenRung x86_64 universal release
+
+on:
+  workflow_run:
+    workflows:
+      - Build OpenWrt x86_64 SDK Matrix
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: openrung-universal-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout the exact SDK build source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Download existing formal release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release dist/sdk
+          gh release download openrung-x86_64-universal-v1.0.0 \
+            --repo "$GITHUB_REPOSITORY" --dir dist/release
+
+      - name: Download the four successful SDK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir dist/sdk
+          find dist/sdk -type f -name '*.zip' -print
+
+      - name: Assemble v1.1.0 assets and checksums
+        run: |
+          set -euo pipefail
+          # Replace only the four SDK-built x86_64 distro packages; preserve
+          # the previous release's remaining x86_64 and all ARM assets.
+          find dist/sdk -type f \\( \
+            -name 'openrung-client-openwrt-*.apk' -o \
+            -name 'openrung-client-openwrt-*.ipk' -o \
+            -name 'luci-app-openrung-openwrt-*.apk' -o \
+            -name 'luci-app-openrung-openwrt-*.ipk' -o \
+            -name 'openrung-client-immortalwrt-*.apk' -o \
+            -name 'openrung-client-immortalwrt-*.ipk' -o \
+            -name 'luci-app-openrung-immortalwrt-*.apk' -o \
+            -name 'luci-app-openrung-immortalwrt-*.ipk' -o \
+            -name 'openrung-openwrt-*-x86_64-bundle.zip' -o \
+            -name 'openrung-immortalwrt-*-x86_64-bundle.zip' \\) \
+            -exec cp -f {} dist/release/ \\;
+
+          for file in \
+            openrung-client-openwrt-25.12.6.apk \
+            luci-app-openrung-openwrt-25.12.6.apk \
+            openrung-client-openwrt-24.10.8.ipk \
+            luci-app-openrung-openwrt-24.10.8.ipk \
+            openrung-client-openwrt-23.05.6.ipk \
+            luci-app-openrung-openwrt-23.05.6.ipk \
+            openrung-client-immortalwrt-25.12.2.apk \
+            luci-app-openrung-immortalwrt-25.12.2.apk; do
+            test -s "dist/release/$file" || {
+              echo "Missing required SDK package: $file" >&2
+              exit 1
+            }
+          done
+
+          # Recalculate a single checksum manifest for all binary package
+          # assets in the new release (ARM-specific manifest is retained too).
+          rm -f dist/release/SHA256SUMS
+          (
+            cd dist/release
+            find . -maxdepth 1 -type f \\( -name '*.apk' -o -name '*.ipk' \\) -print0 \
+              | sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          cp install.sh dist/release/install.sh
+          test -s dist/release/ARM-SHA256SUMS
+          test -s dist/release/SHA256SUMS
+          grep -Fq 'openrung-client-openwrt-23.05.6.ipk' dist/release/SHA256SUMS
+
+      - name: Create and publish v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          TAG="openrung-x86_64-universal-v1.1.0"
+          cat > dist/RELEASE-NOTES.md <<'EOF'
+          # OpenRung 七固件统一正式版 v1.1.0
+
+          本版本保留 v1.0.0 的原有 ARM 与其他 x86_64 固件资产，并新增官方 SDK 构建的 x86_64 安装包：
+
+          - OpenWrt 23.05.6（IPK）
+          - OpenWrt 24.10.8（IPK）
+          - OpenWrt 25.12.6（APK）
+          - ImmortalWrt 25.12.2（APK）
+
+          一键安装器现固定从本版本下载，并依据固件信息、包管理器和 ABI 选择对应安装包。未知或不匹配的 ABI 会停止安装。
+
+          ## 一键安装
+
+          ```sh
+          wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/install.sh
+          chmod 755 /tmp/openrung-install.sh
+          sh /tmp/openrung-install.sh
+          ```
+
+          ## 校验
+
+          x86_64 包使用 SHA256SUMS；ARM 包继续保留 ARM-SHA256SUMS。请勿跨架构混用。
+
+          v1.0.0 Release 不作修改，继续保留供回滚。
+          EOF
+          gh release create "$TAG" dist/release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "OpenRung 七固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）" \
+            --notes-file dist/RELEASE-NOTES.md
