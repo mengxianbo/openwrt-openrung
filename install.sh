@@ -287,8 +287,8 @@ fetch "$LUCI"
 awk -v a="$CLIENT" -v b="$LUCI" '
   {
     name = $2
-    sub(/^\\*/, "", name)
-    sub(/^\\.\\//, "", name)
+    sub(/^\*/, "", name)
+    sub(/^\.\//, "", name)
     if (name == a || name == b) {
       print
       found[name] = 1
