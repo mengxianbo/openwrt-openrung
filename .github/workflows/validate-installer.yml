@@ -1,0 +1,34 @@
+name: Validate OpenRung installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "install.sh"
+      - ".github/workflows/validate-installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+      - name: Validate POSIX shell syntax
+        run: sh -n install.sh
+      - name: Run ShellCheck
+        run: shellcheck -s sh -S error install.sh
+      - name: Check architecture guardrails
+        run: |
+          set -eu
+          grep -Fq 'apk --print-arch' install.sh
+          grep -Fq 'opkg print-architecture' install.sh
+          grep -Fq '拒绝仅凭 uname -m 安装' install.sh
+          grep -Fq '不支持的 x86_64 固件标识' install.sh
+          echo "x86_64 package-manager ABI guardrails are present."
