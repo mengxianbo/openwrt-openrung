@@ -1,0 +1,184 @@
+name: Build OpenWrt x86_64 SDK Matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      openrung_ref:
+        description: "Official OpenRung source ref (tag, branch or commit)"
+        required: true
+        default: "main"
+  push:
+    paths:
+      - ".github/workflows/build-x86_64-sdk-matrix.yml"
+      - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrung-x86_64-sdk-matrix
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build OpenWrt ${{ matrix.release }} x86_64 (${{ matrix.format }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: "25.12.6"
+            format: APK
+            sdk_file: "openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc"
+          - release: "24.10.8"
+            format: IPK
+            sdk_file: "openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21"
+
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
+            python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd zip
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+
+      - name: Download and verify official SDK
+        env:
+          SDK_FILE: ${{ matrix.sdk_file }}
+          SDK_SHA256: ${{ matrix.sdk_sha256 }}
+          RELEASE: ${{ matrix.release }}
+        run: |
+          set -euxo pipefail
+          SDK_URL="https://downloads.openwrt.org/releases/${RELEASE}/targets/x86/64/${SDK_FILE}"
+          wget --https-only --tries=3 --timeout=30 -O "/tmp/${SDK_FILE}" "${SDK_URL}"
+          echo "${SDK_SHA256}  /tmp/${SDK_FILE}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/openwrt-sdk"
+          tar --zstd -xf "/tmp/${SDK_FILE}" -C "${RUNNER_TEMP}/openwrt-sdk" --strip-components=1
+          echo "SDK_DIR=${RUNNER_TEMP}/openwrt-sdk" >> "${GITHUB_ENV}"
+
+      - name: Checkout official OpenRung source
+        env:
+          INPUT_REF: ${{ inputs.openrung_ref }}
+        run: |
+          set -euxo pipefail
+          REF="${INPUT_REF:-main}"
+          git clone --filter=blob:none https://github.com/openrung/openrung.git upstream
+          git -C upstream fetch --depth 1 origin "${REF}"
+          git -C upstream checkout --detach FETCH_HEAD
+          echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "${GITHUB_ENV}"
+
+      - name: Build OpenRung Linux amd64 client
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          set -euxo pipefail
+          go version
+          go build -trimpath -tags 'with_utls,with_external_windivert' \
+            -ldflags='-s -w' -o ../openrung-client.bin ./cmd/client
+          file ../openrung-client.bin
+          test -s ../openrung-client.bin
+
+      - name: Build native package with selected SDK backend
+        env:
+          EXPECTED_FORMAT: ${{ matrix.format }}
+          RELEASE: ${{ matrix.release }}
+          PACKAGING_SHA: ${{ github.sha }}
+        run: |
+          set -euxo pipefail
+          SDK="${SDK_DIR}"
+
+          mkdir -p "${SDK}/package/openrung-client/files"
+          install -m 0755 openrung-client.bin "${SDK}/package/openrung-client/files/openrung-client.bin"
+          install -m 0755 package/openrung-client/openrung-client-wrapper "${SDK}/package/openrung-client/files/"
+          install -m 0644 package/openrung-client/openrung.config "${SDK}/package/openrung-client/files/"
+          install -m 0755 package/openrung-client/openrung.init "${SDK}/package/openrung-client/files/"
+          install -m 0644 upstream/LICENSE upstream/THIRD_PARTY_NOTICES.md COPYRIGHT.md \
+            "${SDK}/package/openrung-client/files/"
+          cp package/openrung-client/Makefile "${SDK}/package/openrung-client/Makefile"
+          cp -a package/luci-app-openrung "${SDK}/package/"
+          cp LICENSE COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md "${SDK}/"
+
+          cd "${SDK}"
+          make defconfig
+          if [ "${EXPECTED_FORMAT}" = "APK" ]; then
+            grep -q '^CONFIG_USE_APK=y' .config
+          else
+            if grep -q '^CONFIG_USE_APK=y' .config; then
+              echo "Expected legacy opkg/IPK SDK, but APK backend is enabled" >&2
+              exit 1
+            fi
+          fi
+          make package/openrung-client/compile package/luci-app-openrung/compile -j"$(nproc)" V=s
+
+          cd "${GITHUB_WORKSPACE}"
+          mkdir -p dist
+          EXT="$(printf '%s' "${EXPECTED_FORMAT}" | tr '[:upper:]' '[:lower:]')"
+          find "${SDK}/bin/packages" -type f -name "openrung-client*.${EXT}" -exec cp -v {} dist/ \;
+          find "${SDK}/bin/packages" -type f -name "luci-app-openrung*.${EXT}" -exec cp -v {} dist/ \;
+          CLIENT_BUILT="$(find dist -maxdepth 1 -type f -name "openrung-client*.${EXT}" -print -quit)"
+          LUCI_BUILT="$(find dist -maxdepth 1 -type f -name "luci-app-openrung*.${EXT}" -print -quit)"
+          test -n "${CLIENT_BUILT}"
+          test -n "${LUCI_BUILT}"
+
+          if [ "${EXPECTED_FORMAT}" = "APK" ]; then
+            CLIENT_NAME="openrung-client-openwrt-${RELEASE}.apk"
+            LUCI_NAME="luci-app-openrung-openwrt-${RELEASE}.apk"
+            for f in "${CLIENT_BUILT}" "${LUCI_BUILT}"; do
+              MAGIC="$(head -c 4 "${f}" | od -An -tx1 | tr -d ' \n')"
+              test "${MAGIC}" = "41444264"
+            done
+          else
+            CLIENT_NAME="openrung-client-openwrt-${RELEASE}.ipk"
+            LUCI_NAME="luci-app-openrung-openwrt-${RELEASE}.ipk"
+            for f in "${CLIENT_BUILT}" "${LUCI_BUILT}"; do
+              gzip -t "${f}"
+              tar -tzf "${f}" >/dev/null
+            done
+            CONTROL_DIR="$(mktemp -d)"
+            tar -xzf "${CLIENT_BUILT}" -C "${CONTROL_DIR}"
+            CONTROL="$(tar -xOzf "${CONTROL_DIR}/control.tar.gz" ./control 2>/dev/null || tar -xOzf "${CONTROL_DIR}/control.tar.gz" control)"
+            printf '%s\n' "${CONTROL}" | grep -Eq '^Architecture: x86_64$'
+            rm -rf "${CONTROL_DIR}"
+          fi
+
+          cp "${CLIENT_BUILT}" "dist/${CLIENT_NAME}"
+          cp "${LUCI_BUILT}" "dist/${LUCI_NAME}"
+          rm -f dist/openrung-client*." ${EXT}" dist/luci-app-openrung*." ${EXT}"
+          cp upstream/LICENSE dist/OPENRUNG-UPSTREAM-LICENSE
+          cp upstream/THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
+          cp LICENSE dist/PACKAGING-LICENSE
+          cat > dist/SOURCE-INFO.txt <<EOF
+          Packaging repository: https://github.com/${GITHUB_REPOSITORY}
+          Packaging commit: ${PACKAGING_SHA}
+          Official OpenWrt SDK: ${RELEASE} x86/64
+          Package format: ${EXPECTED_FORMAT}
+          OpenRung upstream: https://github.com/openrung/openrung
+          OpenRung upstream commit: ${OPENRUNG_COMMIT}
+          EOF
+          (cd dist && sha256sum "${CLIENT_NAME}" "${LUCI_NAME}" > SHA256SUMS)
+          (cd dist && zip -j "openrung-openwrt-${RELEASE}-x86_64-bundle.zip" "${CLIENT_NAME}" "${LUCI_NAME}")
+          ls -lh dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrung-openwrt-${{ matrix.release }}-x86_64-${{ matrix.format }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
