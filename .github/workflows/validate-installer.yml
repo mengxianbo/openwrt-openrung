@@ -37,8 +37,8 @@ jobs:
             awk -v a="openrung-client.ipk" -v b="luci-app-openrung.ipk" '
               {
                 name = $2
-                sub(/^\\*/, "", name)
-                sub(/^\\.\\//, "", name)
+                sub(/^\*/, "", name)
+                sub(/^\.\//, "", name)
                 if (name == a || name == b) {
                   print
                   found[name] = 1
