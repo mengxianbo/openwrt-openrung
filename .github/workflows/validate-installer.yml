@@ -32,3 +32,12 @@ jobs:
           grep -Fq '拒绝仅凭 uname -m 安装' install.sh
           grep -Fq '不支持的 x86_64 固件标识' install.sh
           echo "x86_64 package-manager ABI guardrails are present."
+      - name: Verify ImmortalWrt SDK and installer asset mapping
+        run: |
+          set -eu
+          grep -Fq 'distro_slug: immortalwrt' .github/workflows/build-x86_64-sdk-matrix.yml
+          grep -Fq '4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60' .github/workflows/build-x86_64-sdk-matrix.yml
+          grep -Fq 'immortalwrt-25.12.2' install.sh
+          grep -Fq 'openrung-client-immortalwrt-25.12.2.apk' install.sh
+          grep -Fq 'luci-app-openrung-immortalwrt-25.12.2.apk' install.sh
+          echo "ImmortalWrt SDK checksum and installer asset mapping are consistent."
