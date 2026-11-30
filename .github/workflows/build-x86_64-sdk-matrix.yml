@@ -159,7 +159,6 @@ jobs:
 
           cp "${CLIENT_BUILT}" "dist/${CLIENT_NAME}"
           cp "${LUCI_BUILT}" "dist/${LUCI_NAME}"
-          rm -f dist/openrung-client*." ${EXT}" dist/luci-app-openrung*." ${EXT}"
           cp upstream/LICENSE dist/OPENRUNG-UPSTREAM-LICENSE
           cp upstream/THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
           cp LICENSE dist/PACKAGING-LICENSE
