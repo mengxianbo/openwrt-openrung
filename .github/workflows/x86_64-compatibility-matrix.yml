@@ -1,0 +1,133 @@
+name: x86_64 Universal Compatibility Matrix
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/x86_64-compatibility-matrix.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrung-x86_64-compatibility-matrix
+  cancel-in-progress: false
+
+jobs:
+  verify-release-assets:
+    name: Verify ${{ matrix.firmware }} (${{ matrix.format }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - firmware: OpenWrt 25.12.6
+            format: APK
+            client: openrung-client-openwrt-25.12.6.apk
+            luci: luci-app-openrung-openwrt-25.12.6.apk
+            client_arch: x86_64
+            luci_arch: all
+          - firmware: OpenWrt 24.10.8
+            format: IPK
+            client: openrung-client-openwrt-24.10.8.ipk
+            luci: luci-app-openrung-openwrt-24.10.8.ipk
+            client_arch: x86_64
+            luci_arch: all
+          - firmware: ImmortalWrt 25.12.2
+            format: APK
+            client: openrung-client-immortalwrt-25.12.2.apk
+            luci: luci-app-openrung-immortalwrt-25.12.2.apk
+            client_arch: x86_64
+            luci_arch: all
+          - firmware: LEDE 23.05
+            format: IPK
+            client: openrung-client-lede.ipk
+            luci: luci-app-openrung-lede.ipk
+            client_arch: x86_64
+            luci_arch: all
+          - firmware: iStoreOS
+            format: APK
+            client: openrung-client-istoreos.apk
+            luci: luci-app-openrung-istoreos.apk
+            client_arch: x86_64
+            luci_arch: all
+          - firmware: KWRT
+            format: APK
+            client: openrung-client-kwrt.apk
+            luci: luci-app-openrung-kwrt.apk
+            client_arch: x86_64
+            luci_arch: all
+          - firmware: X-WRT
+            format: APK
+            client: openrung-client-x-wrt.apk
+            luci: luci-app-openrung-x-wrt.apk
+            client_arch: x86_64
+            luci_arch: all
+
+    env:
+      RELEASE_TAG: openrung-x86_64-universal-v1.0.0
+      RELEASE_BASE: https://github.com/${{ github.repository }}/releases/download/openrung-x86_64-universal-v1.0.0
+
+    steps:
+      - name: Download release checksum manifest and selected packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p verify
+          cd verify
+          curl --fail --location --retry 3 "${RELEASE_BASE}/SHA256SUMS" -o SHA256SUMS
+          for package in "${{ matrix.client }}" "${{ matrix.luci }}"; do
+            curl --fail --location --retry 3 "${RELEASE_BASE}/${package}" -o "${package}"
+            grep -E "[[:space:]]\*?${package//./\\.}$" SHA256SUMS >/dev/null || {
+              echo "Missing checksum entry: ${package}" >&2
+              exit 1
+            }
+          done
+          sha256sum -c <(grep -E "[[:space:]]\*?(${{ matrix.client }}|${{ matrix.luci }})$" SHA256SUMS)
+
+      - name: Verify package container and architecture metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verify
+          CLIENT="${{ matrix.client }}"
+          LUCI="${{ matrix.luci }}"
+          FORMAT="${{ matrix.format }}"
+
+          for package in "$CLIENT" "$LUCI"; do
+            gzip -t "$package"
+            tar -tzf "$package" >/dev/null
+          done
+
+          if [ "$FORMAT" = "APK" ]; then
+            for package in "$CLIENT" "$LUCI"; do
+              META="$(tar -xOzf "$package" .PKGINFO 2>/dev/null || true)"
+              [ -n "$META" ] || { echo "APK .PKGINFO missing: $package" >&2; exit 1; }
+              echo "$META" | grep -Eq '^arch = (x86_64|all)$'
+            done
+          else
+            for package in "$CLIENT" "$LUCI"; do
+              rm -rf ipk-check && mkdir ipk-check
+              tar -xzf "$package" -C ipk-check
+              [ -s ipk-check/control.tar.gz ]
+              gzip -t ipk-check/control.tar.gz
+              CONTROL="$(tar -xOzf ipk-check/control.tar.gz ./control)"
+              case "$package" in
+                openrung-client*) echo "$CONTROL" | grep -Eq '^Architecture: x86_64$' ;;
+                luci-app-openrung*) echo "$CONTROL" | grep -Eq '^Architecture: all$' ;;
+              esac
+            done
+          fi
+
+          echo "PASS: ${{ matrix.firmware }} package pair passed checksum, archive and architecture checks."
+
+      - name: Publish verification summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.firmware }} — ${{ matrix.format }}"
+            echo "- Release: ${RELEASE_TAG}"
+            echo "- Client: ${{ matrix.client }}"
+            echo "- LuCI: ${{ matrix.luci }}"
+            echo "- This job verifies existing release assets; it does not rebuild or publish packages."
+          } >> "$GITHUB_STEP_SUMMARY"
