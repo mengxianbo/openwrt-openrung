@@ -23,20 +23,33 @@ concurrency:
 
 jobs:
   build:
-    name: Build OpenWrt ${{ matrix.release }} x86_64 (${{ matrix.format }})
+    name: Build ${{ matrix.distro }} ${{ matrix.release }} x86_64 (${{ matrix.format }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
-          - release: "25.12.6"
+          - distro: OpenWrt
+            distro_slug: openwrt
+            sdk_base_url: "https://downloads.openwrt.org/releases"
+            release: "25.12.6"
             format: APK
             sdk_file: "openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
             sdk_sha256: "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc"
-          - release: "24.10.8"
+          - distro: OpenWrt
+            distro_slug: openwrt
+            sdk_base_url: "https://downloads.openwrt.org/releases"
+            release: "24.10.8"
             format: IPK
             sdk_file: "openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
             sdk_sha256: "ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21"
+          - distro: ImmortalWrt
+            distro_slug: immortalwrt
+            sdk_base_url: "https://downloads.immortalwrt.org/releases"
+            release: "25.12.2"
+            format: APK
+            sdk_file: "immortalwrt-sdk-25.12.2-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "4d4631f134c2f27215a91aa7ef5bf9a01ea96c2450d3b8a5c38048c32462ac60"
 
     steps:
       - name: Checkout packaging repository
@@ -59,10 +72,11 @@ jobs:
         env:
           SDK_FILE: ${{ matrix.sdk_file }}
           SDK_SHA256: ${{ matrix.sdk_sha256 }}
+          SDK_BASE_URL: ${{ matrix.sdk_base_url }}
           RELEASE: ${{ matrix.release }}
         run: |
           set -euxo pipefail
-          SDK_URL="https://downloads.openwrt.org/releases/${RELEASE}/targets/x86/64/${SDK_FILE}"
+          SDK_URL="${SDK_BASE_URL}/${RELEASE}/targets/x86/64/${SDK_FILE}"
           wget --https-only --tries=3 --timeout=30 -O "/tmp/${SDK_FILE}" "${SDK_URL}"
           echo "${SDK_SHA256}  /tmp/${SDK_FILE}" | sha256sum -c -
           mkdir -p "${RUNNER_TEMP}/openwrt-sdk"
@@ -98,6 +112,8 @@ jobs:
         env:
           EXPECTED_FORMAT: ${{ matrix.format }}
           RELEASE: ${{ matrix.release }}
+          DISTRO: ${{ matrix.distro }}
+          DISTRO_SLUG: ${{ matrix.distro_slug }}
           PACKAGING_SHA: ${{ github.sha }}
         run: |
           set -euxo pipefail
@@ -137,15 +153,15 @@ jobs:
           test -n "${LUCI_BUILT}"
 
           if [ "${EXPECTED_FORMAT}" = "APK" ]; then
-            CLIENT_NAME="openrung-client-openwrt-${RELEASE}.apk"
-            LUCI_NAME="luci-app-openrung-openwrt-${RELEASE}.apk"
+            CLIENT_NAME="openrung-client-${DISTRO_SLUG}-${RELEASE}.apk"
+            LUCI_NAME="luci-app-openrung-${DISTRO_SLUG}-${RELEASE}.apk"
             for f in "${CLIENT_BUILT}" "${LUCI_BUILT}"; do
               MAGIC="$(head -c 4 "${f}" | od -An -tx1 | tr -d ' \n')"
               test "${MAGIC}" = "41444264"
             done
           else
-            CLIENT_NAME="openrung-client-openwrt-${RELEASE}.ipk"
-            LUCI_NAME="luci-app-openrung-openwrt-${RELEASE}.ipk"
+            CLIENT_NAME="openrung-client-${DISTRO_SLUG}-${RELEASE}.ipk"
+            LUCI_NAME="luci-app-openrung-${DISTRO_SLUG}-${RELEASE}.ipk"
             for f in "${CLIENT_BUILT}" "${LUCI_BUILT}"; do
               gzip -t "${f}"
               tar -tzf "${f}" >/dev/null
@@ -165,19 +181,19 @@ jobs:
           cat > dist/SOURCE-INFO.txt <<EOF
           Packaging repository: https://github.com/${GITHUB_REPOSITORY}
           Packaging commit: ${PACKAGING_SHA}
-          Official OpenWrt SDK: ${RELEASE} x86/64
+          Official ${DISTRO} SDK: ${RELEASE} x86/64
           Package format: ${EXPECTED_FORMAT}
           OpenRung upstream: https://github.com/openrung/openrung
           OpenRung upstream commit: ${OPENRUNG_COMMIT}
           EOF
           (cd dist && sha256sum "${CLIENT_NAME}" "${LUCI_NAME}" > SHA256SUMS)
-          (cd dist && zip -j "openrung-openwrt-${RELEASE}-x86_64-bundle.zip" "${CLIENT_NAME}" "${LUCI_NAME}")
+          (cd dist && zip -j "openrung-${DISTRO_SLUG}-${RELEASE}-x86_64-bundle.zip" "${CLIENT_NAME}" "${LUCI_NAME}")
           ls -lh dist
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-openwrt-${{ matrix.release }}-x86_64-${{ matrix.format }}
+          name: openrung-${{ matrix.distro_slug }}-${{ matrix.release }}-x86_64-${{ matrix.format }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
