@@ -40,4 +40,8 @@ jobs:
           grep -Fq 'immortalwrt-25.12.2' install.sh
           grep -Fq 'openrung-client-immortalwrt-25.12.2.apk' install.sh
           grep -Fq 'luci-app-openrung-immortalwrt-25.12.2.apk' install.sh
-          echo "ImmortalWrt SDK checksum and installer asset mapping are consistent."
+          grep -Fq 'release: "23.05.6"' .github/workflows/build-x86_64-sdk-matrix.yml
+          grep -Fq 'openwrt-sdk-23.05.6-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz' .github/workflows/build-x86_64-sdk-matrix.yml
+          grep -Fq 'f22bdac5b702bb823a0ee802e9bbda2a56c0f7a2687e5090113b00910dac995f' .github/workflows/build-x86_64-sdk-matrix.yml
+          grep -Fq '*.tar.xz) tar -xJf' .github/workflows/build-x86_64-sdk-matrix.yml
+          echo "ImmortalWrt and OpenWrt 23.05.6 SDK definitions are consistent."
