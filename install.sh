@@ -4,7 +4,7 @@
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
-TAG="openrung-x86_64-universal-v1.0.0"
+TAG="openrung-x86_64-universal-v1.1.0"
 API_URL="https://api.github.com/repos/${REPO}/releases/tags/${TAG}"
 BASE=""
 WORK="/tmp/openrung-install"
@@ -249,7 +249,7 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# 固定使用用户指定的 v1.0.0 Release；不跟随 latest，也不回退到其他版本。
+# 固定使用用户指定的 v1.1.0 Release；不跟随 latest，也不回退到其他版本。
 say "正在验证指定正式版：$TAG"
 download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定 Release 信息；已停止安装。"
 # GitHub API 返回 JSON；提取三个固定顶层字段，避免依赖部分精简固件未预装的 jsonfilter。
