@@ -285,8 +285,18 @@ fetch "$LUCI"
 
 # 从统一清单中只抽取当前两份安装包，避免因未下载其他固件包而误报校验失败。
 awk -v a="$CLIENT" -v b="$LUCI" '
-  $2 == a || $2 == "*" a || $2 == b || $2 == "*" b { print; found[$2]=1 }
-  END { if (!found[a] && !found["*" a]) exit 2; if (!found[b] && !found["*" b]) exit 2 }
+  {
+    name = $2
+    sub(/^\\*/, "", name)
+    sub(/^\\.\\//, "", name)
+    if (name == a || name == b) {
+      print
+      found[name] = 1
+    }
+  }
+  END {
+    if (!found[a] || !found[b]) exit 2
+  }
 ' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中缺少当前固件对应的校验记录。"
 
 say "校验安装包 SHA256"
