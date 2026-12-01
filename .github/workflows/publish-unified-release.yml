@@ -111,9 +111,16 @@ jobs:
       - name: Assemble clean package set and regenerate all checksum manifests
         run: |
           set -euo pipefail
-          find dist/x86 -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp -f {} dist/release/ \;
+          # Copy only canonical release aliases. Build ZIPs also contain the
+          # versioned package filenames; copying every *.ipk/*.apk duplicates
+          # packages and makes the release asset-count gate fail.
+          find dist/x86 -type f \( \
+            -name 'openrung-client-openwrt-*.ipk' -o -name 'luci-app-openrung-openwrt-*.ipk' -o \
+            -name 'openrung-client-openwrt-*.apk' -o -name 'luci-app-openrung-openwrt-*.apk' -o \
+            -name 'openrung-client-immortalwrt-*.apk' -o -name 'luci-app-openrung-immortalwrt-*.apk' \
+          \) -exec cp -f {} dist/release/ \;
           find dist/arm-ipk -type f \( -name 'openrung-client-*.ipk' -o -name 'luci-app-openrung-*.ipk' \) -exec cp -f {} dist/release/ \;
-          find dist/arm-apk -type f -name '*.apk' -exec cp -f {} dist/release/ \;
+          find dist/arm-apk -type f \( -name 'openrung-client-arm*.apk' -o -name 'luci-app-openrung-arm*.apk' \) -exec cp -f {} dist/release/ \;
           find dist/legacy -maxdepth 1 -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp -f {} dist/release/ \;
 
           # The exact x86_64 assets selected by install.sh must all exist.
@@ -142,8 +149,12 @@ jobs:
 
           IPK_COUNT="$(find dist/release -maxdepth 1 -type f -name '*.ipk' | wc -l)"
           APK_COUNT="$(find dist/release -maxdepth 1 -type f -name '*.apk' | wc -l)"
-          test "$IPK_COUNT" -eq 36
-          test "$APK_COUNT" -eq 16
+          echo "Collected package counts: IPK=$IPK_COUNT (expected 36), APK=$APK_COUNT (expected 16)"
+          if [ "$IPK_COUNT" -ne 36 ] || [ "$APK_COUNT" -ne 16 ]; then
+            echo "Release package count mismatch; refusing to create draft." >&2
+            find dist/release -maxdepth 1 -type f \( -name '*.ipk' -o -name '*.apk' \) -printf '%f\\n' | sort
+            exit 1
+          fi
 
           for f in dist/release/*.ipk; do
             gzip -t "$f"
