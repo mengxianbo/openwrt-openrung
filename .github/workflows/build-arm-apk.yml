@@ -18,6 +18,8 @@ on:
       - "七固件安装使用说明.md"
       - ".github/workflows/build-arm-apk.yml"
   push:
+    branches:
+      - main
     paths:
       - "package/**"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
