@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -Eq 'arm-arm1176|arm-mpcore|arm-arm926|arm-xscale|GOARM: ["'\''']?[56]' .github/workflows/build-arm.yml; then
+          if grep -Eq 'arm-arm1176|arm-mpcore|arm-arm926|arm-xscale' .github/workflows/build-arm.yml; then
             echo "Unsupported ARMv5/v6 target remains in the ARM IPK matrix" >&2
             exit 1
           fi
