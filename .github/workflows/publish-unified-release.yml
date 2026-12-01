@@ -158,7 +158,7 @@ jobs:
           (
             cd dist/release
             sha256sum *.apk *.ipk > SHA256SUMS
-            sha256sum *-arm*.ipk > ARM-SHA256SUMS
+            sha256sum *-arm*.ipk *-aarch64-*.ipk > ARM-SHA256SUMS
             sha256sum *-arm*.apk > ARM-APK-SHA256SUMS
             sha256sum -c SHA256SUMS
             sha256sum -c ARM-SHA256SUMS
