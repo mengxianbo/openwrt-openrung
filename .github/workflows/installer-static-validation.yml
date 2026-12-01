@@ -49,9 +49,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Eq 'x86_64\|amd64' install.sh
-          grep -Eq 'aarch64\|arm64' install.sh
-          grep -Eq 'armv7l\|armv6l\|armv5l\|armv7\|arm' install.sh
+          grep -Eq 'x86_64|amd64' install.sh
+          grep -Eq 'aarch64|arm64' install.sh
+          grep -Eq 'armv7l|armv7' install.sh
           grep -Fq 'apk --print-arch' install.sh
           grep -Fq 'opkg print-architecture' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
