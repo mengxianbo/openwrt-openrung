@@ -7,6 +7,10 @@ on:
         description: "Official OpenRung client git ref"
         required: false
         default: "main"
+      release_tag:
+        description: "Existing draft/formal Release tag to upload assets to; leave empty for build-only"
+        required: false
+        default: ""
   pull_request:
     paths:
       - "package/**"
@@ -143,7 +147,7 @@ jobs:
           retention-days: 30
 
   publish:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     needs: build
     runs-on: ubuntu-24.04
     steps:
@@ -152,17 +156,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          RELEASE_TAG="${{ inputs.release_tag }}"
+          [ -n "$RELEASE_TAG" ] || { echo "release_tag is required for publishing" >&2; exit 1; }
           curl --fail --location --retry 3 \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${GH_TOKEN}" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" -o release.json
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" -o release.json
           python3 - <<'PY'
           import json
           from pathlib import Path
           release = json.loads(Path("release.json").read_text())
-          if not release.get("tag_name") or release.get("draft") or release.get("prerelease"):
-              raise SystemExit("Latest release is missing, draft, or prerelease")
-          print("Publishing ARM assets to latest stable release:", release["tag_name"])
+          expected = __import__("os").environ["RELEASE_TAG"]
+          if release.get("tag_name") != expected or release.get("prerelease"):
+              raise SystemExit("Target release tag mismatch or prerelease target")
+          print("Publishing ARM assets to explicitly selected release:", release["tag_name"])
           with open(__import__("os").environ["GITHUB_ENV"], "a") as env:
               env.write("RELEASE_TAG=" + release["tag_name"] + "\n")
           PY
@@ -186,7 +193,7 @@ jobs:
       - name: Publish ARM APK assets to the existing formal release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
+          tag_name: ${{ inputs.release_tag }}
           files: |
             out/openrung-client-*.apk
             out/luci-app-openrung-*.apk
