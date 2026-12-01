@@ -246,8 +246,7 @@
       "family": "ARM32-APK",
       "cpu_arch": [
         "armv7l",
-        "armv7",
-        "arm"
+        "armv7"
       ],
       "sdk_target": "armsr",
       "sdk_subtarget": "armv7",
