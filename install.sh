@@ -1,11 +1,11 @@
 #!/bin/sh
-# OpenRung 七固件统一正式版安装器
+# OpenRung x86_64 / ARM64 / ARMv7 多架构统一正式版安装器
 # 仅安装本 Release 已构建的 x86_64、ARM64 和 ARMv7 目标；不跨 ABI 猜测安装。
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
-TAG="openrung-x86_64-universal-v1.1.0"
-API_URL="https://api.github.com/repos/${REPO}/releases/tags/${TAG}"
+TAG=""
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
 BASE=""
 WORK="/tmp/openrung-install"
 PORT="44025"
@@ -291,19 +291,21 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# 固定使用 v1.1.0 正式版；不跟随 latest，也不回退到其他版本。
-say "正在验证指定正式版：$TAG"
-download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定 Release 信息；已停止安装。"
-# GitHub API 返回 JSON；提取三个固定顶层字段，避免依赖部分精简固件未预装的 jsonfilter。
-RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-[ "$RELEASE_TAG" = "$TAG" ] || die "GitHub 返回的 Release 标签与指定版本不一致；已停止。"
-[ "$PRERELEASE" = "false" ] || die "指定版本属于预发布版或无法确认状态；已停止。"
-[ "$DRAFT" = "false" ] || die "指定版本属于草稿或无法确认状态；已停止。"
+# 自动获取 GitHub 最新稳定正式版，并再次验证 Release 元数据。
+say "正在获取 GitHub 最新正式版"
+download "$API_URL" /tmp/openrung-release-info.json || die "无法获取最新正式版信息；已停止安装。"
+# 解析顶层字段，不依赖精简固件未必预装的 jsonfilter。
+RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
+PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\\(true\\|false\\).*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
+DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\\(true\\|false\\).*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
+[ -n "$RELEASE_TAG" ] || die "GitHub 最新正式版响应缺少 tag_name；已停止安装。"
+case "$RELEASE_TAG" in */*|*..*) die "GitHub 返回了不安全的 Release 标签：$RELEASE_TAG" ;; esac
+[ "$PRERELEASE" = "false" ] || die "最新 Release 是预发布版或无法确认状态；已停止安装。"
+[ "$DRAFT" = "false" ] || die "最新 Release 是草稿或无法确认状态；已停止安装。"
+TAG="$RELEASE_TAG"
 rm -f /tmp/openrung-release-info.json
 BASE="https://github.com/${REPO}/releases/download/${TAG}"
-say "固定正式版标签：$TAG"
+say "已选择最新稳定正式版：$TAG"
 say "识别固件：$FW"
 say "系统版本：$RELEASE"
 say "系统架构：$ARCH"
