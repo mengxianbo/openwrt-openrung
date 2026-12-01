@@ -51,7 +51,7 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 - `aarch64_cortex-a72`
 - `aarch64_cortex-a76`
 
-### ARM32 IPK
+### ARMv7 IPK
 
 - `arm_cortex-a5`
 - `arm_cortex-a5_neon-vfpv4`
@@ -67,7 +67,7 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 ### ARM APK
 
 - ARM64：OpenWrt 25.12.6，SDK target `armsr/armv8`，ABI `aarch64_generic`。
-- ARM32：OpenWrt 25.12.6，SDK target `armsr/armv7`，ABI `arm_cortex-a15_neon-vfpv4`。
+- ARMv7：OpenWrt 25.12.6，SDK target `armsr/armv7`，ABI `arm_cortex-a15_neon-vfpv4`。
 
 注意：ARM APK 只覆盖以上两个明确 ABI；其他 ARM ABI 请使用有对应资产的 IPK 构建，不能将 IPK 与 APK 混用。
 
@@ -121,7 +121,7 @@ opkg print-architecture 2>/dev/null || true
 
 ## 7. Release 资产自动核验
 
-`.github/workflows/x86_64-compatibility-matrix.yml` 已统一针对 `openrung-x86_64-universal-v1.1.0` 检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、GitHub Release API 中每个资产的 SHA256 digest、APK/IPK 容器格式及 IPK Architecture 元数据。这样不会依赖并不覆盖所有旧版资产的单一 SHA256SUMS 文件。
+`.github/workflows/x86_64-compatibility-matrix.yml` 已统一通过 GitHub `/releases/latest` 解析当前最新稳定正式版，再检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、GitHub Release API 中每个资产的 SHA256 digest、APK/IPK 容器格式及 IPK Architecture 元数据。这样不会依赖并不覆盖所有旧版资产的单一 SHA256SUMS 文件。
 
 ## 8. 当前正式版说明
 
