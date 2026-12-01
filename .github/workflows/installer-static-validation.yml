@@ -11,6 +11,7 @@ on:
       - ".github/workflows/build-arm.yml"
       - ".github/workflows/build-arm-apk.yml"
       - ".github/workflows/installer-static-validation.yml"
+      - ".github/workflows/publish-unified-release.yml"
   push:
     branches:
       - main
@@ -24,6 +25,7 @@ on:
       - ".github/workflows/build-arm.yml"
       - ".github/workflows/build-arm-apk.yml"
       - ".github/workflows/installer-static-validation.yml"
+      - ".github/workflows/publish-unified-release.yml"
 
 permissions:
   contents: read
@@ -85,6 +87,14 @@ jobs:
           fi
           grep -Fq '/releases/latest/download/install.sh' README.md
           grep -Fq '/releases/latest/download/install.sh' 七固件安装使用说明.md
+          grep -Fq 'workflow_dispatch:' .github/workflows/publish-unified-release.yml
+          grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
+          grep -Fq -- '--draft' .github/workflows/publish-unified-release.yml
+          grep -Fq 'sha256sum *-arm*.ipk *-aarch64-*.ipk > ARM-SHA256SUMS' .github/workflows/publish-unified-release.yml
+          if grep -Eq 'gh release edit.*v1\.1\.0|TAG="openrung-x86_64-universal-v1\.1\.0"' .github/workflows/publish-unified-release.yml; then
+            echo "Release workflow still targets the existing v1.1.0 release" >&2
+            exit 1
+          fi
 
       - name: Verify compatibility manifest architecture groups
         run: |
