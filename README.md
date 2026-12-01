@@ -16,7 +16,7 @@
 
 ```sh
 rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/install.sh
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```\n\n**安装器修复说明（v1.1.0）：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题。安装器统一改用 `awk tolower()` 处理小写转换；请始终从上述 Release 地址重新下载，不要重复使用设备上旧的 `/tmp/openrung-install.sh`。
