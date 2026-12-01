@@ -96,6 +96,35 @@ jobs:
             exit 1
           fi
 
+      - name: Verify installer mappings against the compatibility manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          script = Path("install.sh").read_text()
+          manifest = json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
+          for group in manifest["targets"]:
+              for entry in group.get("entries", []):
+                  if entry.get("client_asset"):
+                      assert entry["client_asset"] in script, f"installer missing client asset {entry['client_asset']}"
+                  if entry.get("luci_asset"):
+                      assert entry["luci_asset"] in script, f"installer missing LuCI asset {entry['luci_asset']}"
+                  suffix = entry.get("asset_suffix")
+                  if suffix:
+                      assert f'SUFFIX="{suffix}"' in script, f"installer missing ABI suffix {suffix}"
+          for required in (
+              'CHECKSUMS="SHA256SUMS"',
+              'CHECKSUMS="ARM-SHA256SUMS"',
+              'CHECKSUMS="ARM-APK-SHA256SUMS"',
+              'apk --print-arch',
+              'opkg print-architecture',
+              'sha256sum -c selected.sha256',
+          ):
+              assert required in script, f"installer missing selector/checksum contract: {required}"
+          print("PASS: installer package selectors and checksum manifests match the compatibility manifest")
+          PY
+
       - name: Verify compatibility manifest architecture groups
         run: |
           python3 - <<'PY'
