@@ -2,7 +2,14 @@ name: x86_64 Universal Compatibility Matrix
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/x86_64-compatibility-matrix.yml"
+      - "COMPATIBILITY-MANIFEST.json"
+      - "install.sh"
   push:
+    branches:
+      - main
     paths:
       - ".github/workflows/x86_64-compatibility-matrix.yml"
       - "COMPATIBILITY-MANIFEST.json"
