@@ -1,0 +1,72 @@
+name: Installer Static Validation
+
+on:
+  pull_request:
+    paths:
+      - "install.sh"
+      - "COMPATIBILITY-MANIFEST.json"
+      - ".github/workflows/installer-static-validation.yml"
+  push:
+    branches:
+      - main
+      - fix/universal-multiarch-installer
+    paths:
+      - "install.sh"
+      - "COMPATIBILITY-MANIFEST.json"
+      - ".github/workflows/installer-static-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-contract:
+    name: Shell syntax and architecture contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate POSIX shell syntax
+        run: sh -n install.sh
+
+      - name: Validate manifest JSON
+        run: python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
+
+      - name: Verify dynamic latest-release resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'releases/latest' install.sh
+          grep -Fq 'API_URL="https://api.github.com/repos/${REPO}/releases/latest"' install.sh
+          grep -Fq 'TAG="$RELEASE_TAG"' install.sh
+          if grep -Fq 'TAG="openrung-x86_64-universal-v1.1.0"' install.sh; then
+            echo "Installer still pins v1.1.0" >&2
+            exit 1
+          fi
+          grep -Fq 'PRERELEASE' install.sh
+          grep -Fq 'DRAFT' install.sh
+
+      - name: Verify x86_64, ARM64 and ARMv7 selectors exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Eq 'x86_64\|amd64' install.sh
+          grep -Eq 'aarch64\|arm64' install.sh
+          grep -Eq 'armv7l\|armv6l\|armv5l\|armv7\|arm' install.sh
+          grep -Fq 'apk --print-arch' install.sh
+          grep -Fq 'opkg print-architecture' install.sh
+          grep -Fq 'sha256sum -c selected.sha256' install.sh
+
+      - name: Verify compatibility manifest architecture groups
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
+          families = {item["family"] for item in data["targets"]}
+          required = {"x86_64", "ARM64-IPK", "ARM32-IPK", "ARM64-APK", "ARM32-APK"}
+          missing = required - families
+          if missing:
+              raise SystemExit(f"Missing architecture groups: {sorted(missing)}")
+          print("PASS:", ", ".join(sorted(required)))
+          PY
