@@ -171,6 +171,32 @@ case "$CPU_ARCH" in
     ;;
 esac
 
+# ARM 包按实际 package ABI 选择；同时识别固件发行版用于日志和审计，
+# 不把 CPU 架构相同误当成所有固件版本都兼容。
+case "$CPU_ARCH" in
+  aarch64|arm64|armv7l|armv7|armv6l|armv5l|arm)
+    ARM_OS_ID="$(lower "$ID")"
+    ARM_OS_DESC="$(lower "$DESC")"
+    ARM_OS_RELEASE="$(lower "$RELEASE")"
+    if [ -r /etc/os-release ]; then
+      [ -n "$ARM_OS_ID" ] || ARM_OS_ID="$(lower "$(sed -n 's/^ID=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+      [ -n "$ARM_OS_DESC" ] || ARM_OS_DESC="$(lower "$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+      [ -n "$ARM_OS_RELEASE" ] || ARM_OS_RELEASE="$(lower "$(sed -n 's/^VERSION_ID=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+    fi
+    ARM_FW_TEXT="$ARM_OS_ID $ARM_OS_DESC"
+    case "$ARM_FW_TEXT" in
+      *istoreos*|*i-store-os*) ARM_FW_NAME="iStoreOS" ;;
+      *immortalwrt*) ARM_FW_NAME="ImmortalWrt" ;;
+      *lede*) ARM_FW_NAME="LEDE" ;;
+      *kwrt*|*koolshare*) ARM_FW_NAME="KWRT" ;;
+      *x-wrt*|*xwrt*) ARM_FW_NAME="X-WRT" ;;
+      *openwrt*) ARM_FW_NAME="OpenWrt" ;;
+      *) ARM_FW_NAME="OpenWrt-compatible derivative (unclassified)" ;;
+    esac
+    say "ARM 固件识别：$ARM_FW_NAME；ID=${ARM_OS_ID:-未知}；版本=${ARM_OS_RELEASE:-未知}；ABI=$ARCH；包管理器=$PM"
+    ;;
+esac
+
 for cmd in sha256sum uci sed awk grep; do
   command -v "$cmd" >/dev/null 2>&1 || die "缺少命令：$cmd"
 done
