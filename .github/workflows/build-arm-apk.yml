@@ -13,9 +13,6 @@ on:
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
       - "COPYRIGHT.md"
       - "LICENSE"
-      - "install.sh"
-      - "README.md"
-      - "七固件安装使用说明.md"
       - ".github/workflows/build-arm-apk.yml"
   push:
     branches:
