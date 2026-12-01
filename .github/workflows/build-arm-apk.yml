@@ -8,7 +8,7 @@ on:
         required: false
         default: "main"
       release_tag:
-        description: "Existing draft/formal Release tag to upload assets to; leave empty for build-only"
+        description: "Existing draft Release tag only; formal releases are never modified. Leave empty for build-only"
         required: false
         default: ""
   pull_request:
@@ -168,9 +168,9 @@ jobs:
           from pathlib import Path
           release = json.loads(Path("release.json").read_text())
           expected = __import__("os").environ["RELEASE_TAG"]
-          if release.get("tag_name") != expected or release.get("prerelease"):
-              raise SystemExit("Target release tag mismatch or prerelease target")
-          print("Publishing ARM assets to explicitly selected release:", release["tag_name"])
+          if release.get("tag_name") != expected or release.get("prerelease") or release.get("draft") is not True:
+              raise SystemExit("Target must be the explicitly selected draft release; formal releases and prereleases are blocked")
+          print("Uploading ARM APK assets to explicitly selected draft release:", release["tag_name"])
           with open(__import__("os").environ["GITHUB_ENV"], "a") as env:
               env.write("RELEASE_TAG=" + release["tag_name"] + "\n")
           PY
@@ -191,7 +191,7 @@ jobs:
           (cd out && sha256sum openrung-client-*.apk luci-app-openrung-*.apk > ARM-APK-SHA256SUMS)
           cat out/ARM-APK-SHA256SUMS
 
-      - name: Publish ARM APK assets to the existing formal release
+      - name: Publish ARM APK assets to the explicitly selected draft release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag }}
