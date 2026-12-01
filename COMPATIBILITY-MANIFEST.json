@@ -10,7 +10,8 @@
     "不对 board_name 或 model 做精确白名单匹配；设备仍须满足对应 CPU 架构、软件包 ABI、包管理器和包格式要求。",
     "只有 Release 中存在对应客户端包、LuCI 包及校验记录时，才可安装。",
     "SDK target/subtarget 是构建目标信息，不等于对该 target 下所有设备型号作出实机兼容保证。",
-    "安装器从 GitHub /releases/latest 获取最新稳定正式版；必须在该 Release 中找到所选客户端、LuCI 包和对应 SHA256 清单，否则停止安装。"
+    "安装器从 GitHub /releases/latest 获取最新稳定正式版；必须在该 Release 中找到所选客户端、LuCI 包和对应 SHA256 清单，否则停止安装。",
+    "本统一安装器的 32 位 ARM CPU 入口仅接受 armv7l/armv7；ARMv5、ARMv6 即使历史清单或固件 ABI 存在，也会被拒绝。"
   ],
   "package_formats": {
     "apk": {
@@ -169,10 +170,7 @@
       "family": "ARM32-IPK",
       "cpu_arch": [
         "armv7l",
-        "armv6l",
-        "armv5l",
-        "armv7",
-        "arm"
+        "armv7"
       ],
       "package_manager": "opkg",
       "package_format": "ipk",
@@ -216,22 +214,6 @@
         {
           "package_arch": "arm_cortex-a15_neon-vfpv4",
           "asset_suffix": "arm-cortex-a15"
-        },
-        {
-          "package_arch": "arm_arm1176jzf-s_vfp",
-          "asset_suffix": "arm-arm1176"
-        },
-        {
-          "package_arch": "arm_mpcore_vfp",
-          "asset_suffix": "arm-mpcore"
-        },
-        {
-          "package_arch": "arm_arm926ej-s",
-          "asset_suffix": "arm-arm926"
-        },
-        {
-          "package_arch": "arm_xscale",
-          "asset_suffix": "arm-xscale"
         }
       ],
       "asset_pattern": {
