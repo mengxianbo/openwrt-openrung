@@ -228,3 +228,10 @@ rm -f /root/openrung.config.backup*
 [⭐ Star this project](https://github.com/mengxianbo/openwrt-openrung) · [View Repository](https://github.com/mengxianbo/openwrt-openrung)
 
 </div>
+
+
+## 正式版发布与验收
+
+正式版发布工作流为 `.github/workflows/publish-unified-release.yml`，只在 GitHub Actions 手动触发。它会检查同一 main 提交的 x86_64 SDK、ARM IPK、ARM APK 三组构建均成功，再组装资产、核对兼容清单、重新生成并验证三份 SHA256 清单，最后创建独立的 Draft Release。默认新标签为 `openrung-x86_64-universal-v1.2.0`，可在触发时指定其他未使用的版本标签。
+
+**该工作流只创建草稿，不会自动发布，也不会修改 v1.1.0。** 完成实际 OpenWrt/iStoreOS 设备的安装、升级、卸载验证并审核草稿资产后，再由维护者在 GitHub Releases 页面点击 Publish release。CI 构建通过不等于实体设备实测通过。
