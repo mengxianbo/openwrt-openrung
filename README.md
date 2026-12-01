@@ -19,9 +19,11 @@ rm -f /tmp/openrung-install.sh
 wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
-```\n\n**安装器修复说明（v1.1.0）：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题。安装器统一改用 `awk tolower()` 处理小写转换；请始终从上述 Release 地址重新下载，不要重复使用设备上旧的 `/tmp/openrung-install.sh`。
+```
 
-**最终统一安装命令：** 本命令固定下载 v1.1.0 正式版安装器；README、完整安装说明和 Release 页面统一使用这一入口。安装器再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包，并执行 SHA256 校验。校验失败或找不到匹配包时会停止，不会跳过校验强行安装。
+**安装器修复说明：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题，统一使用 `awk tolower()`。安装命令通过 `/releases/latest/download/install.sh` 获取最新稳定正式版，不再固定 v1.1.0；请每次重新下载，不要重复使用设备上的旧脚本。
+
+**统一安装入口：** 安装器自动获取 GitHub 最新稳定正式版，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包，并执行 SHA256 校验。所选包或校验资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
 **注意：** 通用识别不代表兼容所有 OpenWrt 衍生固件或所有 x86_64/ARM 设备。请以本页列出的构建目标和完整说明为准。
 
