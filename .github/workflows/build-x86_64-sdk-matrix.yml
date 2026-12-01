@@ -100,7 +100,12 @@ jobs:
         run: |
           set -euxo pipefail
           SDK_URL="${SDK_BASE_URL}/${RELEASE}/targets/x86/64/${SDK_FILE}"
-          wget --https-only --tries=3 --timeout=30 -O "/tmp/${SDK_FILE}" "${SDK_URL}"
+          # OpenWrt download mirrors can temporarily return HTTP 503. Retry
+          # transient mirror/network errors without weakening the pinned SHA256 check.
+          curl --fail --location --silent --show-error \
+            --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 300 \
+            --connect-timeout 30 --max-time 900 \
+            --output "/tmp/${SDK_FILE}" "${SDK_URL}"
           echo "${SDK_SHA256}  /tmp/${SDK_FILE}" | sha256sum -c -
           mkdir -p "${RUNNER_TEMP}/openwrt-sdk"
           case "${SDK_FILE}" in
