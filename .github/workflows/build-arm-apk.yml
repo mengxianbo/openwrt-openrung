@@ -7,6 +7,16 @@ on:
         description: "Official OpenRung client git ref"
         required: false
         default: "main"
+  pull_request:
+    paths:
+      - "package/**"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - "COPYRIGHT.md"
+      - "LICENSE"
+      - "install.sh"
+      - "README.md"
+      - "七固件安装使用说明.md"
+      - ".github/workflows/build-arm-apk.yml"
   push:
     paths:
       - "package/**"
@@ -133,6 +143,7 @@ jobs:
           retention-days: 30
 
   publish:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     steps:
