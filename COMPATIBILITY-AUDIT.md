@@ -129,13 +129,13 @@ opkg print-architecture 2>/dev/null || true
 
 ## 8. 当前正式版说明
 
-当前 v1.1.0 的安装器和 Release 资产仍按其现有固件识别分支及 ABI 映射工作。本兼容清单用于汇总构建目标和安装包范围，不把 v1.1.0 描述为逐设备型号验证版，也不声称所有列出的设备均已实机测试。
+安装器从 GitHub `/releases/latest` 获取最新稳定正式版，不再固定 v1.1.0 标签；实际可安装范围仍以最新 Release 中存在的客户端包、LuCI 包、ABI 和 SHA256 校验记录为准。本兼容清单用于汇总构建目标和安装包范围，不把 v1.1.0 描述为逐设备型号验证版，也不声称所有列出的设备均已实机测试。
 
 一键安装入口：
 
 ```sh
 rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/install.sh
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```
