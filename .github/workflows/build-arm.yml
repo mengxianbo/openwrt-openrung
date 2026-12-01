@@ -12,9 +12,6 @@ on:
       - "package/**"
       - "COPYRIGHT.md"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
-      - "install.sh"
-      - "README.md"
-      - "七固件安装使用说明.md"
       - "LICENSE"
       - ".github/workflows/build-arm.yml"
   push:
