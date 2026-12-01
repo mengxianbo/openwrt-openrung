@@ -19,9 +19,9 @@
 |---|---|---|---|
 | x86_64 | x86_64 | OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT；ImmortalWrt 25.12.2；SDK target x86/64 | opkg/IPK 或 apk/APK，按固件版本对应 |
 | ARM64 IPK | aarch64_generic、aarch64_armv8-a、aarch64_cortex-a53/a72/a76 | ARM ABI 独立构建 | opkg/IPK |
-| ARM32 IPK | arm_cortex-a5/a7/a8/a9/a15 系列，以及对应列出的 VFP/NEON ABI | ARMv5 / ARMv6 / ARMv7 Go 指令集基线构建 | opkg/IPK |
+| ARMv7 IPK | arm_cortex-a5/a7/a8/a9/a15 系列，以及对应列出的 VFP/NEON ABI | ARMv7 Go 指令集基线构建 | opkg/IPK |
 | ARM64 APK | aarch64_generic | OpenWrt 25.12.6 SDK armsr/armv8 | apk/APK |
-| ARM32 APK | arm_cortex-a15_neon-vfpv4 | OpenWrt 25.12.6 SDK armsr/armv7 | apk/APK |
+| ARMv7 APK | arm_cortex-a15_neon-vfpv4 | OpenWrt 25.12.6 SDK armsr/armv7 | apk/APK |
 
 完整 ABI、包名和校验文件映射见 [COMPATIBILITY-MANIFEST.json](./COMPATIBILITY-MANIFEST.json)。
 
@@ -63,10 +63,6 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 - `arm_cortex-a9_vfpv3`
 - `arm_cortex-a9_vfpv3-d16`
 - `arm_cortex-a15_neon-vfpv4`
-- `arm_arm1176jzf-s_vfp`
-- `arm_mpcore_vfp`
-- `arm_arm926ej-s`
-- `arm_xscale`
 
 ### ARM APK
 
