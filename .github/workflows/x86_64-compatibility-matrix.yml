@@ -61,19 +61,35 @@ jobs:
             client: openrung-client-x-wrt.apk
             luci: luci-app-openrung-x-wrt.apk
 
-    env:
-      RELEASE_TAG: openrung-x86_64-universal-v1.1.0
-      RELEASE_BASE: https://github.com/${{ github.repository }}/releases/download/openrung-x86_64-universal-v1.1.0
-
     steps:
-      - name: Download release assets and verify GitHub API SHA256 digests
+      - name: Resolve latest stable formal release
+        id: release
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p verify
           cd verify
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" -o release.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          release = json.loads(Path("release.json").read_text())
+          if not release.get("tag_name") or release.get("draft") or release.get("prerelease"):
+              raise SystemExit("Latest release is missing, draft, or prerelease")
+          with open(Path.home() / ".release-tag", "w") as stream:
+              stream.write(release["tag_name"])
+          print("Resolved stable release:", release["tag_name"])
+          PY
+          echo "RELEASE_TAG=$(cat "$HOME/.release-tag")" >> "$GITHUB_ENV"
+          echo "RELEASE_BASE=https://github.com/${GITHUB_REPOSITORY}/releases/download/$(cat "$HOME/.release-tag")" >> "$GITHUB_ENV"
+
+      - name: Download release assets and verify GitHub API SHA256 digests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verify
           RELEASE_API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_API}" -o release.json
           for package in "${{ matrix.client }}" "${{ matrix.luci }}"; do
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/${package}" -o "${package}"
           done
@@ -83,7 +99,7 @@ jobs:
           from pathlib import Path
 
           release = json.loads(Path("release.json").read_text())
-          expected_tag = "openrung-x86_64-universal-v1.1.0"
+          expected_tag = __import__("os").environ["RELEASE_TAG"]
           if release.get("tag_name") != expected_tag or release.get("draft") or release.get("prerelease"):
               raise SystemExit("Unexpected, draft, or prerelease release metadata")
 
