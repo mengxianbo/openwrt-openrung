@@ -5,6 +5,11 @@ on:
     paths:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
+      - "README.md"
+      - "七固件安装使用说明.md"
+      - "COMPATIBILITY-AUDIT.md"
+      - ".github/workflows/build-arm.yml"
+      - ".github/workflows/build-arm-apk.yml"
       - ".github/workflows/installer-static-validation.yml"
   push:
     branches:
@@ -13,6 +18,11 @@ on:
     paths:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
+      - "README.md"
+      - "七固件安装使用说明.md"
+      - "COMPATIBILITY-AUDIT.md"
+      - ".github/workflows/build-arm.yml"
+      - ".github/workflows/build-arm-apk.yml"
       - ".github/workflows/installer-static-validation.yml"
 
 permissions:
@@ -55,6 +65,26 @@ jobs:
           grep -Fq 'apk --print-arch' install.sh
           grep -Fq 'opkg print-architecture' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
+
+
+      - name: Verify ARMv5/v6 removal, draft-only publishing and Chinese download links
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eq 'arm-arm1176|arm-mpcore|arm-arm926|arm-xscale|GOARM: ["'\''']?[56]' .github/workflows/build-arm.yml; then
+            echo "Unsupported ARMv5/v6 target remains in the ARM IPK matrix" >&2
+            exit 1
+          fi
+          for workflow in .github/workflows/build-arm.yml .github/workflows/build-arm-apk.yml; do
+            grep -Fq 'release.get("draft") is not True' "$workflow"
+          done
+          test ! -e .github/workflows/update-unified-release.yml
+          if grep -Fq '/releases/download/openrung-x86_64-universal-v1.1.0/' README.md 七固件安装使用说明.md; then
+            echo "Chinese documentation still pins package downloads to v1.1.0" >&2
+            exit 1
+          fi
+          grep -Fq '/releases/latest/download/install.sh' README.md
+          grep -Fq '/releases/latest/download/install.sh' 七固件安装使用说明.md
 
       - name: Verify compatibility manifest architecture groups
         run: |
