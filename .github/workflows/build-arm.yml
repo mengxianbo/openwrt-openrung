@@ -263,10 +263,14 @@ jobs:
             rm -rf verify
           done
 
-          CLIENT_CONTROL="$(tar -xOzf "out/openrung-client-${BUILD_NAME}.ipk" ./control)"
-          LUCI_CONTROL="$(tar -xOzf "out/luci-app-openrung-${BUILD_NAME}.ipk" ./control)"
+          mkdir -p verify-client verify-luci
+          tar -xzf "out/openrung-client-${BUILD_NAME}.ipk" -C verify-client
+          tar -xzf "out/luci-app-openrung-${BUILD_NAME}.ipk" -C verify-luci
+          CLIENT_CONTROL="$(tar -xOzf verify-client/control.tar.gz ./control)"
+          LUCI_CONTROL="$(tar -xOzf verify-luci/control.tar.gz ./control)"
           echo "$CLIENT_CONTROL" | grep -Fx "Architecture: $PACKAGE_ARCH"
           echo "$LUCI_CONTROL" | grep -Fx "Architecture: all"
+          rm -rf verify-client verify-luci
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
