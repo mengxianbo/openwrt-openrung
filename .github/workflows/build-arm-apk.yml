@@ -157,6 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           RELEASE_TAG="${{ inputs.release_tag }}"
+          export RELEASE_TAG
           [ -n "$RELEASE_TAG" ] || { echo "release_tag is required for publishing" >&2; exit 1; }
           curl --fail --location --retry 3 \
             -H "Accept: application/vnd.github+json" \
