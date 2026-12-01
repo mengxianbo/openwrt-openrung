@@ -261,6 +261,11 @@ jobs:
             tar -tzf verify/data.tar.gz >/dev/null
             rm -rf verify
           done
+
+          CLIENT_CONTROL="$(tar -xOzf "out/openrung-client-${BUILD_NAME}.ipk" ./control)"
+          LUCI_CONTROL="$(tar -xOzf "out/luci-app-openrung-${BUILD_NAME}.ipk" ./control)"
+          echo "$CLIENT_CONTROL" | grep -Fx "Architecture: $PACKAGE_ARCH"
+          echo "$LUCI_CONTROL" | grep -Fx "Architecture: all"
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
