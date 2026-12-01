@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   update-release:
+    if: false # Release publication is held until x86_64, ARM64 and ARMv7 validations all pass.
     runs-on: ubuntu-latest
     steps:
       - name: 检出仓库
