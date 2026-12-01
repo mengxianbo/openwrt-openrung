@@ -6,7 +6,7 @@
 
 面向 OpenWrt 系列固件的 OpenRung CLI + 中文 LuCI 管理包。项目提供 x86_64 七固件安装包，以及 ARM64、ARMv7 对应架构的软件包和自动识别安装逻辑。
 
-> **当前正式版：** [OpenRung 七固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/latest)。旧版 v1.0.0 保留用于回滚，不再作为当前推荐安装版本。
+> **当前正式版：** [OpenRung 多架构统一正式版（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/latest)。请以 GitHub Releases 的 latest 指向为准；历史版本保留用于回滚。
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later**。集成的 OpenRung 客户端及第三方组件仍遵守各自上游许可证与版权声明，详见 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
@@ -27,7 +27,7 @@ sh /tmp/openrung-install.sh
 
 **注意：** 通用识别不代表兼容所有 OpenWrt 衍生固件或所有 x86_64/ARM 设备。请以本页列出的构建目标和完整说明为准。
 
-## v1.1.0 x86_64 固件包
+## x86_64 固件包
 
 | 固件目标 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
