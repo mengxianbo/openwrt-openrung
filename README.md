@@ -6,7 +6,7 @@
 
 面向 OpenWrt 系列固件的 OpenRung CLI + 中文 LuCI 管理包。项目提供 x86_64 七固件安装包，以及 ARM64、ARMv7 对应架构的软件包和自动识别安装逻辑。
 
-> **当前正式版：** [OpenRung 七固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)。旧版 v1.0.0 保留用于回滚，不再作为当前推荐安装版本。
+> **当前正式版：** [OpenRung 七固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/latest)。旧版 v1.0.0 保留用于回滚，不再作为当前推荐安装版本。
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later**。集成的 OpenRung 客户端及第三方组件仍遵守各自上游许可证与版权声明，详见 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
@@ -214,7 +214,7 @@ rm -f /root/openrung.config.backup*
 
 ## 相关链接
 
-- [v1.1.0 正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)
+- [v1.1.0 正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/latest)
 - [七固件完整安装与卸载说明](./七固件安装使用说明.md)
 - [GitHub Actions 构建记录](https://github.com/mengxianbo/openwrt-openrung/actions)
 - [问题反馈](https://github.com/mengxianbo/openwrt-openrung/issues)
