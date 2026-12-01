@@ -6,10 +6,14 @@ on:
     paths:
       - "install.sh"
       - ".github/workflows/validate-installer.yml"
+      - ".github/workflows/publish-unified-release.yml"
+      - "COMPATIBILITY-MANIFEST.json"
   push:
     paths:
       - "install.sh"
       - ".github/workflows/validate-installer.yml"
+      - ".github/workflows/publish-unified-release.yml"
+      - "COMPATIBILITY-MANIFEST.json"
 
 permissions:
   contents: read
@@ -78,7 +82,13 @@ jobs:
           grep -Fq 'openwrt-sdk-25.12-SNAPSHOT-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq '1fca83ebd84e2393931b1b593b58df3a71e4eb38eeb7a89f46c0562885ca010c' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq 'openrung-client-openwrt-25.12-SNAPSHOT.apk' .github/workflows/publish-unified-release.yml
-          grep -Fq 'gh release upload "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --clobber' .github/workflows/publish-unified-release.yml
+          grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
+          grep -Fq -- '--draft' .github/workflows/publish-unified-release.yml
+          grep -Fq -- '--target "$SOURCE_SHA"' .github/workflows/publish-unified-release.yml
+          if grep -Fq 'gh release edit' .github/workflows/publish-unified-release.yml; then
+            echo "Release workflow must never edit an existing formal release" >&2
+            exit 1
+          fi
           grep -Fq 'release: "23.05.6"' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq 'openwrt-sdk-23.05.6-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq 'f22bdac5b702bb823a0ee802e9bbda2a56c0f7a2687e5090113b00910dac995f' .github/workflows/build-x86_64-sdk-matrix.yml
