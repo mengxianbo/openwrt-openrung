@@ -240,33 +240,55 @@ jobs:
           cat > dist/RELEASE-NOTES.md <<EOF
           # OpenRung 多架构统一正式版 ${RELEASE_TAG}
 
-          本版本由同一 main 提交的 x86_64、ARM64、ARMv7 构建矩阵生成，并在发布前重新整理安装资产及 SHA256 清单。
+          本版本由同一 main 提交的 x86_64、ARM64、ARMv7 构建矩阵生成。安装包、兼容性清单和 SHA256 校验文件均随本 Release 提供。
 
-          ## 支持范围
-          - x86_64：OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT；ImmortalWrt 25.12.2；保留 LEDE、iStoreOS、KWRT、X-WRT 对应历史兼容包。
-          - ARM64：已构建的 IPK ABI，以及 OpenWrt 25.12 armsr/armv8 APK ABI。
-          - ARMv7：已构建的 IPK ABI，以及 OpenWrt 25.12 armsr/armv7 APK ABI。
-          - ARMv5、ARMv6 不属于本版本支持范围。
+          ## 一、架构与固件兼容范围
+          - **x86_64**：OpenWrt 23.05.6（IPK）、24.10.8（IPK）、25.12.6（APK）、25.12-SNAPSHOT（APK）；ImmortalWrt 25.12.2（APK）；LEDE（IPK）、iStoreOS/KWRT/X-WRT（APK）对应构建包。
+          - **ARM64 IPK**：仅限兼容性清单及安装器列出的 ABI：aarch64_generic、aarch64_armv8-a、aarch64_cortex-a53、aarch64_cortex-a72、aarch64_cortex-a76。
+          - **ARM64 APK**：OpenWrt 25.12 的 aarch64_generic。
+          - **ARMv7 IPK**：仅限安装器/兼容性清单列出的 ARMv7 ABI（包括 arm_cortex-a5/a7/a8/a9/a15 对应已构建变体）。
+          - **ARMv7 APK**：OpenWrt 25.12 的 arm_cortex-a15_neon-vfpv4。
+          - **不支持**：ARMv5、ARMv6、未列出的 CPU/package ABI，以及未列出的固件版本。CPU 架构相同不代表所有衍生固件均兼容；安装器会按固件标识、包管理器和 ABI 拒绝不匹配目标。
 
-          ## 一键安装命令
+          ## 二、一键安装命令
+          SSH 登录路由器，以 root 用户完整执行：
           ```sh
           rm -f /tmp/openrung-install.sh
           wget -O /tmp/openrung-install.sh https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/install.sh
           chmod 755 /tmp/openrung-install.sh
           sh /tmp/openrung-install.sh
           ```
+          **注意：** 上述 latest 命令只会在本 Draft 正式发布后指向本版本。Draft 阶段 latest 仍指向旧正式版 v1.1.0；当前草稿安装器由工作流使用 Release ID 和附件 ID 单独下载验证，不通过 latest 取件。
 
-          ## 校验清单
-          - SHA256SUMS：所有 x86_64、ARM IPK/APK 二进制包。
-          - ARM-SHA256SUMS：ARM64/ARMv7 IPK。
-          - ARM-APK-SHA256SUMS：ARM64/ARMv7 APK。
+          ## 三、一键卸载命令（自动识别 APK/IPK）
+          以下命令先备份配置、停止服务并取消开机启动，再自动识别 apk/opkg 卸载 LuCI 与核心包；默认保留配置文件：
+          ```sh
+          [ "$(id -u)" = "0" ] || { echo "请使用 root 用户执行"; exit 1; }
+          [ ! -f /etc/config/openrung ] || cp -p /etc/config/openrung "/root/openrung.config.backup.$(date +%Y%m%d-%H%M%S)"
+          /etc/init.d/openrung stop 2>/dev/null || true
+          /etc/init.d/openrung disable 2>/dev/null || true
+          if command -v apk >/dev/null 2>&1; then
+            apk del luci-app-openrung openrung-client
+          elif command -v opkg >/dev/null 2>&1; then
+            opkg remove luci-app-openrung
+            opkg remove openrung-client
+          else
+            echo "未检测到 apk 或 opkg，停止卸载"; exit 1
+          fi
+          ```
+          卸载后检查：`apk info | grep -i openrung` 或 `opkg list-installed | grep -i openrung`。默认保留 `/etc/config/openrung` 和备份；确认不再需要时再手动删除。
 
-          ## 源码与说明
-          - 验证源码提交：${SOURCE_SHA}
-          - 仓库 README、七固件安装使用说明、兼容性清单和审计说明均随 Release 附件同步。
-          - 真实设备安装、升级、卸载验证仍须在对应 OpenWrt/iStoreOS 实机完成；CI 构建不冒充实机验证。
+          ## 四、SHA256 校验清单
+          - `SHA256SUMS`：Release 中全部 IPK/APK 软件包。
+          - `ARM-SHA256SUMS`：ARM64/ARMv7 IPK 软件包。
+          - `ARM-APK-SHA256SUMS`：ARM64/ARMv7 APK 软件包。
+          安装器会下载对应清单，并在安装前校验所选核心包和 LuCI 包。
 
-          本次只创建 Draft Release，不会自动发布正式版。完成实机验收后，请在 GitHub Releases 页面手动点击 Publish release。现有 v1.1.0 保持不变。
+          ## 五、源码、验证与发布状态
+          - 构建源码提交：${SOURCE_SHA}
+          - 随附件提供 install.sh、README、七固件安装使用说明、兼容性清单、兼容性审计说明及校验清单。
+          - CI 检查只验证构建产物、安装器语法/静态规则、附件完整性和 SHA256；不代表已在所有实体 OpenWrt/iStoreOS 设备完成安装、升级、卸载和网络访问实测。
+          - 本次只更新/创建 Draft Release，不自动发布；实机验收完成后再手动 Publish release。v1.1.0 保持不变。
           EOF
           # Draft releases without a published Git tag are not addressable through
           # /releases/tags/{tag}. Resolve them from the releases collection by ID.
@@ -305,7 +327,58 @@ jobs:
           else
             echo "Reusing existing draft release ID: $EXISTING_RELEASE_ID"
           fi
+          # Update the existing Draft's visible page body on every safe retry.
+          # The tag, source SHA, draft state and uploaded assets are validated separately;
+          # this PATCH changes only the release title/body, never the v1.1.0 release.
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          payload={
+            "name": "OpenRung 多架构统一正式版 " + __import__("os").environ["RELEASE_TAG"],
+            "body": Path("dist/RELEASE-NOTES.md").read_text()
+          }
+          Path("dist/release-update.json").write_text(json.dumps(payload, ensure_ascii=False))
+          PY
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$EXISTING_RELEASE_ID" --input dist/release-update.json > dist/release-updated.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          r=json.loads(Path("dist/release-updated.json").read_text())
+          if r.get("draft") is not True or r.get("tag_name") != os.environ["RELEASE_TAG"]:
+              raise SystemExit("Refusing: release update did not return the expected Draft/tag")
+          if r.get("body") != Path("dist/RELEASE-NOTES.md").read_text():
+              raise SystemExit("Release page body does not match RELEASE-NOTES.md")
+          print("Draft Release page body synchronized with full install/uninstall/architecture notes")
+          PY
           gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_RELEASE_ID" > dist/draft-release.json
+          # Download install.sh by this Draft's asset ID (not /releases/latest).
+          INSTALL_ASSET_ID="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("dist/draft-release.json").read_text())
+          matches=[a for a in r.get("assets",[]) if a.get("name")=="install.sh"]
+          if len(matches)!=1: raise SystemExit(f"Expected exactly one install.sh in this Draft; found {len(matches)}")
+          print(matches[0]["id"])
+          PY
+          )"
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$INSTALL_ASSET_ID" > dist/draft-install.sh
+          test -s dist/draft-install.sh
+          sh -n dist/draft-install.sh
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          r=json.loads(Path("dist/draft-release.json").read_text())
+          a=[x for x in r.get("assets",[]) if x.get("name")=="install.sh"]
+          if len(a)!=1: raise SystemExit("Draft install.sh asset missing or duplicated")
+          expected=a[0].get("digest")
+          actual="sha256:"+hashlib.sha256(Path("dist/draft-install.sh").read_bytes()).hexdigest()
+          if expected != actual: raise SystemExit(f"Draft install.sh SHA256 mismatch: expected={expected}, actual={actual}")
+          script=Path("dist/draft-install.sh").read_text()
+          for token in ("ARM-SHA256SUMS", "ARM-APK-SHA256SUMS", "SHA256SUMS", "uname -m", "apk", "opkg"):
+              if token not in script: raise SystemExit(f"Draft installer missing expected architecture/package-manager logic: {token}")
+          print("Downloaded and validated install.sh directly from this Draft Release asset ID; shell syntax and SHA256 passed")
+          PY
+
           python3 - <<'PY'
           import hashlib, json, os
           from pathlib import Path
