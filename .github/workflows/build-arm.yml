@@ -8,6 +8,8 @@ on:
         required: false
         default: "main"
   push:
+    branches:
+      - main
     paths:
       - "package/**"
       - "COPYRIGHT.md"
