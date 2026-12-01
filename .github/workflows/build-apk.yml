@@ -7,6 +7,12 @@ on:
         description: "Official OpenRung client git ref (tag, branch or commit)"
         required: true
         default: "main"
+  pull_request:
+    paths:
+      - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - ".github/workflows/build-apk.yml"
   push:
     paths:
       - "package/openrung-client/**"
