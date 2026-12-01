@@ -109,7 +109,7 @@ case "$CPU_ARCH" in
     LUCI="luci-app-openrung-$SUFFIX.ipk"
     fi
     ;;
-  armv7l|armv6l|armv5l|armv7|arm)
+  armv7l|armv7)
     if [ "$PM" = "apk" ]; then
       ARCH="$(apk --print-arch 2>/dev/null || true)"
       FW="arm32-apk"
@@ -147,14 +147,6 @@ case "$CPU_ARCH" in
       ARCH="arm_cortex-a5_neon-vfpv4"; SUFFIX="arm-cortex-a5-neon"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a5([[:space:]]|$)'; then
       ARCH="arm_cortex-a5"; SUFFIX="arm-cortex-a5"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm1176jzf-s_vfp([[:space:]]|$)'; then
-      ARCH="arm_arm1176jzf-s_vfp"; SUFFIX="arm-arm1176"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_mpcore_vfp([[:space:]]|$)'; then
-      ARCH="arm_mpcore_vfp"; SUFFIX="arm-mpcore"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm926ej-s([[:space:]]|$)'; then
-      ARCH="arm_arm926ej-s"; SUFFIX="arm-arm926"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_xscale([[:space:]]|$)'; then
-      ARCH="arm_xscale"; SUFFIX="arm-xscale"
     else
       die "opkg 未声明本项目已构建的 ARM32 软件包架构；拒绝安装。"
     fi
@@ -167,14 +159,14 @@ case "$CPU_ARCH" in
     [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
     ;;
   *)
-    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64，以及本项目已构建的 ARM64/ARM32 小端 ABI。"
+    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64、ARM64 和 ARMv7 小端 ABI。"
     ;;
 esac
 
 # ARM 包按实际 package ABI 选择；同时识别固件发行版用于日志和审计，
 # 不把 CPU 架构相同误当成所有固件版本都兼容。
 case "$CPU_ARCH" in
-  aarch64|arm64|armv7l|armv7|armv6l|armv5l|arm)
+  aarch64|arm64|armv7l|armv7)
     ARM_OS_ID="$(lower "$ID")"
     ARM_OS_DESC="$(lower "$DESC")"
     ARM_OS_RELEASE="$(lower "$RELEASE")"
