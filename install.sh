@@ -295,9 +295,9 @@ fi
 say "正在获取 GitHub 最新正式版"
 download "$API_URL" /tmp/openrung-release-info.json || die "无法获取最新正式版信息；已停止安装。"
 # 解析顶层字段，不依赖精简固件未必预装的 jsonfilter。
-RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
-PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\\(true\\|false\\).*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
-DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\\(true\\|false\\).*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
+RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
+PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
+DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 [ -n "$RELEASE_TAG" ] || die "GitHub 最新正式版响应缺少 tag_name；已停止安装。"
 case "$RELEASE_TAG" in */*|*..*) die "GitHub 返回了不安全的 Release 标签：$RELEASE_TAG" ;; esac
 [ "$PRERELEASE" = "false" ] || die "最新 Release 是预发布版或无法确认状态；已停止安装。"
