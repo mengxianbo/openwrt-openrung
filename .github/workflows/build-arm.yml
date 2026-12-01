@@ -300,7 +300,7 @@ jobs:
               raise SystemExit("Latest release is missing, draft, or prerelease")
           print("Publishing ARM assets to latest stable release:", release["tag_name"])
           with open(__import__("os").environ["GITHUB_ENV"], "a") as env:
-              env.write("RELEASE_TAG=" + release["tag_name"] + "\\n")
+              env.write("RELEASE_TAG=" + release["tag_name"] + "\n")
           PY
 
       - name: Download ARM build artifacts
