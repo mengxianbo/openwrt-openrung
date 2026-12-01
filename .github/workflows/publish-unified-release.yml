@@ -238,3 +238,19 @@ jobs:
             --notes-file dist/RELEASE-NOTES.md \
             --draft
           echo "Draft release created: $RELEASE_TAG"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > dist/draft-release.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          release=json.loads(Path("dist/draft-release.json").read_text())
+          if release.get("draft") is not True or release.get("prerelease") is not False:
+              raise SystemExit("Uploaded release is not a stable Draft Release")
+          assets={a["name"]:a.get("digest") for a in release.get("assets",[])}
+          files=list(Path("dist/release").iterdir())+[Path("dist/RELEASE-NOTES.md")]
+          for path in files:
+              expected="sha256:"+hashlib.sha256(path.read_bytes()).hexdigest()
+              actual=assets.get(path.name)
+              if actual != expected:
+                  raise SystemExit(f"GitHub Release asset digest mismatch: {path.name}: expected {expected}, got {actual}")
+          print(f"Verified GitHub API SHA256 digest for {len(files)} uploaded Release assets")
+          PY
