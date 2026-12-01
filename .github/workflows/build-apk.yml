@@ -25,7 +25,7 @@ permissions:
 
 concurrency:
   # Serialize APK and IPK publication so both workflows safely update one Release.
-  group: openrung-unified-release
+  group: ${{ github.event_name == 'pull_request' && format('openrung-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || 'openrung-unified-release' }}
   cancel-in-progress: false
 
 jobs:
