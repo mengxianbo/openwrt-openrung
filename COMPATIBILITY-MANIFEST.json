@@ -2,14 +2,15 @@
   "schema_version": 1,
   "project": "OpenRung",
   "repository": "mengxianbo/openwrt-openrung",
-  "release_reference": "openrung-x86_64-universal-v1.1.0",
+  "release_reference": "latest-stable-release (GitHub /releases/latest)",
   "status": "build-matrix-compatibility-list",
   "matching_policy": "informational-compatibility-list; no exact board_name or model allowlist",
   "important_notes": [
     "本清单按仓库构建工作流、包 ABI 和安装器当前识别逻辑整理，不代表所有实体设备均已逐台实机验证。",
     "不对 board_name 或 model 做精确白名单匹配；设备仍须满足对应 CPU 架构、软件包 ABI、包管理器和包格式要求。",
     "只有 Release 中存在对应客户端包、LuCI 包及校验记录时，才可安装。",
-    "SDK target/subtarget 是构建目标信息，不等于对该 target 下所有设备型号作出实机兼容保证。"
+    "SDK target/subtarget 是构建目标信息，不等于对该 target 下所有设备型号作出实机兼容保证。",
+    "安装器从 GitHub /releases/latest 获取最新稳定正式版；必须在该 Release 中找到所选客户端、LuCI 包和对应 SHA256 清单，否则停止安装。"
   ],
   "package_formats": {
     "apk": {
