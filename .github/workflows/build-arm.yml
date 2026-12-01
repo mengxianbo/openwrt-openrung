@@ -7,6 +7,16 @@ on:
         description: "OpenRung upstream git ref (tag/branch/commit)"
         required: false
         default: "main"
+  pull_request:
+    paths:
+      - "package/**"
+      - "COPYRIGHT.md"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - "install.sh"
+      - "README.md"
+      - "七固件安装使用说明.md"
+      - "LICENSE"
+      - ".github/workflows/build-arm.yml"
   push:
     branches:
       - main
@@ -267,6 +277,7 @@ jobs:
           retention-days: 30
 
   publish-arm-release-assets:
+    if: github.event_name != 'pull_request'
     needs: build-arm
     runs-on: ubuntu-24.04
     steps:
