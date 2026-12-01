@@ -1,135 +1,235 @@
-name: Publish OpenRung x86_64 universal release
+name: Assemble OpenRung multi-architecture draft release
 
 on:
-  workflow_run:
-    workflows:
-      - Build OpenWrt x86_64 SDK Matrix
-    types:
-      - completed
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "新版本标签（必须不存在）；默认 v1.2.0"
+        required: true
+        default: "openrung-x86_64-universal-v1.2.0"
+        type: string
+      source_sha:
+        description: "main 分支上三组构建全部成功的同一提交 SHA"
+        required: true
+        type: string
 
 permissions:
   actions: read
   contents: write
 
 concurrency:
-  group: openrung-universal-release
+  group: openrung-draft-release
   cancel-in-progress: false
 
 jobs:
-  publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+  assemble:
+    name: Verify builds, assets and checksums; create draft only
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout the exact SDK build source
+      - name: Checkout the exact verified source commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.source_sha }}
 
-      - name: Download existing formal release assets
+      - name: Verify source SHA, required build runs and unused release tag
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "source_sha must be a full 40-character commit SHA" >&2; exit 1; }
+          [[ "$RELEASE_TAG" =~ ^openrung-x86_64-universal-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release tag format" >&2; exit 1; }
+          git fetch origin main --quiet
+          git cat-file -e "${SOURCE_SHA}^{commit}"
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/main || { echo "source_sha is not reachable from main" >&2; exit 1; }
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Git tag already exists; refusing to reuse it." >&2
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=main&per_page=100" > runs.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data=json.loads(Path("runs.json").read_text())
+          sha=os.environ["SOURCE_SHA"]
+          required={
+            "Build OpenWrt x86_64 SDK Matrix": "x86_run",
+            "Build OpenRung ARM packages": "arm_ipk_run",
+            "Build OpenRung ARM APK packages (OpenWrt 25.12)": "arm_apk_run",
+          }
+          selected={}
+          for name,out in required.items():
+            candidates=[r for r in data.get("workflow_runs",[])
+              if r.get("name")==name and r.get("head_sha")==sha
+              and r.get("head_branch")=="main" and r.get("event")=="push"
+              and r.get("status")=="completed" and r.get("conclusion")=="success"]
+            if not candidates:
+              raise SystemExit(f"Missing successful main push workflow for {name} at {sha}")
+            selected[out]=str(max(candidates,key=lambda r:r.get("run_number",0))["id"])
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+            for k,v in selected.items(): f.write(f"{k}={v}\n")
+          print("All three architecture build workflows passed for",sha)
+          PY
+
+      - name: Download the three verified build matrices
+        env:
+          GH_TOKEN: ${{ github.token }}
+          X86_RUN: ${{ steps.verify.outputs.x86_run }}
+          ARM_IPK_RUN: ${{ steps.verify.outputs.arm_ipk_run }}
+          ARM_APK_RUN: ${{ steps.verify.outputs.arm_apk_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/x86 dist/arm-ipk dist/arm-apk dist/legacy dist/release
+          gh run download "$X86_RUN" --repo "$GITHUB_REPOSITORY" --dir dist/x86
+          gh run download "$ARM_IPK_RUN" --repo "$GITHUB_REPOSITORY" --dir dist/arm-ipk
+          gh run download "$ARM_APK_RUN" --repo "$GITHUB_REPOSITORY" --dir dist/arm-apk
+
+      - name: Preserve only the supported legacy x86_64 firmware packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p dist/release dist/sdk
-          gh release download openrung-x86_64-universal-v1.0.0 \
-            --repo "$GITHUB_REPOSITORY" --dir dist/release
+          gh release download openrung-x86_64-universal-v1.1.0 \
+            --repo "$GITHUB_REPOSITORY" --dir dist/legacy \
+            --pattern 'openrung-client-lede.ipk' \
+            --pattern 'luci-app-openrung-lede.ipk' \
+            --pattern 'openrung-client-istoreos.apk' \
+            --pattern 'luci-app-openrung-istoreos.apk' \
+            --pattern 'openrung-client-kwrt.apk' \
+            --pattern 'luci-app-openrung-kwrt.apk' \
+            --pattern 'openrung-client-x-wrt.apk' \
+            --pattern 'luci-app-openrung-x-wrt.apk'
 
-      - name: Download the five successful SDK artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+      - name: Assemble clean package set and regenerate all checksum manifests
         run: |
           set -euo pipefail
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir dist/sdk
-          find dist/sdk -type f -name '*.zip' -print
+          find dist/x86 -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp -f {} dist/release/ \;
+          find dist/arm-ipk -type f -name '*.ipk' -exec cp -f {} dist/release/ \;
+          find dist/arm-apk -type f -name '*.apk' -exec cp -f {} dist/release/ \;
+          find dist/legacy -maxdepth 1 -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp -f {} dist/release/ \;
 
-      - name: Assemble v1.1.0 assets and checksums (five x86_64 SDK targets)
-        run: |
-          set -euo pipefail
-          # Replace only the five SDK-built x86_64 distro packages; preserve
-          # Existing ARM and legacy assets remain untouched for rollback.
-          # the previous release's remaining x86_64 and all ARM assets.
-          find dist/sdk -type f \( \
-            -name 'openrung-client-openwrt-*.apk' -o \
-            -name 'openrung-client-openwrt-*.ipk' -o \
-            -name 'luci-app-openrung-openwrt-*.apk' -o \
-            -name 'luci-app-openrung-openwrt-*.ipk' -o \
-            -name 'openrung-client-immortalwrt-*.apk' -o \
-            -name 'openrung-client-immortalwrt-*.ipk' -o \
-            -name 'luci-app-openrung-immortalwrt-*.apk' -o \
-            -name 'luci-app-openrung-immortalwrt-*.ipk' -o \
-            -name 'openrung-openwrt-*-x86_64-bundle.zip' -o \
-            -name 'openrung-immortalwrt-*-x86_64-bundle.zip' \) \
-            -exec cp -f {} dist/release/ \;
-
-          for file in \
-            openrung-client-openwrt-25.12.6.apk \
-            luci-app-openrung-openwrt-25.12.6.apk \
-            openrung-client-openwrt-25.12-SNAPSHOT.apk \
-            luci-app-openrung-openwrt-25.12-SNAPSHOT.apk \
-            openrung-client-openwrt-24.10.8.ipk \
-            luci-app-openrung-openwrt-24.10.8.ipk \
-            openrung-client-openwrt-23.05.6.ipk \
-            luci-app-openrung-openwrt-23.05.6.ipk \
-            openrung-client-immortalwrt-25.12.2.apk \
-            luci-app-openrung-immortalwrt-25.12.2.apk; do
-            test -s "dist/release/$file" || {
-              echo "Missing required SDK package: $file" >&2
-              exit 1
-            }
+          # The exact x86_64 assets selected by install.sh must all exist.
+          for f in \
+            openrung-client-openwrt-23.05.6.ipk luci-app-openrung-openwrt-23.05.6.ipk \
+            openrung-client-openwrt-24.10.8.ipk luci-app-openrung-openwrt-24.10.8.ipk \
+            openrung-client-openwrt-25.12.6.apk luci-app-openrung-openwrt-25.12.6.apk \
+            openrung-client-openwrt-25.12-SNAPSHOT.apk luci-app-openrung-openwrt-25.12-SNAPSHOT.apk \
+            openrung-client-immortalwrt-25.12.2.apk luci-app-openrung-immortalwrt-25.12.2.apk \
+            openrung-client-lede.ipk luci-app-openrung-lede.ipk \
+            openrung-client-istoreos.apk luci-app-openrung-istoreos.apk \
+            openrung-client-kwrt.apk luci-app-openrung-kwrt.apk \
+            openrung-client-x-wrt.apk luci-app-openrung-x-wrt.apk \
+            openrung-client-arm64.ipk luci-app-openrung-arm64.ipk \
+            openrung-client-arm32.ipk luci-app-openrung-arm32.ipk \
+            openrung-client-arm64-aarch64_generic.apk luci-app-openrung-arm64-aarch64_generic.apk \
+            openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk; do
+            test -s "dist/release/$f" || { echo "Missing required package: $f" >&2; exit 1; }
           done
 
-          # Recalculate a single checksum manifest for all binary package
-          # assets in the new release (ARM-specific manifest is retained too).
-          rm -f dist/release/SHA256SUMS
+          # Ensure the retired ARMv5/v6 artifacts cannot leak into the new release.
+          if find dist/release -maxdepth 1 -type f | grep -E 'arm-(arm1176|mpcore|arm926|xscale)'; then
+            echo "Retired ARMv5/v6 asset detected" >&2
+            exit 1
+          fi
+
+          IPK_COUNT="$(find dist/release -maxdepth 1 -type f -name '*.ipk' | wc -l)"
+          APK_COUNT="$(find dist/release -maxdepth 1 -type f -name '*.apk' | wc -l)"
+          test "$IPK_COUNT" -ge 32
+          test "$APK_COUNT" -ge 12
+
+          for f in dist/release/*.ipk; do
+            gzip -t "$f"
+            tar -tzf "$f" >/dev/null
+          done
+          for f in dist/release/*.apk; do
+            test -s "$f"
+          done
+
+          cp install.sh dist/release/install.sh
+          cp COMPATIBILITY-MANIFEST.json README.md 七固件安装使用说明.md COMPATIBILITY-AUDIT.md dist/release/
+          sh -n dist/release/install.sh
+
           (
             cd dist/release
-            find . -maxdepth 1 -type f \( -name '*.apk' -o -name '*.ipk' \) -print0 \
-              | sort -z | xargs -0 sha256sum > SHA256SUMS
+            sha256sum *.apk *.ipk > SHA256SUMS
+            sha256sum *-arm*.ipk > ARM-SHA256SUMS
+            sha256sum *-arm*.apk > ARM-APK-SHA256SUMS
+            sha256sum -c SHA256SUMS
+            sha256sum -c ARM-SHA256SUMS
+            sha256sum -c ARM-APK-SHA256SUMS
           )
-          cp install.sh dist/release/install.sh
-          test -s dist/release/ARM-SHA256SUMS
-          test -s dist/release/SHA256SUMS
-          grep -Fq 'openrung-client-openwrt-23.05.6.ipk' dist/release/SHA256SUMS
+          echo "IPK=$IPK_COUNT APK=$APK_COUNT"
+          ls -lh dist/release
 
-      - name: Create and publish v1.1.0
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      - name: Validate manifest asset references against release payload
         run: |
           set -euo pipefail
-          TAG="openrung-x86_64-universal-v1.1.0"
-          cat > dist/RELEASE-NOTES.md <<'EOF'
-          # OpenRung 八固件统一正式版 v1.1.0
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("dist/release")
+          manifest=json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
+          required=set()
+          for group in manifest["targets"]:
+            for entry in group.get("entries",[]):
+              for key in ("client_asset","luci_asset"):
+                if entry.get(key): required.add(entry[key])
+              suffix=entry.get("asset_suffix")
+              if suffix:
+                required.add(f"openrung-client-{suffix}.ipk")
+                required.add(f"luci-app-openrung-{suffix}.ipk")
+          missing=sorted(x for x in required if not (root/x).is_file())
+          if missing: raise SystemExit("Manifest assets missing from draft payload: "+", ".join(missing))
+          print(f"Verified {len(required)} manifest package assets")
+          PY
 
-          本版本保留 v1.0.0 的原有 ARM 与其他 x86_64 固件资产，并新增官方 SDK 构建的 x86_64 安装包：
+      - name: Create a new draft release without modifying v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          cat > dist/RELEASE-NOTES.md <<EOF
+          # OpenRung 多架构统一正式版 ${RELEASE_TAG}
 
-          - OpenWrt 23.05.6（IPK）
-          - OpenWrt 24.10.8（IPK）
-          - OpenWrt 25.12.6（APK）
-          - OpenWrt 25.12-SNAPSHOT（APK，滚动构建）
-          - ImmortalWrt 25.12.2（APK）
+          本版本由同一 main 提交的 x86_64、ARM64、ARMv7 构建矩阵生成，并在发布前重新整理安装资产及 SHA256 清单。
 
-          一键安装器现固定从本版本下载，并依据固件信息、包管理器和 ABI 选择对应安装包。未知或不匹配的 ABI 会停止安装。
+          ## 支持范围
+          - x86_64：OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT；ImmortalWrt 25.12.2；保留 LEDE、iStoreOS、KWRT、X-WRT 对应历史兼容包。
+          - ARM64：已构建的 IPK ABI，以及 OpenWrt 25.12 armsr/armv8 APK ABI。
+          - ARMv7：已构建的 IPK ABI，以及 OpenWrt 25.12 armsr/armv7 APK ABI。
+          - ARMv5、ARMv6 不属于本版本支持范围。
 
-          ## 一键安装
-
+          ## 一键安装命令
           ```sh
-          wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/install.sh
+          rm -f /tmp/openrung-install.sh
+          wget -O /tmp/openrung-install.sh https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/install.sh
           chmod 755 /tmp/openrung-install.sh
           sh /tmp/openrung-install.sh
           ```
 
-          ## 校验
+          ## 校验清单
+          - SHA256SUMS：所有 x86_64、ARM IPK/APK 二进制包。
+          - ARM-SHA256SUMS：ARM64/ARMv7 IPK。
+          - ARM-APK-SHA256SUMS：ARM64/ARMv7 APK。
 
-          x86_64 包使用 SHA256SUMS；ARM 包继续保留 ARM-SHA256SUMS。请勿跨架构混用。
+          ## 源码与说明
+          - 验证源码提交：${SOURCE_SHA}
+          - 仓库 README、七固件安装使用说明、兼容性清单和审计说明均随 Release 附件同步。
+          - 真实设备安装、升级、卸载验证仍须在对应 OpenWrt/iStoreOS 实机完成；CI 构建不冒充实机验证。
 
-          v1.0.0 Release 不作修改，继续保留供回滚。
+          本次只创建 Draft Release，不会自动发布正式版。完成实机验收后，请在 GitHub Releases 页面手动点击 Publish release。现有 v1.1.0 保持不变。
           EOF
-          # v1.1.0 already exists: update its assets in place, preserving the tag and ARM assets.
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "OpenRung 八固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）" \
-            --notes-file dist/RELEASE-NOTES.md
-          gh release upload "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release create "$RELEASE_TAG" dist/release/* dist/RELEASE-NOTES.md \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "OpenRung 多架构统一正式版 ${RELEASE_TAG}" \
+            --notes-file dist/RELEASE-NOTES.md \
+            --draft
+          echo "Draft release created: $RELEASE_TAG"
