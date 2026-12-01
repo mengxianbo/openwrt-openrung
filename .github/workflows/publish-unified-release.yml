@@ -41,9 +41,10 @@ jobs:
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "source_sha must be a full 40-character commit SHA" >&2; exit 1; }
           [[ "$RELEASE_TAG" =~ ^openrung-x86_64-universal-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release tag format" >&2; exit 1; }
-          git fetch origin main --quiet
+          git fetch --no-tags origin main --quiet
+          MAIN_SHA="$(git rev-parse FETCH_HEAD)"
           git cat-file -e "${SOURCE_SHA}^{commit}"
-          git merge-base --is-ancestor "$SOURCE_SHA" origin/main || { echo "source_sha is not reachable from main" >&2; exit 1; }
+          git merge-base --is-ancestor "$SOURCE_SHA" "$MAIN_SHA" || { echo "source_sha is not reachable from main" >&2; exit 1; }
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite it." >&2
             exit 1
