@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
           cd verify
           RELEASE_API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/SHA256SUMS" -o SHA256SUMS
           for package in "${{ matrix.client }}" "${{ matrix.luci }}"; do
             curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/${package}" -o "${package}"
           done
@@ -111,14 +112,32 @@ jobs:
               raise SystemExit("Unexpected, draft, or prerelease release metadata")
 
           assets = {item["name"]: item.get("digest") for item in release.get("assets", [])}
+          manifest_digest = assets.get("SHA256SUMS")
+          if not manifest_digest or not manifest_digest.startswith("sha256:"):
+              raise SystemExit("Missing GitHub SHA256 digest for SHA256SUMS")
+          manifest_actual = hashlib.sha256(Path("SHA256SUMS").read_bytes()).hexdigest()
+          if manifest_actual.lower() != manifest_digest.split(":", 1)[1].lower():
+              raise SystemExit("SHA256SUMS asset digest does not match GitHub API")
+
+          manifest_entries = {}
+          for line in Path("SHA256SUMS").read_text().splitlines():
+              parts = line.split(maxsplit=1)
+              if len(parts) != 2:
+                  continue
+              filename = parts[1].lstrip("*").removeprefix("./")
+              manifest_entries[filename] = parts[0]
+
           for filename in ("${{ matrix.client }}", "${{ matrix.luci }}"):
               expected = assets.get(filename)
               if not expected or not expected.startswith("sha256:"):
                   raise SystemExit(f"Missing GitHub SHA256 digest for {filename}")
               actual = hashlib.sha256(Path(filename).read_bytes()).hexdigest()
               if actual.lower() != expected.split(":", 1)[1].lower():
-                  raise SystemExit(f"SHA256 mismatch for {filename}")
-              print(f"PASS SHA256 {filename}")
+                  raise SystemExit(f"GitHub API SHA256 mismatch for {filename}")
+              listed = manifest_entries.get(filename)
+              if not listed or actual.lower() != listed.lower():
+                  raise SystemExit(f"SHA256SUMS mismatch or missing entry for {filename}")
+              print(f"PASS GitHub API + SHA256SUMS {filename}")
           PY
 
       - name: Verify package container and architecture metadata
