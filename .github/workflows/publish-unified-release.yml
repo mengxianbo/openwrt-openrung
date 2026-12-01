@@ -112,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           find dist/x86 -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp -f {} dist/release/ \;
-          find dist/arm-ipk -type f -name '*.ipk' -exec cp -f {} dist/release/ \;
+          find dist/arm-ipk -type f \( -name 'openrung-client-*.ipk' -o -name 'luci-app-openrung-*.ipk' \) -exec cp -f {} dist/release/ \;
           find dist/arm-apk -type f -name '*.apk' -exec cp -f {} dist/release/ \;
           find dist/legacy -maxdepth 1 -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp -f {} dist/release/ \;
 
@@ -142,8 +142,8 @@ jobs:
 
           IPK_COUNT="$(find dist/release -maxdepth 1 -type f -name '*.ipk' | wc -l)"
           APK_COUNT="$(find dist/release -maxdepth 1 -type f -name '*.apk' | wc -l)"
-          test "$IPK_COUNT" -ge 32
-          test "$APK_COUNT" -ge 12
+          test "$IPK_COUNT" -eq 36
+          test "$APK_COUNT" -eq 16
 
           for f in dist/release/*.ipk; do
             gzip -t "$f"
@@ -151,6 +151,8 @@ jobs:
           done
           for f in dist/release/*.apk; do
             test -s "$f"
+            MAGIC="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
+            [ "$MAGIC" = "41444264" ] || { echo "Invalid APK v3 ADBd container: $f ($MAGIC)" >&2; exit 1; }
           done
 
           cp install.sh dist/release/install.sh
