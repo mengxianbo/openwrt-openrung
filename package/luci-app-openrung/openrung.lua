@@ -84,3 +84,4 @@ pw_service.description = translate("通常保持默认 passwall；使用 PassWal
 return m
 
 -- DNS feature integration test trigger.
+-- Shared Go patch adds ordered primary/backup resolver failover.
