@@ -19,7 +19,7 @@ dns_primary.description = translate("作为 OpenRung DNS 转发器的主上游�
 local system_dns = s:option(Flag, "system_dns", translate("接管 OpenWrt 原生 DNS"))
 system_dns.rmempty = false
 system_dns.default = "0"
-system_dns.description = translate("仅将默认 dnsmasq 的外部上游查询转交给 OpenRung；本地域名和 DHCP 保持原样。启用后，OpenRung 首次成功连接节点时才将 dnsmasq 上游切换到 127.0.0.1:44027，避免启动阶段 DNS 引导循环；DNS 经 44025 SOCKS5 代理以 TCP 转发。停止/禁用 OpenRung 时自动恢复原 dnsmasq 上游配置；接管期间代理不可用则返回 SERVFAIL，不回退直连。")
+system_dns.description = translate("仅将默认 dnsmasq 的外部上游查询转交给 OpenRung；本地域名和 DHCP 保持原样。启用后，OpenRung 首次成功连接节点时才将 dnsmasq 上游切换到 127.0.0.1:44027，避免启动阶段 DNS 引导循环；DNS 经 44025 SOCKS5 代理以 TCP 转发。OpenRung 启动、断线或重连时先恢复原 dnsmasq 上游，避免 DNS 引导循环；连接成功后重新接管。手动查询 44027 时若代理不可用会返回 SERVFAIL，不会直连回退。停止/禁用服务也会恢复原配置。")
 
 local dns_endpoint = s:option(DummyValue, "_dns_endpoint", translate("系统 DNS 入口"))
 dns_endpoint.rawhtml = false
