@@ -29,7 +29,12 @@ backup_dnsmasq() {
 restore_dnsmasq() {
     [ -f "$DNSMASQ_BACKUP_DIR/saved" ] || return 0
     current_server="$(uci -q get "dhcp.@dnsmasq[0].server" 2>/dev/null || true)"
-    [ "$current_server" = "127.0.0.1#$OPENRUNG_DNS_PORT" ] || return 0
+    if [ "$current_server" != "127.0.0.1#$OPENRUNG_DNS_PORT" ]; then
+        # A manual dnsmasq edit supersedes our snapshot; do not replay stale values
+        # on a later enable cycle.
+        rm -rf "$DNSMASQ_BACKUP_DIR"
+        return 0
+    fi
     uci -q delete "dhcp.@dnsmasq[0].server" 2>/dev/null || true
     if [ -f "$DNSMASQ_BACKUP_DIR/server.present" ]; then
         while IFS= read -r value; do
@@ -44,6 +49,7 @@ restore_dnsmasq() {
     fi
     uci commit dhcp || return 1
     /etc/init.d/dnsmasq reload >/dev/null 2>&1 || /etc/init.d/dnsmasq restart
+    rm -rf "$DNSMASQ_BACKUP_DIR"
     logger -t openrung "Restored original dnsmasq upstream DNS configuration"
 }
 
