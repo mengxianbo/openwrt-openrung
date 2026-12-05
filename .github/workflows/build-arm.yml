@@ -19,8 +19,6 @@ on:
       - "LICENSE"
       - ".github/workflows/build-arm.yml"
   push:
-    branches:
-      - main
     paths:
       - "package/**"
       - "COPYRIGHT.md"
