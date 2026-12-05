@@ -212,12 +212,34 @@ func forwardDNSViaSOCKS(query []byte, proxy string, server net.IP) ([]byte, erro
 	if _, err := io.ReadFull(conn, response); err != nil { return nil, err }
 	if response[0] != query[0] || response[1] != query[1] { return nil, errors.New("upstream DNS transaction ID mismatch") }
 	if response[2]&0x80 == 0 { return nil, errors.New("upstream returned a non-response DNS packet") }
+	if response[3]&0x0f == 2 { return nil, errors.New("upstream DNS returned SERVFAIL") }
 	return response, nil
 }
 
 func dnsServFail(query []byte) []byte {
 	if len(query) < 12 { return nil }
-	response := append([]byte(nil), query...)
+	// Preserve only the DNS header and complete question section. In
+	// particular, do not leave an EDNS OPT record behind after clearing ARCOUNT.
+	offset := 12
+	questions := int(binary.BigEndian.Uint16(query[4:6]))
+	for i := 0; i < questions; i++ {
+		for {
+			if offset >= len(query) { return nil }
+			label := int(query[offset])
+			offset++
+			if label == 0 { break }
+			if label&0xc0 == 0xc0 {
+				if offset >= len(query) { return nil }
+				offset++
+				break
+			}
+			if label&0xc0 != 0 || offset+label > len(query) { return nil }
+			offset += label
+		}
+		if offset+4 > len(query) { return nil }
+		offset += 4
+	}
+	response := append([]byte(nil), query[:offset]...)
 	flags := binary.BigEndian.Uint16(response[2:4])
 	flags |= 0x8082 // QR, RA and SERVFAIL
 	flags &^= 0x0600 // clear AA and TC
