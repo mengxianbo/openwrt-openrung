@@ -97,16 +97,39 @@ jobs:
           SDK_SHA256: ${{ matrix.sdk_sha256 }}
           SDK_BASE_URL: ${{ matrix.sdk_base_url }}
           RELEASE: ${{ matrix.release }}
+          DISTRO: ${{ matrix.distro }}
         run: |
           set -euxo pipefail
-          SDK_URL="${SDK_BASE_URL}/${RELEASE}/targets/x86/64/${SDK_FILE}"
-          # OpenWrt download mirrors can temporarily return HTTP 503. Retry
-          # transient mirror/network errors without weakening the pinned SHA256 check.
-          curl --fail --location --silent --show-error \
-            --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 300 \
-            --connect-timeout 30 --max-time 900 \
-            --output "/tmp/${SDK_FILE}" "${SDK_URL}"
-          echo "${SDK_SHA256}  /tmp/${SDK_FILE}" | sha256sum -c -
+          SDK_PATH="${RELEASE}/targets/x86/64/${SDK_FILE}"
+          SDK_FILE_PATH="/tmp/${SDK_FILE}"
+          # Try the official host first, then a public OpenWrt mirror. Keep the
+          # pinned SHA256 check mandatory for every source; never use a partial
+          # or unverified SDK archive.
+          SDK_URLS=("${SDK_BASE_URL}/${SDK_PATH}")
+          if [ "${DISTRO}" = "OpenWrt" ]; then
+            SDK_URLS+=("https://mirrors.nkn.in/openwrt/releases/${SDK_PATH}")
+          fi
+          downloaded=false
+          for SDK_URL in "${SDK_URLS[@]}"; do
+            rm -f "${SDK_FILE_PATH}"
+            echo "Trying SDK source: ${SDK_URL}"
+            if curl --fail --location --silent --show-error \
+              --retry 2 --retry-all-errors --retry-delay 5 --retry-max-time 120 \
+              --connect-timeout 30 --max-time 900 \
+              --output "${SDK_FILE_PATH}" "${SDK_URL}"; then
+              if echo "${SDK_SHA256}  ${SDK_FILE_PATH}" | sha256sum -c -; then
+                downloaded=true
+                break
+              fi
+              echo "SDK checksum mismatch from ${SDK_URL}; trying next source" >&2
+            else
+              echo "SDK download failed from ${SDK_URL}; trying next source" >&2
+            fi
+          done
+          if [ "${downloaded}" != true ]; then
+            echo "Unable to obtain a verified SDK archive from any configured source" >&2
+            exit 1
+          fi
           mkdir -p "${RUNNER_TEMP}/openwrt-sdk"
           case "${SDK_FILE}" in
             *.tar.zst) tar --zstd -xf "/tmp/${SDK_FILE}" -C "${RUNNER_TEMP}/openwrt-sdk" --strip-components=1 ;;
