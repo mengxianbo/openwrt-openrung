@@ -28,6 +28,11 @@ backup_dnsmasq() {
 
 restore_dnsmasq() {
     [ -f "$DNSMASQ_BACKUP_DIR/saved" ] || return 0
+    current_server="$(uci -q get "dhcp.@dnsmasq[0].server" 2>/dev/null || true)"
+    case "$current_server" in
+        *"127.0.0.1#$OPENRUNG_DNS_PORT"*) ;;
+        *) return 0 ;;
+    esac
     uci -q delete "dhcp.@dnsmasq[0].server" 2>/dev/null || true
     if [ -f "$DNSMASQ_BACKUP_DIR/server.present" ]; then
         while IFS= read -r value; do
