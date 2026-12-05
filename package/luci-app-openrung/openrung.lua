@@ -46,7 +46,7 @@ function status.cfgvalue()
             if dns_upstream and dns_upstream:find("127.0.0.1#44027", 1, true) then
                 dns_state = translate("；系统 DNS 已接入 OpenRung（127.0.0.1:44027）")
             else
-                dns_state = translate("；系统 DNS 接管已启用，等待首次节点连接/切换")
+                dns_state = translate("；系统 DNS 已启用但当前未接管（节点未连接，使用原 DNS）")
             end
         end
         return translate("HTTP / SOCKS5 混合代理已监听：127.0.0.1:44025") .. dns_state
