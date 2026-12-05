@@ -109,30 +109,6 @@ replace("cmd/client/host.go",
 \t} else if sink != nil {
 \t\tsink.Log(connectcore.LogEntry{Time: time.Now(), Line: "Invalid primary OpenRung DNS address; using built-in defaults"})
 \t\tengine.ProxyDNSServers = []string{"1.1.1.1", "8.8.8.8"}
-\t}"""
-
-
-replace("cmd/client/host.go",
-"""\tengine := host.engine
-\tengine.Sink = sink""",
-"""\tengine := host.engine
-\tengine.Sink = sink
-\tprimary := strings.TrimSpace(os.Getenv("OPENRUNG_DNS_PRIMARY"))
-\tsecondary := strings.TrimSpace(os.Getenv("OPENRUNG_DNS_SECONDARY"))
-\tif primary == "" {
-\t\tprimary = "1.1.1.1"
-\t}
-\tif secondary == "" {
-\t\tsecondary = "8.8.8.8"
-\t}
-\tif net.ParseIP(primary) != nil {
-\t\tengine.ProxyDNSServers = []string{primary}
-\t\tif net.ParseIP(secondary) != nil && secondary != primary {
-\t\t\tengine.ProxyDNSServers = append(engine.ProxyDNSServers, secondary)
-\t\t}
-\t} else if sink != nil {
-\t\tsink.Log(connectcore.LogEntry{Time: time.Now(), Line: "Invalid primary OpenRung DNS address; using built-in defaults"})
-\t\tengine.ProxyDNSServers = []string{"1.1.1.1", "8.8.8.8"}
 \t}""")
 
 test = Path("connectcore/client/openwrt_dns_failover_test.go")
