@@ -159,6 +159,7 @@ jobs:
         run: |
           set -euxo pipefail
           python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_fixed_proxy.py upstream
           python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           gofmt -w \
@@ -168,6 +169,8 @@ jobs:
             cmd/client/socket_protection_linux.go \
             cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go \
+            cmd/client/fixed_proxy_bridge.go \
+            cmd/client/fixed_proxy_bridge_test.go \
             cmd/client/directory_list.go \
             cmd/client/directory_list_test.go \
             internal/enginepunch/enginepunch.go \
