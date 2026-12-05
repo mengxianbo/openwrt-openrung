@@ -85,15 +85,32 @@ replace("connectcore/engine.go",
 \ts.applySplitTunnel(&input)""")
 
 replace("cmd/client/host.go",
-"""\t"errors"
-\t"runtime"
-\t"time"""",
-"""\t"errors"
-\t"net"
-\t"os"
-\t"runtime"
-\t"strings"
-\t"time"""")
+'\t"errors"\n\t"runtime"\n\t"time"',
+'\t"errors"\n\t"net"\n\t"os"\n\t"runtime"\n\t"strings"\n\t"time"')
+
+replace("cmd/client/host.go",
+"""\tengine := host.engine
+\tengine.Sink = sink""",
+"""\tengine := host.engine
+\tengine.Sink = sink
+\tprimary := strings.TrimSpace(os.Getenv("OPENRUNG_DNS_PRIMARY"))
+\tsecondary := strings.TrimSpace(os.Getenv("OPENRUNG_DNS_SECONDARY"))
+\tif primary == "" {
+\t\tprimary = "1.1.1.1"
+\t}
+\tif secondary == "" {
+\t\tsecondary = "8.8.8.8"
+\t}
+\tif net.ParseIP(primary) != nil {
+\t\tengine.ProxyDNSServers = []string{primary}
+\t\tif net.ParseIP(secondary) != nil && secondary != primary {
+\t\t\tengine.ProxyDNSServers = append(engine.ProxyDNSServers, secondary)
+\t\t}
+\t} else if sink != nil {
+\t\tsink.Log(connectcore.LogEntry{Time: time.Now(), Line: "Invalid primary OpenRung DNS address; using built-in defaults"})
+\t\tengine.ProxyDNSServers = []string{"1.1.1.1", "8.8.8.8"}
+\t}"""
+
 
 replace("cmd/client/host.go",
 """\tengine := host.engine
