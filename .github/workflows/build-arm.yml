@@ -184,7 +184,7 @@ jobs:
           BUILD_NAME: ${{ matrix.name }}
         run: |
           set -eux
-          VERSION="1.2.3+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.5+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
           CLIENT="openrung-client-${BUILD_NAME}"
           mkdir -p out work/client/usr/libexec work/client/usr/bin work/client/etc/config work/client/etc/init.d work/client/usr/share/openrung work/client/CONTROL work/luci/usr/lib/lua/luci/controller work/luci/usr/lib/lua/luci/model/cbi/openrung work/luci/usr/share/licenses/luci-app-openrung work/luci/CONTROL
 
