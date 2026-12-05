@@ -30,15 +30,8 @@ start_service() {
         return 1
     }
 
-    # OPENRUNG_PROXY_PORT is the official client override. Default to 44025.
-    config_get proxy_port main proxy_port 44025
-    case "$proxy_port" in
-        ''|*[!0-9]*) proxy_port=44025 ;;
-    esac
-    if [ "$proxy_port" -lt 1 ] 2>/dev/null || [ "$proxy_port" -gt 65535 ] 2>/dev/null; then
-        logger -t openrung "Invalid proxy_port; falling back to 44025"
-        proxy_port=44025
-    fi
+    # This firmware package has one immutable local proxy endpoint.
+    proxy_port=44025
 
     config_get relay_id main relay_id
     config_get relay_country main relay_country
