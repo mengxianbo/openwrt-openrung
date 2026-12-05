@@ -116,7 +116,7 @@ jobs:
         run: |
           set -eux
 
-          VERSION="1.2.4+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.5+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
 
           mkdir -p out \
             work/client/usr/bin \
