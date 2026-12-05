@@ -1,6 +1,6 @@
 local sys = require "luci.sys"
 
-local m = Map("openrung", translate("OpenRung"), translate("管理 OpenRung 本地代理。默认监听 127.0.0.1:44025，可修改端口并由 procd 后台守护。"))
+local m = Map("openrung", translate("OpenRung"), translate("管理 OpenRung 本地代理。监听地址固定为 127.0.0.1:44025，由 procd 后台守护。"))
 local s = m:section(NamedSection, "main", "openrung", translate("连接设置"))
 s.addremove = false
 
@@ -12,12 +12,6 @@ local mode = s:option(ListValue, "mode", translate("运行模式"))
 mode:value("proxy", "HTTP / SOCKS5 本地代理")
 mode.default = "proxy"
 mode.description = translate("当前构建使用本地代理模式，监听地址固定为 127.0.0.1。")
-
-local port = s:option(Value, "proxy_port", translate("本地监听端口"))
-port.datatype = "port"
-port.default = "44025"
-port.rmempty = false
-port.description = translate("默认 44025。可修改为 1-65535 的端口；保存后重启服务生效。")
 
 local country = s:option(Value, "relay_country", translate("节点国家代码"))
 country.placeholder = "DE"
@@ -34,10 +28,7 @@ label.description = translate("可选筛选条件；建议 Relay ID、国家代�
 local status = s:option(DummyValue, "_status", translate("实际监听状态"))
 status.rawhtml = false
 function status.cfgvalue(self, section)
-    local port_value = self.map:get(section, "proxy_port") or "44025"
-    if not port_value:match("^%d+$") then port_value = "44025" end
-    local n = tonumber(port_value)
-    if not n or n < 1 or n > 65535 then port_value = "44025" end
+    local port_value = "44025"
 
     local command = "ss -H -lnt 2>/dev/null | awk '$4 ~ /:" .. port_value .. "$/ {print $4}'"
     local listening_address = sys.exec(command)
@@ -54,10 +45,10 @@ function status.cfgvalue(self, section)
     local service_json = sys.exec([[ubus call service list '{"name":"openrung"}' 2>/dev/null]])
     local process_running = service_json and service_json:match('"pid"%s*:%s*%d+')
     if process_running then
-        return translate("服务进程已注册并运行，但端口 ") .. port_value
+        return translate("服务进程已注册并运行，但固定端口 ") .. port_value
             .. translate(" 尚未监听；请查看 logread -e openrung")
     end
-    return translate("服务未运行；配置端口：") .. port_value
+    return translate("服务未运行；固定端口：") .. port_value
         .. translate("。请检查启用开关及 logread -e openrung")
 end
 
