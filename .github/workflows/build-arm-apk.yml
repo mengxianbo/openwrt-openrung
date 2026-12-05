@@ -98,9 +98,10 @@ jobs:
       - name: Apply v1.2.0 OpenWrt DNS integration and run regression tests
         run: |
           set -eux
-          python3 scripts/patch-openrung-dns.py
-          gofmt -w upstream/connectcore/client/singbox_config.go upstream/connectcore/engine.go upstream/cmd/client/host.go
-          (cd upstream/connectcore && go test ./client .)
+          cd upstream
+          python3 ../scripts/patch-openrung-dns.py
+          gofmt -w connectcore/client/singbox_config.go connectcore/engine.go cmd/client/host.go
+          (cd connectcore && go test ./client .)
 
       - name: Build ARM client binary
         working-directory: upstream
