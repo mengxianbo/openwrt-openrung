@@ -310,12 +310,15 @@ if source.count(state_anchor) != 1:
     raise SystemExit(f"headless.go: expected one state callback anchor, found {source.count(state_anchor)}")
 source = source.replace(state_anchor, state_replacement, 1)
 anchor = '''\tsink := newConsoleSink(os.Stdout)
-\thost := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
-\tengine := host.engine'''
-replacement = '''\tsink := newConsoleSink(os.Stdout)
-\t// Optional OpenWrt system-DNS bridge. The loopback listener is ready
-\t// before the relay engine starts; upstream DNS can only traverse the
-\t// existing OpenRung SOCKS5 endpoint and fails closed while it is absent.
+\t// Restore the original resolver before every client start/restart so relay
+\t// discovery never depends on the relay it is currently trying to find.
+\tif os.Getenv("OPENRUNG_SYSTEM_DNS") == "1" {
+\t\tif err := exec.Command("/etc/init.d/openrung", "dns_restore").Run(); err != nil {
+\t\t\treturn fmt.Errorf("restore bootstrap DNS before OpenRung discovery: %w", err)
+\t\t}
+\t}
+\t// The loopback DNS bridge starts before the engine; dnsmasq is switched
+\t// only after the relay is connected and the SOCKS5 endpoint is listening.
 \tvar stopSystemDNS func()
 \tif os.Getenv("OPENRUNG_SYSTEM_DNS") == "1" {
 \t\tvar dnsErr error
