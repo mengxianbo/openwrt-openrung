@@ -489,7 +489,7 @@ LuCI 的“网络部署模式”提供自动识别、主路由、旁路由三种
 - DNS 转发器把查询封装为 DNS-over-TCP，并通过现有 SOCKS5 `127.0.0.1:44025` 转发到配置的主/备用 DNS。
 - 不占用、不改变 `44025` 代理端口和 `44026` 内部节点端口；不接管 PassWall 自己的 DNS 实例，不修改防火墙、NAT、策略路由。
 - 为避免 OpenRung 启动时“先解析节点/控制面域名、却要求 DNS 先经过尚未连接的 OpenRung”形成引导循环，服务会等到代理端口和 DNS 监听均就绪后才切换 dnsmasq。首次连接成功前仍使用原 DNS 配置。
-- 接管后若 SOCKS5/节点不可用，DNS 入口返回 SERVFAIL，不会改走公网直连。停止或禁用 OpenRung 时，会恢复启用前保存的 dnsmasq `server` 与 `noresolv` 设置。
+- OpenRung 启动、断线或重连时会先恢复原 dnsmasq 上游，避免客户端在寻找节点时依赖自身代理 DNS；节点连接成功后再重新接管。直接查询 44027 时若 SOCKS5 不可用会返回 SERVFAIL，不会直连回退。停止/禁用服务时同样恢复启用前保存的 dnsmasq `server` 与 `noresolv` 设置。
 
 ### 启用
 
