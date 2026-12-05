@@ -13,6 +13,7 @@ fn = r'''func runHeadlessConnect(cfg connectConfig) error {
 	for _, warning := range legacyFlagWarnings(cfg) { fmt.Fprintln(os.Stderr, "warning:", warning) }
 	sink := newConsoleSink(os.Stdout)
 	host := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+	if host.initErr != nil { return fmt.Errorf("initialize direct-WAN socket protection: %w", host.initErr) }
 	engine := host.engine
 	engine.PunchEnabled = cfg.PunchEnabled
 	engine.PunchURL = cfg.PunchURL
