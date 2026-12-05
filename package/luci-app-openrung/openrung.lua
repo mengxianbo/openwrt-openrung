@@ -85,3 +85,4 @@ return m
 
 -- DNS feature integration test trigger.
 -- Shared Go patch adds ordered primary/backup resolver failover.
+-- DNS regression test script syntax was corrected.
