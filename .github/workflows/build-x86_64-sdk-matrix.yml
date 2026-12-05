@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: openrung-x86_64-sdk-matrix
+  group: ${{ github.ref == 'refs/heads/main' && 'openrung-x86_64-sdk-matrix' || format('openrung-x86_64-sdk-matrix-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
