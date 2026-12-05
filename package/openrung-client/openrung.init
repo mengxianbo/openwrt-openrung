@@ -123,7 +123,6 @@ stop_service() {
     # the rollback path for disabling the feature and package removal.
     restore_dnsmasq
 }
-}
 service_triggers() { procd_add_reload_trigger openrung; }
 reload_service() { stop; start; }
 service_running() { proxy_is_listening; }
