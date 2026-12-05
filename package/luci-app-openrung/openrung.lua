@@ -87,3 +87,4 @@ return m
 -- Shared Go patch adds ordered primary/backup resolver failover.
 -- DNS regression test script syntax was corrected.
 -- Feature branch builds use independent concurrency groups.
+-- Build patch runs from the pinned upstream checkout.
