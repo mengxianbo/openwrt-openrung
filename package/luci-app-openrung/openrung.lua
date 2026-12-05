@@ -13,6 +13,18 @@ mode:value("proxy", "HTTP / SOCKS5 本地代理")
 mode.default = "proxy"
 mode.description = translate("当前构建使用本地代理模式，监听地址固定为 127.0.0.1。")
 
+local dns_primary = s:option(Value, "dns_primary", translate("独立 DNS 主服务器"))
+dns_primary.datatype = "ipaddr"
+dns_primary.default = "1.1.1.1"
+dns_primary.rmempty = false
+dns_primary.description = translate("仅供 OpenRung 自身查询使用，支持 IPv4 / IPv6；不修改系统 DNS。")
+
+local dns_secondary = s:option(Value, "dns_secondary", translate("独立 DNS 备用服务器"))
+dns_secondary.datatype = "ipaddr"
+dns_secondary.default = "8.8.8.8"
+dns_secondary.rmempty = false
+dns_secondary.description = translate("主 DNS 查询失败、超时或返回 SERVFAIL / REFUSED 时自动切换；主服务器恢复后优先使用主服务器。")
+
 local country = s:option(Value, "relay_country", translate("节点国家代码"))
 country.placeholder = "DE"
 country.description = translate("两位国家代码，例如 DE、US、SG。留空表示自动选择。")
