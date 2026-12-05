@@ -5,10 +5,6 @@ import sys
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "upstream")
 p = root / "cmd/client/headless.go"
 s = p.read_text()
-anchor = '\t"io"\n\t"os"\n\t"os/signal"'
-if s.count(anchor) != 1:
-    raise SystemExit("headless.go import anchor mismatch")
-s = s.replace(anchor, '\t"io"\n\t"net"\n\t"os"\n\t"os/signal"')
 start = s.index("func runHeadlessConnect(cfg connectConfig) error {")
 end = s.index("\n}\n\n// consoleSink", start) + 2
 fn = r'''func runHeadlessConnect(cfg connectConfig) error {
