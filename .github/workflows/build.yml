@@ -7,7 +7,7 @@ on:
       openrung_ref:
         description: "OpenRung git ref (tag/branch/commit)"
         required: false
-        default: "main"
+        default: "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
   pull_request:
     paths:
       - "package/**"
@@ -52,7 +52,7 @@ jobs:
           INPUT_REF: ${{ inputs.openrung_ref }}
         run: |
           set -eux
-          REF="${INPUT_REF:-main}"
+          REF="9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
           git init upstream
           git -C upstream remote add origin https://github.com/openrung/openrung.git
           git -C upstream fetch --depth 1 origin "$REF"
@@ -60,6 +60,9 @@ jobs:
           COMMIT="$(git -C upstream rev-parse HEAD)"
           echo "OPENRUNG_COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "OpenRung commit: $COMMIT"
+
+      - name: Apply v1.2.0 OpenWrt DNS integration
+        run: python3 scripts/patch-openrung-dns.py
 
       - name: Build Linux amd64 client
         working-directory: upstream
