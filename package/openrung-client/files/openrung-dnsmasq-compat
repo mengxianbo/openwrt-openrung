@@ -98,13 +98,12 @@ patch_dnsmasq_init() {
         return 0
     }
 
-    chmod --reference="$DNSMASQ_INIT" "$tmp" 2>/dev/null || chmod 0755 "$tmp"
-    cat "$tmp" >"$DNSMASQ_INIT" || {
+    chmod 0755 "$tmp"
+    mv -f "$tmp" "$DNSMASQ_INIT" || {
         rm -f "$tmp"
         logger -t openrung-dnsmasq "Failed to update native dnsmasq init script"
         return 0
     }
-    rm -f "$tmp"
     logger -t openrung-dnsmasq "Installed idempotent native dnsmasq jail compatibility guard"
     return 0
 }
