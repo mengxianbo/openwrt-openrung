@@ -68,8 +68,23 @@ proxy_is_listening() {
     ' /proc/net/tcp
 }
 
+dns_ready() {
+    config_load openrung
+    config_get_bool system_dns main system_dns 0
+    [ "$system_dns" -eq 1 ] || return 0
+    dns_bridge_ready && proxy_is_listening || return 1
+    apply_dnsmasq
+}
+
+dns_restore() {
+    restore_dnsmasq
+}
+
 start_service() {
     config_load openrung
+    # A persisted 44027 setting must never block this client's own bootstrap
+    # DNS after reboot or procd respawn. Restore before relay discovery.
+    restore_dnsmasq
     config_get_bool enabled main enabled 1
     [ "$enabled" -eq 1 ] || { logger -t openrung "Service disabled"; return 0; }
     config_get mode main mode proxy
@@ -101,19 +116,10 @@ start_service() {
     procd_set_param stderr 1
     procd_close_instance
 
+    # Connection-state callback applies the DNS handoff only after the SOCKS
+    # listener is live. This avoids a DNS bootstrap loop on cold start.
     if [ "$system_dns" -eq 1 ]; then
-        attempt=0
-        while [ "$attempt" -lt 10 ]; do
-            if dns_bridge_ready && proxy_is_listening; then
-                apply_dnsmasq
-                break
-            fi
-            attempt=$((attempt + 1))
-            sleep 1
-        done
-        if [ "$attempt" -ge 10 ]; then
-            logger -t openrung "OpenRung proxy/DNS bridge did not become ready; dnsmasq upstream was not changed"
-        fi
+        dns_ready || logger -t openrung "System DNS handoff is pending the first successful relay connection"
     fi
     logger -t openrung "Automatic node discovery enabled; HTTP/SOCKS5 fixed at 127.0.0.1:44025; system DNS=$system_dns"
 }
