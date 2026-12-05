@@ -79,10 +79,14 @@ jobs:
           set -euxo pipefail
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_directory.py upstream
+          python3 scripts/patch_openrung_system_dns.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
             cmd/client/headless.go \
+            cmd/client/openwrt_dns_linux.go \
+            cmd/client/openwrt_dns_other.go \
+            cmd/client/openwrt_dns_linux_test.go \
             cmd/client/tui.go \
             cmd/client/socket_protection_linux.go \
             cmd/client/socket_protection_other.go \

@@ -67,10 +67,14 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_system_dns.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
             cmd/client/headless.go \
+            cmd/client/openwrt_dns_linux.go \
+            cmd/client/openwrt_dns_other.go \
+            cmd/client/openwrt_dns_linux_test.go \
             cmd/client/tui.go \
             cmd/client/socket_protection_linux.go \
             cmd/client/socket_protection_other.go \
@@ -112,7 +116,7 @@ jobs:
         run: |
           set -eux
 
-          VERSION="1.2.4+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.5+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
 
           mkdir -p out \
             work/client/usr/bin \
@@ -146,6 +150,9 @@ jobs:
           install -m 0755 \
             package/openrung-client/openrung.postinst \
             work/client/CONTROL/postinst
+          install -m 0755 \
+            package/openrung-client/openrung.prerm \
+            work/client/CONTROL/prerm
 
           mkdir -p work/client/usr/share/openrung
 
@@ -356,6 +363,7 @@ jobs:
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
+          sh -n package/openrung-client/openrung.prerm
 
           for pkg in \
             openrung-client_${PACKAGE_VERSION}_x86_64.ipk \

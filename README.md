@@ -478,3 +478,60 @@ LuCI 的“网络部署模式”提供自动识别、主路由、旁路由三种
 正式版发布工作流为 `.github/workflows/publish-unified-release.yml`，只在 GitHub Actions 手动触发。它会检查同一 main 提交的 x86_64 SDK、ARM IPK、ARM APK 三组构建均成功，再组装资产、核对兼容清单、重新生成并验证三份 SHA256 清单，最后创建独立的 Draft Release。默认新标签为 `openrung-x86_64-universal-v1.2.0`，可在触发时指定其他未使用的版本标签。
 
 **该工作流只创建草稿，不会自动发布，也不会覆盖已有正式版。** 完成实际 OpenWrt/iStoreOS 设备的安装、升级、卸载验证并审核草稿资产后，再由维护者在 GitHub Releases 页面点击 Publish release。CI 构建通过不等于实体设备实测通过。
+
+
+## OpenWrt 原生 DNS 接入 OpenRung（可选）
+
+默认关闭，不影响现有 dnsmasq、MosDNS、PassWall 或其他 DNS 服务。启用后只接管 OpenWrt 默认 dnsmasq 的外部上游查询：
+
+- dnsmasq 继续负责 DHCP、本地域名和 LAN DNS 入口（53 端口）。
+- OpenRung 新增仅绑定回环地址的 DNS 入口：`127.0.0.1:44027`（UDP/TCP）。
+- DNS 转发器把查询封装为 DNS-over-TCP，并通过现有 SOCKS5 `127.0.0.1:44025` 转发到配置的主/备用 DNS。
+- 不占用、不改变 `44025` 代理端口和 `44026` 内部节点端口；不接管 PassWall 自己的 DNS 实例，不修改防火墙、NAT、策略路由。
+- 为避免 OpenRung 启动时“先解析节点/控制面域名、却要求 DNS 先经过尚未连接的 OpenRung”形成引导循环，服务会等到代理端口和 DNS 监听均就绪后才切换 dnsmasq。首次连接成功前仍使用原 DNS 配置。
+- OpenRung 启动、断线或重连时会先恢复原 dnsmasq 上游，避免客户端在寻找节点时依赖自身代理 DNS；节点连接成功后再重新接管。直接查询 44027 时若 SOCKS5 不可用会返回 SERVFAIL，不会直连回退。停止/禁用服务时同样恢复启用前保存的 dnsmasq `server` 与 `noresolv` 设置。
+
+### 启用
+
+在 LuCI 的 **OpenRung → 接管 OpenWrt 原生 DNS** 勾选并保存/应用。也可通过 SSH：
+
+```sh
+uci set openrung.main.system_dns='1'
+uci commit openrung
+/etc/init.d/openrung restart
+```
+
+### 检查
+
+```sh
+echo "===== OpenRung DNS UDP/TCP 监听 ====="
+ss -lnup 2>/dev/null | grep ':44027'
+ss -lntp 2>/dev/null | grep ':44027'
+
+echo "===== dnsmasq 上游 ====="
+uci show dhcp.@dnsmasq[0] | grep -E 'noresolv|server'
+
+echo "===== DNS 查询 ====="
+nslookup www.baidu.com 127.0.0.1
+nslookup www.google.com 127.0.0.1
+
+echo "===== OpenRung 日志 ====="
+logread -e openrung | tail -60
+```
+
+dnsmasq 的外部上游应显示 `127.0.0.1#44027`。本地域名仍由 dnsmasq 本地回答。实际查询成功还要求 OpenRung 已连接可用节点。
+
+### 关闭并恢复
+
+```sh
+uci set openrung.main.system_dns='0'
+uci commit openrung
+/etc/init.d/openrung restart
+```
+
+停止服务也会先恢复原 dnsmasq 上游。若需要手动确认恢复结果：
+
+```sh
+uci show dhcp.@dnsmasq[0] | grep -E 'noresolv|server'
+```
+

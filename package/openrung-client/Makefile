@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openrung-client
-PKG_VERSION:=1.2.4
+PKG_VERSION:=1.2.5
 PKG_RELEASE:=1
 
 include $(INCLUDE_DIR)/package.mk
@@ -46,6 +46,16 @@ if [ -x /etc/init.d/openrung ]; then
   if [ "$$(uci -q get openrung.main.enabled)" = "1" ]; then
     /etc/init.d/openrung restart
   fi
+fi
+exit 0
+endef
+
+define Package/openrung-client/prerm
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+if [ -x /etc/init.d/openrung ]; then
+  /etc/init.d/openrung stop >/dev/null 2>&1 || true
+  /etc/init.d/openrung disable >/dev/null 2>&1 || true
 fi
 exit 0
 endef
