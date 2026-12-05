@@ -285,7 +285,7 @@ jobs:
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
-sh -n package/openrung-client/openrung.prerm
+          sh -n package/openrung-client/openrung.prerm
           (
             cd out
             sha256sum ./*.ipk > ARM-SHA256SUMS
