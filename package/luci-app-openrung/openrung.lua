@@ -38,7 +38,19 @@ function status.cfgvalue()
     local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:ABF9\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
     local process = sys.call("pidof openrung-client.bin >/dev/null 2>&1") == 0
     local recent = sys.exec("logread -e openrung 2>/dev/null | tail -n 4")
-    if listening then return translate("HTTP / SOCKS5 混合代理已监听：127.0.0.1:44025") end
+    if listening then
+        local system_dns = sys.exec("uci -q get openrung.main.system_dns 2>/dev/null")
+        local dns_upstream = sys.exec("uci -q get dhcp.@dnsmasq[0].server 2>/dev/null")
+        local dns_state = ""
+        if system_dns and system_dns:match("1") then
+            if dns_upstream and dns_upstream:find("127.0.0.1#44027", 1, true) then
+                dns_state = translate("；系统 DNS 已接入 OpenRung（127.0.0.1:44027）")
+            else
+                dns_state = translate("；系统 DNS 接管已启用，等待首次节点连接/切换")
+            end
+        end
+        return translate("HTTP / SOCKS5 混合代理已监听：127.0.0.1:44025") .. dns_state
+    end
     if process then return translate("服务运行中，正在自动发现/连接节点；SOCKS5 尚未监听。") .. (recent or "") end
     if recent and recent ~= "" then return translate("服务未运行或正在等待自动重试：") .. recent end
     return translate("服务未运行。请开启服务，或执行 /etc/init.d/openrung restart。")
