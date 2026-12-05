@@ -334,6 +334,12 @@ if source.count(state_anchor) != 1:
     raise SystemExit(f"headless.go: expected one state callback anchor, found {source.count(state_anchor)}")
 source = source.replace(state_anchor, state_replacement, 1)
 anchor = '''\tsink := newConsoleSink(os.Stdout)
+\thost := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+\tif host.initErr != nil {
+\t\treturn fmt.Errorf("initialize direct-WAN socket protection: %w", host.initErr)
+\t}
+\tengine := host.engine'''
+replacement = '''\tsink := newConsoleSink(os.Stdout)
 \t// Restore the original resolver before every client start/restart so relay
 \t// discovery never depends on the relay it is currently trying to find.
 \tif os.Getenv("OPENRUNG_SYSTEM_DNS") == "1" {
@@ -353,6 +359,9 @@ anchor = '''\tsink := newConsoleSink(os.Stdout)
 \t\tdefer stopSystemDNS()
 \t}
 \thost := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+\tif host.initErr != nil {
+\t\treturn fmt.Errorf("initialize direct-WAN socket protection: %w", host.initErr)
+\t}
 \tengine := host.engine'''
 if source.count(anchor) != 1:
     raise SystemExit(f"headless.go: expected one startup anchor, found {source.count(anchor)}")
