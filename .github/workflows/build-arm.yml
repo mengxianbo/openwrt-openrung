@@ -194,6 +194,7 @@ jobs:
           printf '/etc/config/openrung\n' > work/client/CONTROL/conffiles
           install -m 0755 package/openrung-client/openrung.init work/client/etc/init.d/openrung
           install -m 0755 package/openrung-client/openrung.postinst work/client/CONTROL/postinst
+          install -m 0755 package/openrung-client/openrung.prerm work/client/CONTROL/prerm
           install -m 0644 upstream/LICENSE work/client/usr/share/openrung/LICENSE
           install -m 0644 COPYRIGHT.md work/client/usr/share/openrung/COPYRIGHT.md
           test -s upstream/THIRD_PARTY_NOTICES.md
@@ -284,6 +285,7 @@ jobs:
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
+sh -n package/openrung-client/openrung.prerm
           (
             cd out
             sha256sum ./*.ipk > ARM-SHA256SUMS
