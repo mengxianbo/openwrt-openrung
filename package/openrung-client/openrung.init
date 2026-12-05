@@ -5,6 +5,60 @@ USE_PROCD=1
 PROG=/usr/libexec/openrung-client.bin
 WRAPPER=/usr/bin/openrung-client
 OPENRUNG_PROXY_PORT=44025
+OPENRUNG_DNS_PORT=44027
+DNSMASQ_BACKUP_DIR=/etc/openrung/system-dns-backup
+
+save_dnsmasq_option() {
+    option="$1"
+    file="$DNSMASQ_BACKUP_DIR/$option"
+    if uci -q get "dhcp.@dnsmasq[0].$option" > "$file" 2>/dev/null; then
+        touch "$DNSMASQ_BACKUP_DIR/$option.present"
+    else
+        rm -f "$file" "$DNSMASQ_BACKUP_DIR/$option.present"
+    fi
+}
+
+backup_dnsmasq() {
+    [ -f "$DNSMASQ_BACKUP_DIR/saved" ] && return 0
+    mkdir -p "$DNSMASQ_BACKUP_DIR" || return 1
+    save_dnsmasq_option noresolv || return 1
+    save_dnsmasq_option server || return 1
+    touch "$DNSMASQ_BACKUP_DIR/saved"
+}
+
+restore_dnsmasq() {
+    [ -f "$DNSMASQ_BACKUP_DIR/saved" ] || return 0
+    uci -q delete "dhcp.@dnsmasq[0].server" 2>/dev/null || true
+    if [ -f "$DNSMASQ_BACKUP_DIR/server.present" ]; then
+        while IFS= read -r value; do
+            [ -n "$value" ] && uci add_list "dhcp.@dnsmasq[0].server=$value" || true
+        done < "$DNSMASQ_BACKUP_DIR/server"
+    fi
+    if [ -f "$DNSMASQ_BACKUP_DIR/noresolv.present" ]; then
+        value="$(cat "$DNSMASQ_BACKUP_DIR/noresolv")"
+        uci set "dhcp.@dnsmasq[0].noresolv=$value" || return 1
+    else
+        uci -q delete "dhcp.@dnsmasq[0].noresolv" 2>/dev/null || true
+    fi
+    uci commit dhcp || return 1
+    /etc/init.d/dnsmasq reload >/dev/null 2>&1 || /etc/init.d/dnsmasq restart
+    logger -t openrung "Restored original dnsmasq upstream DNS configuration"
+}
+
+apply_dnsmasq() {
+    backup_dnsmasq || { logger -t openrung "Could not back up dnsmasq DNS settings; leaving system DNS unchanged"; return 1; }
+    uci set "dhcp.@dnsmasq[0].noresolv=1" || return 1
+    uci -q delete "dhcp.@dnsmasq[0].server" 2>/dev/null || true
+    uci add_list "dhcp.@dnsmasq[0].server=127.0.0.1#$OPENRUNG_DNS_PORT" || return 1
+    uci commit dhcp || return 1
+    /etc/init.d/dnsmasq reload >/dev/null 2>&1 || /etc/init.d/dnsmasq restart
+    logger -t openrung "OpenWrt native dnsmasq upstream now uses 127.0.0.1:$OPENRUNG_DNS_PORT"
+}
+
+dns_bridge_ready() {
+    awk -v p="0100007F:ABFB" 'NR > 1 && toupper($2) == p && $4 == "0A" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp 2>/dev/null || return 1
+    awk -v p="0100007F:ABFB" 'NR > 1 && toupper($2) == p { found=1 } END { exit(found ? 0 : 1) }' /proc/net/udp 2>/dev/null
+}
 
 proxy_is_listening() {
     [ -r /proc/net/tcp ] || return 1
@@ -22,6 +76,7 @@ start_service() {
     [ "$mode" = proxy ] || { logger -t openrung "Unsupported client mode: $mode"; return 1; }
     config_get dns_primary main dns_primary "1.1.1.1"
     config_get dns_secondary main dns_secondary "8.8.8.8"
+    config_get_bool system_dns main system_dns 0
     valid_dns() {
         case "$1" in
             *[!0-9a-fA-F:.]*) return 1 ;;
@@ -36,7 +91,7 @@ start_service() {
     [ -x "$WRAPPER" ] || { logger -t openrung "Client wrapper missing: $WRAPPER"; return 1; }
 
     procd_open_instance
-    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_PRIMARY="$dns_primary" OPENRUNG_DNS_SECONDARY="$dns_secondary"
+    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_PRIMARY="$dns_primary" OPENRUNG_DNS_SECONDARY="$dns_secondary" OPENRUNG_SYSTEM_DNS="$system_dns"
     # Engine discovers and ranks relays automatically, and performs in-session
     # recovery. procd respawn retries startup when the first connect attempt fails.
     procd_set_param command "$WRAPPER" connect -headless
@@ -45,7 +100,29 @@ start_service() {
     procd_set_param stdout 1
     procd_set_param stderr 1
     procd_close_instance
-    logger -t openrung "Automatic node discovery enabled; HTTP/SOCKS5 mixed proxy fixed at 127.0.0.1:44025"
+
+    if [ "$system_dns" -eq 1 ]; then
+        attempt=0
+        while [ "$attempt" -lt 10 ]; do
+            if dns_bridge_ready; then
+                apply_dnsmasq
+                break
+            fi
+            attempt=$((attempt + 1))
+            sleep 1
+        done
+        if [ "$attempt" -ge 10 ]; then
+            logger -t openrung "System DNS bridge did not become ready; dnsmasq upstream was not changed"
+        fi
+    fi
+    logger -t openrung "Automatic node discovery enabled; HTTP/SOCKS5 fixed at 127.0.0.1:44025; system DNS=$system_dns"
+}
+
+stop_service() {
+    # Restore dnsmasq before procd stops the local DNS listener. This is also
+    # the rollback path for disabling the feature and package removal.
+    restore_dnsmasq
+}
 }
 service_triggers() { procd_add_reload_trigger openrung; }
 reload_service() { stop; start; }
