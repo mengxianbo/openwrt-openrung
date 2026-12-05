@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+# Run before the native dnsmasq init script (normally START=60).
+START=59
+STOP=11
+
+start() {
+    [ -x /usr/libexec/openrung-dnsmasq-compat ] || return 0
+    /usr/libexec/openrung-dnsmasq-compat --patch
+    /usr/libexec/openrung-dnsmasq-compat --info | while IFS= read -r line; do
+        logger -t openrung-dnsmasq "$line"
+    done
+    return 0
+}

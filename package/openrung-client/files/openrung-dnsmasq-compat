@@ -1,0 +1,131 @@
+#!/bin/sh
+# OpenRung Native dnsmasq Auto Compatibility
+# Detect containers/virtual machines without adding runtime dependencies.
+DNSMASQ_INIT=/etc/init.d/dnsmasq
+HELPER=/usr/libexec/openrung-dnsmasq-compat
+MARK_BEGIN="# OPENRUNG_DNSMASQ_JAIL_BEGIN"
+MARK_END="# OPENRUNG_DNSMASQ_JAIL_END"
+
+is_container() {
+    # Explicit container markers are authoritative.
+    if [ -r /proc/1/environ ]; then
+        tr '\000' '\n' </proc/1/environ 2>/dev/null |
+            grep -Eiq '^container=(lxc|docker|podman|containerd|oci)$' && return 0
+    fi
+    [ -e /.dockerenv ] && return 0
+    [ -e /run/.containerenv ] && return 0
+    if [ -r /proc/1/cgroup ]; then
+        grep -Eiq '(^|/)(lxc|docker|kubepods|libpod)([./:/-]|$)' /proc/1/cgroup && return 0
+        grep -Eiq 'lxc\.payload|machine\.slice' /proc/1/cgroup && return 0
+    fi
+    if [ -r /proc/1/mountinfo ]; then
+        grep -Eiq 'lxcfs|/var/lib/lxc|/run/lxc|docker/containers|containers/storage' /proc/1/mountinfo && return 0
+    fi
+    if command -v systemd-detect-virt >/dev/null 2>&1; then
+        systemd-detect-virt --container >/dev/null 2>&1 && return 0
+    fi
+    return 1
+}
+
+platform_name() {
+    if is_container; then
+        if [ -r /proc/1/environ ] && tr '\000' '\n' </proc/1/environ 2>/dev/null | grep -Eiq '^container=lxc$'; then
+            echo "LXC (PVE/LXC compatible)"
+        elif [ -e /.dockerenv ]; then
+            echo "Docker"
+        elif [ -e /run/.containerenv ]; then
+            echo "Podman"
+        else
+            echo "Linux container"
+        fi
+        return
+    fi
+
+    vendor=""
+    product=""
+    for f in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name /sys/class/dmi/id/board_vendor /sys/class/dmi/id/board_name; do
+        [ -r "$f" ] || continue
+        value="$(cat "$f" 2>/dev/null)"
+        [ -n "$value" ] && { vendor="$vendor $value"; }
+    done
+    vendor="$(printf '%s' "$vendor" | tr '[:upper:]' '[:lower:]')"
+    case "$vendor" in
+        *qemu*|*kvm*) echo "KVM/QEMU virtual machine" ;;
+        *vmware*) echo "VMware virtual machine" ;;
+        *virtualbox*|*innotek*) echo "VirtualBox virtual machine" ;;
+        *microsoft*|*virtual machine*) echo "Hyper-V virtual machine" ;;
+        *xen*) echo "Xen virtual machine" ;;
+        *bochs*) echo "Bochs virtual machine" ;;
+        *parallels*) echo "Parallels virtual machine" ;;
+        *amazon*|*ec2*) echo "Cloud virtual machine" ;;
+        *)
+            if [ -r /proc/device-tree/model ]; then
+                product="$(tr -d '\000' </proc/device-tree/model 2>/dev/null)"
+                [ -n "$product" ] && echo "Physical/device-tree: $product" && return
+            fi
+            echo "Physical or unidentified platform"
+            ;;
+    esac
+}
+
+patch_dnsmasq_init() {
+    [ -f "$DNSMASQ_INIT" ] || {
+        logger -t openrung-dnsmasq "Native dnsmasq init script not found; leaving firmware defaults unchanged"
+        return 0
+    }
+    grep -Fq "$MARK_BEGIN" "$DNSMASQ_INIT" && return 0
+
+    tmp="${DNSMASQ_INIT}.openrung.$$"
+    awk -v begin="$MARK_BEGIN" -v end="$MARK_END" '
+        /^[[:space:]]*procd_add_jail[[:space:]]+dnsmasq([[:space:]]|$)/ && !found {
+            print "\t" begin
+            print "\tif ! /usr/libexec/openrung-dnsmasq-compat --container; then"
+            inside = 1
+            found = 1
+        }
+        inside && /^[[:space:]]*procd_close_instance([[:space:]]|$)/ {
+            print "\tfi"
+            print "\t" end
+            inside = 0
+        }
+        { print }
+        END {
+            if (!found || inside) exit 42
+        }
+    ' "$DNSMASQ_INIT" >"$tmp" || {
+        rm -f "$tmp"
+        logger -t openrung-dnsmasq "Could not safely locate the native dnsmasq jail block; firmware defaults unchanged"
+        return 0
+    }
+
+    chmod 0755 "$tmp"
+    mv -f "$tmp" "$DNSMASQ_INIT" || {
+        rm -f "$tmp"
+        logger -t openrung-dnsmasq "Failed to update native dnsmasq init script"
+        return 0
+    }
+    logger -t openrung-dnsmasq "Installed idempotent native dnsmasq jail compatibility guard"
+    return 0
+}
+
+case "$1" in
+    --container)
+        is_container
+        exit $?
+        ;;
+    --info)
+        printf 'platform=%s\n' "$(platform_name)"
+        if is_container; then
+            echo "dnsmasq_jail=disabled (container security boundary)"
+        else
+            echo "dnsmasq_jail=default (native procd jail retained)"
+        fi
+        ;;
+    --patch)
+        patch_dnsmasq_init
+        ;;
+    *)
+        echo "Usage: $0 --info|--container|--patch" >&2
+        exit 2
+        ;;
+esac
