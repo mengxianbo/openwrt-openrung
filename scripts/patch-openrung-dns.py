@@ -118,4 +118,50 @@ replace("cmd/client/host.go",
 \t\tengine.ProxyDNSServers = []string{"1.1.1.1", "8.8.8.8"}
 \t}""")
 
-print("OpenRung private TCP DNS failover patch applied")
+test = Path("connectcore/client/openwrt_dns_failover_test.go")
+test.write_text("""package client
+
+import "testing"
+
+func TestOpenWrtTCPDNSFailoverConfig(t *testing.T) {
+    dns := buildDNSConfig(SingBoxConfigInput{DNSShape: DNSShapeTCPFailover}, []string{"1.1.1.1", "2001:4860:4860::8888"}, nil)
+    servers, ok := dns["servers"].([]any)
+    if !ok || len(servers) != 2 {
+        t.Fatalf("expected two DNS servers, got %#v", dns["servers"])
+    }
+    first := servers[0].(map[string]any)
+    second := servers[1].(map[string]any)
+    if first["server"] != "1.1.1.1" || second["server"] != "2001:4860:4860::8888" {
+        t.Fatalf("DNS primary/backup order changed: %#v", servers)
+    }
+    if first["type"] != "tcp" || first["detour"] != "proxy" {
+        t.Fatalf("DNS query is not isolated through OpenRung proxy: %#v", first)
+    }
+    if dns["final"] != "dns-1" {
+        t.Fatalf("final resolver should be backup dns-1, got %#v", dns["final"])
+    }
+    rules, ok := dns["rules"].([]any)
+    if !ok || len(rules) != 4 {
+        t.Fatalf("expected primary evaluate/respond rules and backup terminal rule, got %#v", dns["rules"])
+    }
+    if rules[0].(map[string]any)["action"] != "evaluate" || rules[0].(map[string]any)["server"] != "dns-0" {
+        t.Fatalf("primary resolver is not evaluated first: %#v", rules[0])
+    }
+    if rules[3].(map[string]any)["server"] != "dns-1" {
+        t.Fatalf("backup resolver is not the terminal fallback: %#v", rules[3])
+    }
+}
+
+func TestOpenWrtTCPDNSFailoverSingleServer(t *testing.T) {
+    dns := buildDNSConfig(SingBoxConfigInput{DNSShape: DNSShapeTCPFailover}, []string{"9.9.9.9"}, nil)
+    if dns["final"] != "dns-0" {
+        t.Fatalf("single DNS server should remain the final resolver, got %#v", dns["final"])
+    }
+    rules, ok := dns["rules"].([]any)
+    if !ok || len(rules) != 1 {
+        t.Fatalf("single server should emit one terminal rule, got %#v", dns["rules"])
+    }
+}
+""", encoding="utf-8")
+
+print("OpenRung private TCP DNS failover patch and tests applied")
