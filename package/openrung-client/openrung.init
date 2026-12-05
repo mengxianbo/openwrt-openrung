@@ -104,7 +104,7 @@ start_service() {
     if [ "$system_dns" -eq 1 ]; then
         attempt=0
         while [ "$attempt" -lt 10 ]; do
-            if dns_bridge_ready; then
+            if dns_bridge_ready && proxy_is_listening; then
                 apply_dnsmasq
                 break
             fi
@@ -112,7 +112,7 @@ start_service() {
             sleep 1
         done
         if [ "$attempt" -ge 10 ]; then
-            logger -t openrung "System DNS bridge did not become ready; dnsmasq upstream was not changed"
+            logger -t openrung "OpenRung proxy/DNS bridge did not become ready; dnsmasq upstream was not changed"
         fi
     fi
     logger -t openrung "Automatic node discovery enabled; HTTP/SOCKS5 fixed at 127.0.0.1:44025; system DNS=$system_dns"
