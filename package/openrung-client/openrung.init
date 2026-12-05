@@ -48,7 +48,9 @@ restore_dnsmasq() {
         uci -q delete "dhcp.@dnsmasq[0].noresolv" 2>/dev/null || true
     fi
     uci commit dhcp || return 1
-    /etc/init.d/dnsmasq reload >/dev/null 2>&1 || /etc/init.d/dnsmasq restart
+    if ! /etc/init.d/dnsmasq reload >/dev/null 2>&1; then
+        /etc/init.d/dnsmasq restart >/dev/null 2>&1 || return 1
+    fi
     rm -rf "$DNSMASQ_BACKUP_DIR"
     logger -t openrung "Restored original dnsmasq upstream DNS configuration"
 }
@@ -59,7 +61,13 @@ apply_dnsmasq() {
     uci -q delete "dhcp.@dnsmasq[0].server" 2>/dev/null || true
     uci add_list "dhcp.@dnsmasq[0].server=127.0.0.1#$OPENRUNG_DNS_PORT" || return 1
     uci commit dhcp || return 1
-    /etc/init.d/dnsmasq reload >/dev/null 2>&1 || /etc/init.d/dnsmasq restart
+    if ! /etc/init.d/dnsmasq reload >/dev/null 2>&1; then
+        if ! /etc/init.d/dnsmasq restart >/dev/null 2>&1; then
+            logger -t openrung "dnsmasq reload/restart failed; rolling back the DNS handoff"
+            restore_dnsmasq
+            return 1
+        fi
+    fi
     logger -t openrung "OpenWrt native dnsmasq upstream now uses 127.0.0.1:$OPENRUNG_DNS_PORT"
 }
 
