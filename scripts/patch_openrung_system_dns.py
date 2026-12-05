@@ -278,6 +278,37 @@ for name, data in [
     path.write_text(data, encoding="utf-8")
 
 source = headless.read_text(encoding="utf-8")
+import_anchor = '''	"os"
+	"os/signal"'''
+import_replacement = '''	"os"
+	"os/exec"
+	"os/signal"'''
+if source.count(import_anchor) != 1:
+    raise SystemExit(f"headless.go: expected one os import anchor, found {source.count(import_anchor)}")
+source = source.replace(import_anchor, import_replacement, 1)
+
+state_anchor = '''	s.mu.Unlock()
+	if changed {
+		line := "status: " + string(state.Status)'''
+state_replacement = '''	s.mu.Unlock()
+	if changed && os.Getenv("OPENRUNG_SYSTEM_DNS") == "1" {
+		action := ""
+		if state.Status == connectcore.StatusConnected {
+			action = "dns_ready"
+		} else if state.Status == connectcore.StatusDisconnected || state.Status == connectcore.StatusFailed {
+			action = "dns_restore"
+		}
+		if action != "" {
+			if err := exec.Command("/etc/init.d/openrung", action).Run(); err != nil {
+				fmt.Fprintf(os.Stderr, "system DNS %s hook failed: %v\\n", action, err)
+			}
+		}
+	}
+	if changed {
+		line := "status: " + string(state.Status)'''
+if source.count(state_anchor) != 1:
+    raise SystemExit(f"headless.go: expected one state callback anchor, found {source.count(state_anchor)}")
+source = source.replace(state_anchor, state_replacement, 1)
 anchor = '''\tsink := newConsoleSink(os.Stdout)
 \thost := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
 \tengine := host.engine'''
