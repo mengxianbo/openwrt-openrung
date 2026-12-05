@@ -19,8 +19,6 @@ on:
       - "LICENSE"
       - ".github/workflows/build-arm-apk.yml"
   push:
-    branches:
-      - main
     paths:
       - "package/**"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
