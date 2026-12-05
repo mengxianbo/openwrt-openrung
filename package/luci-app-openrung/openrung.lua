@@ -1,7 +1,7 @@
 local sys = require "luci.sys"
 
 local m = Map("openrung", translate("OpenRung"),
-    translate("开启服务后自动发现并连接可用节点；失败自动重试、断线自动恢复。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
+    translate("开启服务后自动发现并连接可用节点；失败自动重试、断线自动恢复。可选接管 OpenWrt 原生 dnsmasq 上游 DNS，不修改 PassWall、防火墙、NAT 或策略路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
 
@@ -14,13 +14,23 @@ local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 独立 DN
 dns_primary.datatype = "ipaddr"
 dns_primary.rmempty = false
 dns_primary.default = "1.1.1.1"
-dns_primary.description = translate("仅供 OpenRung 自身查询使用；不会修改系统 DNS、DHCP 或 PassWall。")
+dns_primary.description = translate("作为 OpenRung DNS 转发器的主上游；系统 DNS 接管关闭时，仅供 OpenRung 内部查询使用。")
+
+local system_dns = s:option(Flag, "system_dns", translate("接管 OpenWrt 原生 DNS"))
+system_dns.rmempty = false
+system_dns.default = "0"
+system_dns.description = translate("仅将默认 dnsmasq 的外部上游查询转交给 OpenRung；本地域名和 DHCP 保持原样。启用后使用 127.0.0.1:44027，经 44025 SOCKS5 代理转发 DNS-over-TCP。停止/禁用 OpenRung 时自动恢复原 dnsmasq 上游配置；代理不可用时返回 SERVFAIL，不回退直连。")
+
+local dns_endpoint = s:option(DummyValue, "_dns_endpoint", translate("系统 DNS 入口"))
+dns_endpoint.rawhtml = false
+function dns_endpoint.cfgvalue() return "127.0.0.1:44027（UDP / TCP）" end
+dns_endpoint.description = translate("独立 DNS 端口；不占用 44025 代理入口，也不改变 44026 内部节点入口。")
 
 local dns_secondary = s:option(Value, "dns_secondary", translate("OpenRung 独立 DNS 备用服务器"))
 dns_secondary.datatype = "ipaddr"
 dns_secondary.rmempty = false
 dns_secondary.default = "8.8.8.8"
-dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
+dns_secondary.description = translate("主 DNS 连接失败时尝试备用服务器；查询仍通过 OpenRung SOCKS5 代理，不进行公网直连回退。")
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
