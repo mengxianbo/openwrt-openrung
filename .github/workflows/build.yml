@@ -363,7 +363,7 @@ jobs:
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
-sh -n package/openrung-client/openrung.prerm
+          sh -n package/openrung-client/openrung.prerm
 
           for pkg in \
             openrung-client_${PACKAGE_VERSION}_x86_64.ipk \
