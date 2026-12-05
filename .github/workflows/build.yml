@@ -150,6 +150,9 @@ jobs:
           install -m 0755 \
             package/openrung-client/openrung.postinst \
             work/client/CONTROL/postinst
+          install -m 0755 \
+            package/openrung-client/openrung.prerm \
+            work/client/CONTROL/prerm
 
           mkdir -p work/client/usr/share/openrung
 
