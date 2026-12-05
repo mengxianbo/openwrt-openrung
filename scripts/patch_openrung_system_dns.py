@@ -295,7 +295,9 @@ state_replacement = '''	s.mu.Unlock()
 		action := ""
 		if state.Status == connectcore.StatusConnected {
 			action = "dns_ready"
-		} else if state.Status == connectcore.StatusDisconnected || state.Status == connectcore.StatusFailed {
+		} else if state.Status == connectcore.StatusPreparing || state.Status == connectcore.StatusConnecting ||
+			state.Status == connectcore.StatusDisconnecting || state.Status == connectcore.StatusDisconnected ||
+			state.Status == connectcore.StatusFailed {
 			action = "dns_restore"
 		}
 		if action != "" {
