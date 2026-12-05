@@ -126,8 +126,12 @@ jobs:
           git -C upstream checkout --detach FETCH_HEAD
           echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "${GITHUB_ENV}"
 
-      - name: Apply v1.2.0 OpenWrt DNS integration
-        run: python3 scripts/patch-openrung-dns.py
+      - name: Apply v1.2.0 OpenWrt DNS integration and run regression tests
+        run: |
+          set -eux
+          python3 scripts/patch-openrung-dns.py
+          gofmt -w upstream/connectcore/client/singbox_config.go upstream/connectcore/engine.go upstream/cmd/client/host.go
+          (cd upstream/connectcore && go test ./client .)
 
       - name: Build OpenRung Linux amd64 client
         working-directory: upstream
