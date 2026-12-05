@@ -52,7 +52,7 @@ endef
 
 define Package/openrung-client/prerm
 #!/bin/sh
-[ -n "$\{IPKG_INSTROOT}" ] && exit 0
+[ -n "${IPKG_INSTROOT}" ] && exit 0
 if [ -x /etc/init.d/openrung ]; then
   /etc/init.d/openrung stop >/dev/null 2>&1 || true
   /etc/init.d/openrung disable >/dev/null 2>&1 || true
