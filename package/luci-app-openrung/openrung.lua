@@ -82,3 +82,5 @@ pw_service:value("passwall2", "PassWall 2")
 pw_service.description = translate("通常保持默认 passwall；使用 PassWall 2 时选择 passwall2。")
 
 return m
+
+-- DNS feature integration test trigger.
