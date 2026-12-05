@@ -11,7 +11,15 @@ DNSMASQ_BACKUP_DIR=/etc/openrung/system-dns-backup
 save_dnsmasq_option() {
     option="$1"
     file="$DNSMASQ_BACKUP_DIR/$option"
-    if uci -q get "dhcp.@dnsmasq[0].$option" > "$file" 2>/dev/null; then
+    if [ "$option" = "server" ]; then
+        uci -q show "dhcp.@dnsmasq[0]" 2>/dev/null | \
+            sed -n "s/^dhcp\\.@dnsmasq\\[0\\]\\.server='\\(.*\\)'$/\\1/p" > "$file"
+        if [ -s "$file" ]; then
+            touch "$DNSMASQ_BACKUP_DIR/$option.present"
+        else
+            rm -f "$file" "$DNSMASQ_BACKUP_DIR/$option.present"
+        fi
+    elif uci -q get "dhcp.@dnsmasq[0].$option" > "$file" 2>/dev/null; then
         touch "$DNSMASQ_BACKUP_DIR/$option.present"
     else
         rm -f "$file" "$DNSMASQ_BACKUP_DIR/$option.present"
