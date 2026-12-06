@@ -97,8 +97,8 @@ jobs:
           GOARCH: amd64
         run: |
           set -eux
-          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
-          (cd connectcore && sudo env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Build Linux amd64 client
         working-directory: upstream
