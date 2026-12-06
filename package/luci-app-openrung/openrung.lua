@@ -48,15 +48,11 @@ function reconnect.write(self, section)
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
-local auto = s:option(Button, "_auto_reconnect", translate("自动选择其他可用节点"))
-auto.inputtitle = translate("清除手动条件并重新自动选线")
-auto.inputstyle = "reload"
-auto.description = translate("清除节点 ID、标签和国家/地区限制，然后让 OpenRung 重新获取候选节点并按上游评分自动选择。自动选线不保证公网出口 IP 一定变化。")
-function auto.write(self, section)
-    sys.call("uci -q delete openrung.main.relay_id")
-    sys.call("uci -q delete openrung.main.relay_label")
-    sys.call("uci -q delete openrung.main.relay_country")
-    sys.call("uci -q commit openrung")
+local restart = s:option(Button, "_restart_service", translate("重启服务"))
+restart.inputtitle = translate("重启 OpenRung 服务")
+restart.inputstyle = "reload"
+restart.description = translate("重新启动 OpenRung 服务；保留当前启用状态、节点 ID、标签和国家/地区等全部配置，不清除或更改任何设置。")
+function restart.write(self, section)
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
