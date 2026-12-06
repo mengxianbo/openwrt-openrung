@@ -1,7 +1,7 @@
 local sys = require "luci.sys"
 
 local m = Map("openrung", translate("OpenRung"),
-    translate("开启服务后自动发现并连接可用节点；失败自动重试、断线自动恢复。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
+    translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按节点 ID、标签或国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
 
@@ -21,6 +21,39 @@ dns_secondary.datatype = "ipaddr"
 dns_secondary.rmempty = false
 dns_secondary.default = "8.8.8.8"
 dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
+
+local relay_id = s:option(Value, "relay_id", translate("指定节点 ID"))
+relay_id.rmempty = true
+relay_id.description = translate("填写 OpenRung 上游提供的完整 relay ID。设置后优先使用该节点；与标签、国家/地区条件互斥。留空表示不使用此条件。")
+
+local relay_label = s:option(Value, "relay_label", translate("指定节点标签"))
+relay_label.rmempty = true
+relay_label.description = translate("按上游 relay label 过滤节点；与节点 ID、国家/地区条件互斥。")
+
+local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
+relay_country.rmempty = true
+relay_country.datatype = "and(uinteger, min(1), max(999))"
+relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg。与节点 ID、标签条件互斥。")
+
+local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
+reconnect.inputtitle = translate("按当前选择重新连接")
+reconnect.inputstyle = "apply"
+reconnect.description = translate("保存上方节点条件后，重启 OpenRung 连接进程并重新建立上游连接；本地 SOCKS5 端口保持 127.0.0.1:44025。")
+function reconnect.write(self, section)
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
+end
+
+local auto = s:option(Button, "_auto_reconnect", translate("自动选择其他可用节点"))
+auto.inputtitle = translate("清除手动条件并重新自动选线")
+auto.inputstyle = "reload"
+auto.description = translate("清除节点 ID、标签和国家/地区限制，然后让 OpenRung 重新获取候选节点并按上游评分自动选择。自动选线不保证公网出口 IP 一定变化。")
+function auto.write(self, section)
+    sys.call("uci -q delete openrung.main.relay_id")
+    sys.call("uci -q delete openrung.main.relay_label")
+    sys.call("uci -q delete openrung.main.relay_country")
+    sys.call("uci -q commit openrung")
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
+end
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
