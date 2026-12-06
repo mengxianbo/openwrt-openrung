@@ -1,7 +1,7 @@
 local sys = require "luci.sys"
 
 local m = Map("openrung", translate("OpenRung"),
-    translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按节点 ID、标签或国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
+    translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
 
@@ -22,14 +22,6 @@ dns_secondary.rmempty = false
 dns_secondary.default = "8.8.8.8"
 dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
 
-local relay_id = s:option(Value, "relay_id", translate("指定节点 ID"))
-relay_id.rmempty = true
-relay_id.description = translate("填写 OpenRung 上游提供的完整 relay ID。设置后优先使用该节点；与标签、国家/地区条件互斥。留空表示不使用此条件。")
-
-local relay_label = s:option(Value, "relay_label", translate("指定节点标签"))
-relay_label.rmempty = true
-relay_label.description = translate("按上游 relay label 过滤节点；与节点 ID、国家/地区条件互斥。")
-
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
 function relay_country.validate(self, value)
@@ -38,7 +30,7 @@ function relay_country.validate(self, value)
     end
     return nil, translate("请输入两位 ISO 国家代码，例如 us、jp、sg。")
 end
-relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg。与节点 ID、标签条件互斥。")
+relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg")
 
 local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
 reconnect.inputtitle = translate("按当前选择重新连接")
@@ -51,7 +43,7 @@ end
 local restart = s:option(Button, "_restart_service", translate("重启服务"))
 restart.inputtitle = translate("重启 OpenRung 服务")
 restart.inputstyle = "reload"
-restart.description = translate("重新启动 OpenRung 服务；保留当前启用状态、节点 ID、标签和国家/地区等全部配置，不清除或更改任何设置。")
+restart.description = translate("重新启动 OpenRung 服务；保留当前所有配置，不清除或更改任何设置。")
 function restart.write(self, section)
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
