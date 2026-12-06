@@ -32,7 +32,12 @@ relay_label.description = translate("按上游 relay label 过滤节点；与节
 
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
-function relay_country.validate(self, value)\n    if value == "" or (#value == 2 and value:match("^[A-Za-z][A-Za-z]$")) then return value end\n    return nil, translate("请输入两位 ISO 国家代码，例如 us、jp、sg。")\nend
+function relay_country.validate(self, value)
+    if value == "" or (#value == 2 and value:match("^[A-Za-z][A-Za-z]$")) then
+        return value
+    end
+    return nil, translate("请输入两位 ISO 国家代码，例如 us、jp、sg。")
+end
 relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg。与节点 ID、标签条件互斥。")
 
 local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
