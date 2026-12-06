@@ -375,7 +375,7 @@ func TestSingBoxVLESSDialerAppliesKernelSocketMark4F52(t *testing.T) {
 		if acceptErr == nil { _ = conn.Close() }
 	}()
 
-	dialer, err := singdialer.NewDefault(context.Background(), option.DialerOptions{RoutingMark: 0x4f52})
+	dialer, err := singdialer.NewDefault(context.Background(), option.DialerOptions{AbstractDialerOptions: option.AbstractDialerOptions{RoutingMark: 0x4f52}})
 	if err != nil { t.Fatalf("create sing-box dialer with routing_mark=0x4f52: %v", err) }
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
