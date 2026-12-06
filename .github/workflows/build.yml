@@ -27,10 +27,11 @@ permissions:
   contents: write
 
 # Build artifacts are uploaded to Actions only; the protected formal Release is never overwritten.
+# Isolate each PR/ref so unrelated builds never cancel one another. Queue repeat
+# runs for the same PR/ref instead of cancelling an active IPK build.
 concurrency:
-  # The sole supported build: OpenWrt 24.10.3 x86_64 IPK.
-  group: openrung-ipk-build
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
