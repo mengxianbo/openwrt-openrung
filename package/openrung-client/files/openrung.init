@@ -81,9 +81,10 @@ start_service() {
         procd_close_instance
     fi
 
-    # One optional IPv4 literal. Invalid values are ignored by the Go client.
+    # One optional IPv4 or IPv6 literal. Go net.ParseIP performs strict
+    # address validation; invalid values are ignored and DNS remains active.
     case "$broker_ip" in
-        ""|*[!0-9.]*|.*|*.) broker_ip="" ;;
+        ""|*[!0-9a-fA-F:.]*) broker_ip="" ;;
     esac
 
     # Strictly accept a DNS hostname only. This second boundary protects
