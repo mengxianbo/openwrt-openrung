@@ -546,7 +546,7 @@ jobs:
               grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
               grep -q "DISTRIB_REVISION=.r29233-443ec4032a." /etc/openwrt_release
               grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
-              mkdir -p /var/lock
+              mkdir -p /var/lock /var/opkg-lists
               opkg update
               opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
               OLD_VERSION="$(opkg status openrung-client | sed -n "s/^Version: //p" | head -n 1)"
