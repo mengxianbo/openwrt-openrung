@@ -531,16 +531,19 @@ replace_once("connectcore/engine.go",
 		dialer := s.protectedNetDialer(8 * time.Second)
 		resolver := dialer.Resolver
 		if resolver == nil {
-			return nil, errors.New("protected DNS resolver is unavailable; refusing plaintext DNS fallback")
+			if s.currentProtector() != nil {
+				return nil, errors.New("protected DNS resolver is unavailable; refusing plaintext DNS fallback")
+			}
+		} else {
+			addresses, resolveErr := resolver.LookupIP(res.ctx, "ip", relayHost)
+			if resolveErr != nil {
+				return nil, fmt.Errorf("resolve relay endpoint through protected DNS: %w", resolveErr)
+			}
+			if len(addresses) == 0 {
+				return nil, fmt.Errorf("protected DNS returned no addresses for relay %q", relayHost)
+			}
+			configInput.Relay.PublicHost = addresses[0].String()
 		}
-		addresses, resolveErr := resolver.LookupIP(res.ctx, "ip", relayHost)
-		if resolveErr != nil {
-			return nil, fmt.Errorf("resolve relay endpoint through protected DNS: %w", resolveErr)
-		}
-		if len(addresses) == 0 {
-			return nil, fmt.Errorf("protected DNS returned no addresses for relay %q", relayHost)
-		}
-		configInput.Relay.PublicHost = addresses[0].String()
 	}
 	res.stopGrace = s.candidateStopGrace()''')
 
