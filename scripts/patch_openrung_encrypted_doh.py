@@ -43,7 +43,7 @@ package wsscore
 import "net"
 
 func platformDoHResolver(protector SocketProtector, nameservers []string) *net.Resolver {
-	return protectedPlainResolver(protector, nameservers)
+	return ProtectedResolver(protector, nameservers)
 }
 ''')
 
@@ -93,7 +93,7 @@ type protectedDoH struct {
 	cache     map[string]dohCacheEntry
 }
 
-func platformProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+func platformDoHResolver(protector SocketProtector, nameservers []string) *net.Resolver {
 	if protector == nil || len(nameservers) == 0 {
 		return nil
 	}
