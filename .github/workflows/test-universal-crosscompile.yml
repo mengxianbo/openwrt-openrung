@@ -272,7 +272,12 @@ jobs:
     name: Publish formal OpenWrt 24.10.8 x86_64 Release
     if: github.event_name == 'push' && github.ref == 'refs/heads/release/openwrt-24.10.8-broker-ip'
     runs-on: ubuntu-24.04
-    needs: package-openwrt-sdk
+    needs:
+      - package-openwrt-sdk
+      - package-openwrt-apkv3
+      - package-openwrt-armv5
+      - package-openwrt-arm64
+      - package-openwrt-armv7
     permissions:
       actions: read
       contents: write
