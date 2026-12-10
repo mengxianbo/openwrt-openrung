@@ -25,9 +25,9 @@ dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS �
 
 -- The Broker IP is independent and intentionally does not require a password.
 local broker_ip = s:option(Value, "broker_ip", translate("Broker 优选回源 IP"))
-broker_ip.datatype = "ip4addr"
+broker_ip.datatype = "ipaddr"
 broker_ip.rmempty = true
-broker_ip.description = translate("仅用于当前官方 Broker 域名的 HTTPS 443 连接。可直接修改或清空；清空后恢复原始 DNS。")
+broker_ip.description = translate("仅填写一个 IPv4 或 IPv6 地址，仅用于当前官方 Broker 域名的 HTTPS 443 连接。可直接修改或清空；清空后恢复原始 DNS。")
 
 -- The official hostname is a critical service entry point. Do not change it
 -- unless OpenRung has explicitly announced an official hostname rotation.
