@@ -89,6 +89,7 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_encrypted_doh.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
@@ -104,7 +105,17 @@ jobs:
             internal/punch/socket_protection_other.go \
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
-            connectcore/client/singbox_config_test.go
+            connectcore/client/singbox_config_test.go \
+            wsscore/client.go \
+            wsscore/resolver_other.go \
+            wsscore/resolver_doh_linux.go \
+            wsscore/resolver_doh_linux_test.go \
+            wsscore/client_test.go \
+            connectcore/engine.go \
+            connectcore/splittunnel_test.go \
+            connectcore/sockets.go \
+            connectcore/mobile_liveness_test.go \
+            connectcore/sockets_test.go
           # Keep golden fixtures aligned with the intentional VLESS routing_mark=0x4f52 addition.
           python3 ../scripts/sync_openrung_singbox_goldens.py .
       - name: Test real IPv4/IPv6 SO_MARK and protected DNS sockets
@@ -119,6 +130,7 @@ jobs:
           # Run as root so Linux actually applies SO_MARK instead of mocking it.
           sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
           (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          (cd wsscore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Cross-compile OpenRung client
         working-directory: upstream
