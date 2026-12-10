@@ -78,6 +78,10 @@ jobs:
           grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
           grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
+          grep -Fq 'config_get broker_ip main broker_ip ""' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_BROKER_IPS="$broker_ip"' package/openrung-client/openrung.init
+          grep -Fq 'broker_ip.datatype = "ip4addr"' package/luci-app-openrung/openrung.lua
+          ! grep -Fq 'broker_ip.default =' package/luci-app-openrung/openrung.lua
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
           if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
           sh -n package/openrung-client/openrung-passwall-guard
