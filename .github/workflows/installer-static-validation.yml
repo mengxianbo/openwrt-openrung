@@ -82,7 +82,7 @@ jobs:
           grep -Fq 'config_get broker_ip main broker_ip ""' package/openrung-client/openrung.init
           grep -Fq "option broker_ip '104.29.125.90'" package/openrung-client/openrung.config
           grep -Fq "option broker_ip '104.29.125.90'" package/openrung-client/files/openrung.config
-          grep -Fq 'isCloudflareBrokerAddress(address) && len(d.brokerIPs) != 0' scripts/patch_openrung_broker_ip.py
+          grep -Fq 'isConfiguredBrokerAddress(address) && len(d.brokerIPs) != 0' scripts/patch_openrung_broker_ip.py
           grep -Fq 'OPENRUNG_BROKER_IPS="$broker_ip"' package/openrung-client/openrung.init
           grep -Fq 'broker_ip.datatype = "ip4addr"' package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
@@ -112,7 +112,7 @@ jobs:
           set -euo pipefail
           grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'openrung-openwrt-24.10.8-x86_64-v' .github/workflows/publish-x86_64-release.yml
-grep -Fq 'openrung-openwrt-ipk' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-ipk' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
           test ! -e .github/workflows/build-arm.yml
