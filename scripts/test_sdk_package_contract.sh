@@ -11,7 +11,7 @@ grep -q '^PKG_VERSION:=1.2.6$' "$CLIENT"
 grep -q '^PKG_RELEASE:=1$' "$CLIENT"
 grep -q '^PKG_VERSION:=1.2.6$' "$LUCI"
 grep -q '^PKG_RELEASE:=1$' "$LUCI"
-grep -Fq 'ubus -S call system board' "$CLIENT"
+grep -Fq '[ -S /var/run/ubus.sock ]' "$CLIENT"
 
 for asset in openrung-client-wrapper openrung-passwall-guard openrung-ipv6-policy openrung.config openrung.init LICENSE THIRD_PARTY_NOTICES.md COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md; do
     [ -s "$ROOT/package/openrung-client/files/$asset" ] || {
