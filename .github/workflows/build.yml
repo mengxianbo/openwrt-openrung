@@ -1,5 +1,6 @@
 
 name: Build OpenRung OpenWrt IPK
+# Release gate includes the runtime official Broker hostname and protected LuCI update path.
 
 on:
   workflow_dispatch:
