@@ -105,3 +105,54 @@ func configuredBrokerIPs() []net.IP {
 }
 '''
 path.write_text(source, encoding="utf-8")
+
+test_path = root / "brokerapi/transport_ip_override_test.go"
+if test_path.exists():
+    raise SystemExit("refusing to overwrite brokerapi/transport_ip_override_test.go")
+test_path.write_text(r'''// SPDX-License-Identifier: GPL-3.0-or-later
+
+package brokerapi
+
+import (
+	"context"
+	"errors"
+	"net"
+	"reflect"
+	"testing"
+)
+
+func TestBrokerIPPinningFallsBackToOriginalDNSAfterAllCandidatesFail(t *testing.T) {
+	var calls []string
+	dial := func(_ context.Context, _, address string) (net.Conn, error) {
+		calls = append(calls, address)
+		return nil, errors.New("simulated unreachable address")
+	}
+	d := &echDialer{
+		networkDial: dial,
+		state:       newECHConfigState(nil),
+		echTimeout:  1,
+		brokerIPs:   []net.IP{net.ParseIP("1.1.1.1"), net.ParseIP("2.2.2.2")},
+	}
+	_, err := d.dialTLSContext(context.Background(), "tcp", "broker.openrung.org:443")
+	if err == nil {
+		t.Fatal("expected all attempts to fail")
+	}
+	want := []string{
+		"1.1.1.1:443", "1.1.1.1:443",
+		"2.2.2.2:443", "2.2.2.2:443",
+		"broker.openrung.org:443", "broker.openrung.org:443",
+	}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("dial order = %#v, want %#v", calls, want)
+	}
+}
+
+func TestConfiguredBrokerIPsIgnoresInvalidAndDuplicateValues(t *testing.T) {
+	t.Setenv("OPENRUNG_BROKER_IPS", "1.1.1.1,not-an-ip,1.1.1.1,0.0.0.0,224.0.0.1,2.2.2.2")
+	got := configuredBrokerIPs()
+	if len(got) != 2 || !got[0].Equal(net.ParseIP("1.1.1.1")) || !got[1].Equal(net.ParseIP("2.2.2.2")) {
+		t.Fatalf("configuredBrokerIPs() = %v", got)
+	}
+}
+''', encoding="utf-8")
+
