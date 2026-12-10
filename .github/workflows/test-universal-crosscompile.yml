@@ -268,6 +268,71 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  publish-openwrt-24-10-8:
+    name: Publish formal OpenWrt 24.10.8 x86_64 Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/openwrt-24.10.8-broker-ip'
+    runs-on: ubuntu-24.04
+    needs: package-openwrt-sdk
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the verified SDK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: openrung-ipk-openwrt-24.10.8-x86_64
+          path: release-assets
+      - name: Validate release payload and derive immutable tag
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test -s openrung-client_x86_64.ipk
+          test -s luci-app-openrung_all.ipk
+          test -s IPK-SHA256SUMS
+          test -s openrung-ipk.zip
+          sha256sum -c IPK-SHA256SUMS
+          for package in openrung-client_x86_64.ipk luci-app-openrung_all.ipk; do
+            tar -tzf "$package" | grep -Fx './debian-binary'
+            tar -tzf "$package" | grep -Fx './control.tar.gz'
+            tar -tzf "$package" | grep -Fx './data.tar.gz'
+          done
+          VERSIONED_CLIENT="$(find . -maxdepth 1 -type f -name 'openrung-client_*_x86_64.ipk' ! -name 'openrung-client_x86_64.ipk' -print -quit)"
+          test -n "$VERSIONED_CLIENT"
+          cmp "$VERSIONED_CLIENT" openrung-client_x86_64.ipk
+          VERSION="$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          TAG_VERSION="${VERSION/-/+}"
+          TAG="openrung-openwrt-24.10.8-x86_64-v${TAG_VERSION}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Refuse an existing tag or Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists: $TAG" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Git tag already exists: $TAG" >&2
+            exit 1
+          fi
+      - name: Publish formal 24.10.8 x86_64 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" \
+            --notes "Official single-target build using the official OpenWrt 24.10.8 x86/64 SDK and matching r29233-443ec4032a rootfs. Includes the complete Universal development branch changes: IPv6 fwmark policy, PassWall IPv6 guard, and universal build/packaging updates. The optional single Broker origin IP setting applies only to broker.openrung.org:443; empty or failed custom-IP connections fall back to original DNS. The local SOCKS5 endpoint remains fixed at 127.0.0.1:44025. CI container validation is not a substitute for real-device acceptance." \
+            release-assets/openrung-client_x86_64.ipk \
+            release-assets/luci-app-openrung_all.ipk \
+            release-assets/IPK-SHA256SUMS \
+            release-assets/openrung-ipk.zip
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f make_latest=false
+
   package-openwrt-apkv3:
     name: Build native OpenWrt 25.12.6 x86_64 APKv3
     runs-on: ubuntu-24.04
