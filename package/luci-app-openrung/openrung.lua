@@ -32,7 +32,7 @@ broker_ip.description = translate("仅用于当前官方 Broker 域名的 HTTPS 
 -- The official hostname is a critical service entry point. Do not change it
 -- unless OpenRung has explicitly announced an official hostname rotation.
 local broker_domain = s:option(Value, "broker_domain", translate("官方 Broker 域名"))
-broker_domain.rmempty = true
+broker_domain.rmempty = false
 broker_domain.placeholder = "broker.openrung.org"
 broker_domain.description = translate("重要警告：此域名是 OpenRung 官方服务的关键入口。错误修改会导致客户端无法发现节点、重连或访问服务。除非收到 OpenRung 官方明确通知更换域名，否则请勿修改。仅填写纯域名，不要填写 https://、端口或路径。保存后会自动重启 OpenRung 服务。")
 function broker_domain.validate(self, value, section)
