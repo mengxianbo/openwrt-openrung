@@ -365,6 +365,7 @@ type dohConn struct {
 	pending []byte
 	offset  int
 	tcpWriteBuffer []byte
+	tcpMode bool
 	closed  bool
 	deadline time.Time
 }
@@ -377,6 +378,7 @@ func (c *dohConn) Write(p []byte) (int, error) {
 	}
 	query := p
 	if strings.HasPrefix(c.network, "tcp") {
+		c.tcpMode = true
 		c.tcpWriteBuffer = append(c.tcpWriteBuffer, p...)
 		if len(c.tcpWriteBuffer) < 2 {
 			return len(p), nil
@@ -412,6 +414,7 @@ func (c *dohConn) Write(p []byte) (int, error) {
 		if frameLen > 0 && frameLen == len(p)-2 {
 			var framedCheck dns.Msg
 			if framedCheck.Unpack(p[2:]) == nil {
+				c.tcpMode = true
 				query = p[2:]
 			}
 		}
