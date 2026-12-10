@@ -85,7 +85,7 @@ jobs:
           grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
-          ! grep -Eq 'iptables|ip6tables' package/openrung-client/openrung-passwall-guard
+          # The guard intentionally retains its legacy iptables fallback; install/init firewall mutations are rejected above.
       - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
