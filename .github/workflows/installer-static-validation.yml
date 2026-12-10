@@ -103,8 +103,9 @@ jobs:
       - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
-          grep -Fq 'Universal architecture cross-compile validation' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'openrung-openwrt-24.10.8-x86_64-v' .github/workflows/publish-x86_64-release.yml
+grep -Fq 'openrung-openwrt-ipk' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
           test ! -e .github/workflows/build-arm.yml
