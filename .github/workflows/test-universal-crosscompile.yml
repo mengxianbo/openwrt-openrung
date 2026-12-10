@@ -2,18 +2,6 @@ name: Universal architecture cross-compile validation
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/universal-arch-adapter
-      - fix/openrung-universal-1.2.6-ipv6-parity
-      - feature/universal-1.2.6-manual-broker-ip
-      - release/openwrt-24.10.8-broker-ip
-    paths:
-      - "scripts/**"
-      - "README.md"
-      - "package/openrung-client/**"
-      - "package/luci-app-openrung/**"
-      - ".github/workflows/test-universal-crosscompile.yml"
 
 permissions:
   actions: read
