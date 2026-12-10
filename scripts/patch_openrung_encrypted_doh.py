@@ -229,7 +229,7 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 			lastErr = fmt.Errorf("decode DoH response from %s: %w", provider.host, err)
 			continue
 		}
-		if answer.Id != request.Id || !answer.Response || dohQuestionKey(&answer) != cacheKey {
+		if answer.Id != request.Id || !answer.Response || !dohQuestionsMatch(&request, &answer) {
 			lastErr = fmt.Errorf("DoH provider %s returned mismatched DNS response", provider.host)
 			continue
 		}
@@ -244,6 +244,14 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 		lastErr = errors.New("all configured DoH providers failed")
 	}
 	return nil, lastErr
+}
+
+func dohQuestionsMatch(query, response *dns.Msg) bool {
+	if len(query.Question) != 1 || len(response.Question) != 1 {
+		return false
+	}
+	q, r := query.Question[0], response.Question[0]
+	return strings.EqualFold(dns.Fqdn(q.Name), dns.Fqdn(r.Name)) && q.Qtype == r.Qtype && q.Qclass == r.Qclass
 }
 
 func dohQuestionKey(message *dns.Msg) string {
