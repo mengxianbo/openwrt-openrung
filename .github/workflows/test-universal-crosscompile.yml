@@ -249,6 +249,7 @@ jobs:
               grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
               grep -q "DISTRIB_REVISION=.r29233-443ec4032a." /etc/openwrt_release
               grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
+              mkdir -p /var/lock /var/opkg-lists
               opkg update
               opkg install /packages/openrung-client_x86_64.ipk /packages/luci-app-openrung_all.ipk
               test -x /usr/libexec/openrung-client.bin
