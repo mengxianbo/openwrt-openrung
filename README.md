@@ -8,7 +8,7 @@ OpenRung 是网络连接客户端及 LuCI 管理插件。本分支用于 **多�
 
 ## OpenWrt 24.10.8 x86_64 专版发布通道
 
-本分支同时准备独立的 OpenWrt 24.10.8 x86_64 专版，包版本为 `1.2.7-1`，目标 Release Tag 为 `openrung-openwrt-24.10.8-x86_64-v1.2.7+1`。它使用 OpenWrt 官方 24.10.8 x86/64 SDK 编译，并在匹配的 24.10.8 rootfs 中验证安装；**只有全部架构构建、客户端测试和 24.10.8 安装验证通过后才会正式发布**。
+本分支同时准备独立的 OpenWrt 24.10.8 x86_64 专版，包版本为 `1.2.7-r1`，目标 Release Tag 为 `openrung-openwrt-24.10.8-x86_64-v1.2.7+r1`。它使用 OpenWrt 官方 24.10.8 x86/64 SDK 编译，并在匹配的 24.10.8 rootfs 中验证安装；**只有全部架构构建、客户端测试和 24.10.8 安装验证通过后才会正式发布**。
 
 此专版与 `openrung-universal-v1.2.6` 分开管理，不覆盖 Universal 1.2.6，也不把 x86_64 专版标记为 GitHub Latest。安装器检测到 OpenWrt 24.10.8 x86_64 时会选择上述专版 Tag；其他架构仍使用 Universal 通用版资源。
 
