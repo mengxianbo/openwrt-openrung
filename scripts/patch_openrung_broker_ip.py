@@ -154,5 +154,21 @@ func TestConfiguredBrokerIPsIgnoresInvalidAndDuplicateValues(t *testing.T) {
 		t.Fatalf("configuredBrokerIPs() = %v", got)
 	}
 }
+
+func TestBrokerIPPinningOnlyMatchesBrokerHTTPS(t *testing.T) {
+	cases := map[string]bool{
+		"broker.openrung.org:443": true,
+		"broker.openrung.org.:443": true,
+		"BROKER.OPENRUNG.ORG:443": true,
+		"broker.openrung.org:80": false,
+		"other.example:443": false,
+		"relay.openrung.org:443": false,
+	}
+	for address, want := range cases {
+		if got := isCloudflareBrokerAddress(address); got != want {
+			t.Errorf("isCloudflareBrokerAddress(%q) = %v, want %v", address, got, want)
+		}
+	}
+}
 ''', encoding="utf-8")
 
