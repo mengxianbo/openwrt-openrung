@@ -476,6 +476,16 @@ replace_once("connectcore/engine.go",
 	}
 	res.stopGrace = s.candidateStopGrace()''')
 
+split_test_path = root / "connectcore/splittunnel_test.go"
+split_test_source = split_test_path.read_text(encoding="utf-8")
+split_test_count = split_test_source.count("client.DNSShapeTCPProxied")
+if split_test_count != 3:
+    raise SystemExit(f"connectcore/splittunnel_test.go: expected 3 proxy DNS shape assertions, found {split_test_count}")
+split_test_source = split_test_source.replace("client.DNSShapeTCPProxied", "client.DNSShapeDoHFailover")
+split_test_source = split_test_source.replace("keep the plain config", "keep the encrypted DoH config")
+split_test_source = split_test_source.replace("keep the plain DNS shape", "keep the encrypted DoH shape")
+split_test_path.write_text(split_test_source, encoding="utf-8")
+
 sockets_path = root / "connectcore/sockets.go"
 sockets_source = sockets_path.read_text(encoding="utf-8")
 sockets_count = sockets_source.count("wsscore.ProtectedResolver(")
