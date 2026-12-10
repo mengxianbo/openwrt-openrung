@@ -36,7 +36,7 @@ func ProtectedDoHResolver(protector SocketProtector, nameservers []string) *net.
 
 func newNetworkDialer(timeout time.Duration, protector SocketProtector, phases *dialPhases, nameservers []string) *net.Dialer {''')
 
-write_new("wsscore/resolver_other.go", r'''//go:build !linux
+write_new("wsscore/resolver_other.go", r'''//go:build !linux || android
 
 package wsscore
 
@@ -47,7 +47,7 @@ func platformDoHResolver(protector SocketProtector, nameservers []string) *net.R
 }
 ''')
 
-write_new("wsscore/resolver_doh_linux.go", r'''//go:build linux
+write_new("wsscore/resolver_doh_linux.go", r'''//go:build linux && !android
 
 package wsscore
 
