@@ -407,6 +407,14 @@ func (c *dohConn) Write(p []byte) (int, error) {
 				return 0, errors.New("invalid TCP DNS frame length")
 			}
 		}
+	} else if len(p) >= 14 {
+		frameLen := int(p[0])<<8 | int(p[1])
+		if frameLen > 0 && frameLen == len(p)-2 {
+			var framedCheck dns.Msg
+			if framedCheck.Unpack(p[2:]) == nil {
+				query = p[2:]
+			}
+		}
 	}
 	ctx := c.ctx
 	cancel := func() {}
