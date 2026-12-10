@@ -4,11 +4,11 @@
   "repository": "mengxianbo/openwrt-openrung",
   "release_reference": "latest-stable-release (GitHub /releases/latest)",
   "status": "single-target-supported",
-  "matching_policy": "exact OpenWrt 24.10.3 + x86_64 + opkg + x86_64 IPK; reject all other targets",
+  "matching_policy": "exact OpenWrt 24.10.8 + x86_64 + opkg + x86_64 IPK; reject all other targets",
   "supported_target": {
     "firmware": "OpenWrt",
-    "version": "24.10.3",
-    "revision": "r28872-daca7c049b",
+    "version": "24.10.8",
+    "revision": "r29233-443ec4032a",
     "luci_branch": "openwrt-24.10",
     "luci_version": "25.250.61039~923f8d9",
     "cpu_arch": [
@@ -33,14 +33,14 @@
     "common_package": "同一个 IPK 组合；不按部署角色拆包"
   },
   "build_verification": {
-    "rootfs_url": "https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-24.10.3-x86-64-rootfs.tar.gz",
-    "rootfs_sha256": "7567e55ec5b6b834b2a0f27215bd6679c86fd3505c8a48398216626b586e3164",
+    "rootfs_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-rootfs.tar.gz",
+    "rootfs_sha256": "6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d",
     "checks": [
       "Go 单元测试",
       "TCP/UDP SO_MARK 实际 Socket 测试",
       "SO_MARK 失败时 Fail Closed",
       "IPK 结构与 SHA256 校验",
-      "OpenWrt 24.10.3 rootfs 安装与升级测试"
+      "OpenWrt 24.10.8 rootfs 安装与升级测试"
     ]
   },
   "excluded_targets": [
@@ -56,7 +56,7 @@
     "X-WRT"
   ],
   "important_notes": [
-    "仅承诺 OpenWrt 24.10.3 r28872-daca7c049b x86_64，使用 opkg 安装 IPK。",
+    "仅承诺 OpenWrt 24.10.8 r29233-443ec4032a x86_64，使用 opkg 安装 IPK。",
     "主路由、旁路由、PVE LXC、x86_64 实体机共用同一套 IPK；部署角色不改变包 ABI。",
     "LuCI 包为架构无关的 all 包，客户端二进制包架构为 x86_64。",
     "CI 的容器安装与升级测试不等于已在四种真实部署环境完成实机验收。",
