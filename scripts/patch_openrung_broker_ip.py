@@ -62,7 +62,7 @@ replace_once('''func (d *echDialer) dialTLSContext(ctx context.Context, network,
 
 func (d *echDialer) dialTLSContextOriginal(ctx context.Context, network, address string) (net.Conn, error) {
 	host, _, err := net.SplitHostPort(address)''')
-replace_once('''		dialer := &echDialer{
+replace_once('''	dialer := &echDialer{
 		azureSNI:          azureSNI,
 		networkDial:       transport.DialContext,
 		baseTLSConfig:     transport.TLSClientConfig,
