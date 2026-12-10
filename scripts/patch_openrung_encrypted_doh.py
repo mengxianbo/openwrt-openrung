@@ -184,9 +184,7 @@ func newProtectedDoH(protector SocketProtector, nameservers []string) (*protecte
 func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, error) {
 	var request dns.Msg
 	if err := request.Unpack(query); err != nil {
-		n := len(query)
-		if n > 32 { n = 32 }
-		return nil, fmt.Errorf("decode DNS query (%d bytes, prefix=%x): %w", len(query), query[:n], err)
+		return nil, fmt.Errorf("decode DNS query: %w", err)
 	}
 	cacheKey := dohQuestionKey(&request)
 	if cached := d.cached(cacheKey, request.Id); cached != nil {
