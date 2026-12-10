@@ -28,7 +28,7 @@ jobs:
           grep -Fq 'sha256sum -c selected.sha256' install.sh
           grep -Fq 'openrung-client_x86_64.ipk' install.sh
           grep -Fq '24.10.3|24.10.8' install.sh
-          grep -Fq 'openrung-openwrt-24.10.8-x86_64-v1.2.7+1' install.sh
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-v1.2.7+r1' install.sh
           grep -Fq 'EXPECTED_TAG' install.sh
           grep -Fq 'openrung-client_arm_xscale.ipk' install.sh
           grep -Fq 'openrung-client_arm_cortex-a15_neon-vfpv4.ipk' install.sh
