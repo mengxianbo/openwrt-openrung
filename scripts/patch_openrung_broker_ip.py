@@ -19,6 +19,7 @@ types_path = root / "brokerapi/types.go"
 patch_file_once(types_path, '\t"net/http"', '\t"net"\n\t"net/http"\n\t"os"')
 patch_file_once(types_path, '\tDefaultBrokerURL = "https://" + cloudflareBrokerHost + "/"\n', "")
 patch_file_once(types_path, '\tDefaultHealthTimeout    = 4 * time.Second\n\tDefaultSpeedTestTimeout = 60 * time.Second\n)\n\n// Platform selects', """\tDefaultHealthTimeout    = 4 * time.Second
+\tDefaultSpeedTestTimeout = 60 * time.Second
 )
 
 // DefaultBrokerURL is evaluated once at process start; invalid or empty
