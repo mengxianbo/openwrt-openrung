@@ -393,6 +393,9 @@ jobs:
 
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
+          sh -n package/openrung-client/files/openrung.init
+          cmp package/openrung-client/openrung.init package/openrung-client/files/openrung.init
+          cmp package/openrung-client/openrung.config package/openrung-client/files/openrung.config
           sh -n package/openrung-client/openrung.postinst
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
