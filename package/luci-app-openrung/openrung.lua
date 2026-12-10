@@ -14,9 +14,6 @@ local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 加密 DN
 dns_primary.datatype = "ipaddr"
 dns_primary.rmempty = false
 dns_primary.default = "1.1.1.1"
-dns_primary.description = translate("服务 IP：1.1.1.1（可按需修改）") .. "<br/>" ..
-    translate("实际 DoH URL：") .. "<code>https://cloudflare-dns.com/dns-query</code><br/>" ..
-    translate("协议：HTTPS / TLS，端口 443；TLS Server Name：cloudflare-dns.com。此 IP 是 DoH 服务连接地址，不是明文 DNS 服务器地址。仅供 OpenRung 自身使用，不修改系统 DNS、DHCP 或 PassWall。")
 dns_primary.description = translate("服务 IP：填写上方 IP") .. "<br/>" ..
     translate("实际 DoH URL：") .. "<code>https://cloudflare-dns.com/dns-query</code><br/>" ..
     translate("协议：HTTPS / TLS，端口 443；TLS Server Name：cloudflare-dns.com。此 IP 是 DoH 服务连接地址，不是明文 DNS 服务器地址。仅供 OpenRung 自身使用，不修改系统 DNS、DHCP 或 PassWall。")
