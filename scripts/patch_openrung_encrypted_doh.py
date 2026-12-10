@@ -364,6 +364,7 @@ type dohConn struct {
 	mu      sync.Mutex
 	pending []byte
 	offset  int
+	tcpWriteBuffer []byte
 	closed  bool
 	deadline time.Time
 }
@@ -375,14 +376,30 @@ func (c *dohConn) Write(p []byte) (int, error) {
 		return 0, net.ErrClosed
 	}
 	query := p
-	if c.network == "tcp" && len(p) >= 2 {
-		n := int(p[0])<<8 | int(p[1])
-		if n > 0 && n == len(p)-2 {
-			framedQuery := p[2:]
-			var check dns.Msg
-			if check.Unpack(framedQuery) == nil {
-				query = framedQuery
+	if c.network == "tcp" {
+		c.tcpWriteBuffer = append(c.tcpWriteBuffer, p...)
+		if len(c.tcpWriteBuffer) < 2 {
+			return len(p), nil
+		}
+		frameLen := int(c.tcpWriteBuffer[0])<<8 | int(c.tcpWriteBuffer[1])
+		var rawCheck dns.Msg
+		if rawCheck.Unpack(c.tcpWriteBuffer) == nil {
+			query = append([]byte(nil), c.tcpWriteBuffer...)
+			c.tcpWriteBuffer = nil
+		} else {
+			if frameLen <= 0 || frameLen > 65535 {
+				return 0, errors.New("invalid TCP DNS frame length")
 			}
+			if len(c.tcpWriteBuffer) < frameLen+2 {
+				return len(p), nil
+			}
+			framedQuery := c.tcpWriteBuffer[2 : frameLen+2]
+			var framedCheck dns.Msg
+			if err := framedCheck.Unpack(framedQuery); err != nil {
+				return 0, fmt.Errorf("decode framed TCP DNS query: %w", err)
+			}
+			query = append([]byte(nil), framedQuery...)
+			c.tcpWriteBuffer = append([]byte(nil), c.tcpWriteBuffer[frameLen+2:]...)
 		}
 	}
 	ctx := c.ctx
