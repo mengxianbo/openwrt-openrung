@@ -233,6 +233,10 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 			lastErr = fmt.Errorf("DoH provider %s returned mismatched DNS response", provider.host)
 			continue
 		}
+		if answer.Rcode != dns.RcodeSuccess && answer.Rcode != dns.RcodeNameError {
+			lastErr = fmt.Errorf("DoH provider %s returned DNS RCODE %s", provider.host, dns.RcodeToString[answer.Rcode])
+			continue
+		}
 		d.store(cacheKey, &answer)
 		return body, nil
 	}
@@ -543,6 +547,39 @@ func TestProtectedDoHRejectsUnknownBootstrapIP(t *testing.T) {
 		t.Fatalf("unknown DNS IP did not fail closed: %v", err)
 	}
 	if p.calls.Load() != 0 { t.Fatal("unknown provider unexpectedly opened a socket") }
+}
+
+func TestProtectedDoHFallsBackWhenPrimaryFails(t *testing.T) {
+	var primaryCalls, secondaryCalls atomic.Int32
+	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		primaryCalls.Add(1)
+		http.Error(w, "primary unavailable", http.StatusServiceUnavailable)
+	}))
+	defer primary.Close()
+	secondary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		secondaryCalls.Add(1)
+		wire, err := io.ReadAll(r.Body); if err != nil { t.Error(err); return }
+		var query dns.Msg
+		if err := query.Unpack(wire); err != nil { t.Error(err); return }
+		answer := new(dns.Msg); answer.SetReply(&query)
+		answer.Answer = append(answer.Answer, &dns.A{Hdr:dns.RR_Header{Name:query.Question[0].Name, Rrtype:dns.TypeA, Class:dns.ClassINET, Ttl:30}, A:net.ParseIP("192.0.2.45").To4()})
+		body, err := answer.Pack(); if err != nil { t.Error(err); return }
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(body)
+	}))
+	defer secondary.Close()
+	doh := &protectedDoH{providers: []dohProvider{
+		{host:"primary", endpoint:primary.URL, client:primary.Client()},
+		{host:"secondary", endpoint:secondary.URL, client:secondary.Client()},
+	}, cache:make(map[string]dohCacheEntry)}
+	query := new(dns.Msg); query.SetQuestion("fallback.example.", dns.TypeA)
+	wire, err := query.Pack(); if err != nil { t.Fatal(err) }
+	response, err := doh.exchange(t.Context(), wire)
+	if err != nil { t.Fatal(err) }
+	var answer dns.Msg
+	if err := answer.Unpack(response); err != nil { t.Fatal(err) }
+	if len(answer.Answer) != 1 { t.Fatalf("secondary answer count=%d",len(answer.Answer)) }
+	if primaryCalls.Load()!=1 || secondaryCalls.Load()!=1 { t.Fatalf("primary=%d secondary=%d",primaryCalls.Load(),secondaryCalls.Load()) }
 }
 
 func TestProtectedDoHPOSTUsesProtectedTLSAndCachesByTTL(t *testing.T) {
