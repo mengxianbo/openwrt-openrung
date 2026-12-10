@@ -262,31 +262,31 @@ func TestBrokerIPPinningOnlyMatchesConfiguredBrokerHTTPS(t *testing.T) {
 }
 
 func TestBrokerCandidatesPrioritizeOfficialHostWhenIPPinIsConfigured(t *testing.T) {
-\told := DefaultBrokerURL
-\tDefaultBrokerURL = "https://broker.openrung.org/"
-\tdefer func() { DefaultBrokerURL = old }()
-\tt.Setenv("OPENRUNG_BROKER_IPS", "104.29.125.90")
-\tcandidates := BrokerCandidates(DefaultBrokerURL)
-\tif len(candidates.URLs) < 3 {
-\t\tt.Fatalf("expected official Broker and independent fallback fronts, got %#v", candidates.URLs)
-\t}
-\tif candidates.URLs[0] != DefaultBrokerURL {
-\t\tt.Fatalf("first candidate = %q, want pinned official Broker %q", candidates.URLs[0], DefaultBrokerURL)
-\t}
-\tif candidates.URLs[1] != CloudFrontBrokerURL || candidates.URLs[2] != AzureBrokerURL {
-\t\tt.Fatalf("fallback order changed: %#v", candidates.URLs)
-\t}
+	old := DefaultBrokerURL
+	DefaultBrokerURL = "https://broker.openrung.org/"
+	defer func() { DefaultBrokerURL = old }()
+	t.Setenv("OPENRUNG_BROKER_IPS", "104.29.125.90")
+	candidates := BrokerCandidates(DefaultBrokerURL)
+	if len(candidates.URLs) < 3 {
+		t.Fatalf("expected official Broker and independent fallback fronts, got %#v", candidates.URLs)
+	}
+	if candidates.URLs[0] != DefaultBrokerURL {
+		t.Fatalf("first candidate = %q, want pinned official Broker %q", candidates.URLs[0], DefaultBrokerURL)
+	}
+	if candidates.URLs[1] != CloudFrontBrokerURL || candidates.URLs[2] != AzureBrokerURL {
+		t.Fatalf("fallback order changed: %#v", candidates.URLs)
+	}
 }
 
 func TestBrokerCandidatesKeepDefaultOrderWithoutIPPin(t *testing.T) {
-\told := DefaultBrokerURL
-\tDefaultBrokerURL = "https://broker.openrung.org/"
-\tdefer func() { DefaultBrokerURL = old }()
-\tt.Setenv("OPENRUNG_BROKER_IPS", "")
-\tcandidates := BrokerCandidates(DefaultBrokerURL)
-\tif candidates.URLs[0] != CloudFrontBrokerURL || candidates.URLs[1] != AzureBrokerURL || candidates.URLs[2] != DefaultBrokerURL {
-\t\tt.Fatalf("default fallback order changed without pin: %#v", candidates.URLs)
-\t}
+	old := DefaultBrokerURL
+	DefaultBrokerURL = "https://broker.openrung.org/"
+	defer func() { DefaultBrokerURL = old }()
+	t.Setenv("OPENRUNG_BROKER_IPS", "")
+	candidates := BrokerCandidates(DefaultBrokerURL)
+	if candidates.URLs[0] != CloudFrontBrokerURL || candidates.URLs[1] != AzureBrokerURL || candidates.URLs[2] != DefaultBrokerURL {
+		t.Fatalf("default fallback order changed without pin: %#v", candidates.URLs)
+	}
 }
 func TestCustomBrokerHostnameDoesNotEnableCloudflareECH(t *testing.T) {
 	old := DefaultBrokerURL
