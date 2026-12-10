@@ -660,6 +660,20 @@ replace_once("wsscore/client.go",
 '''Resolver: ProtectedResolver(protector, nameservers)''',
 '''Resolver: ProtectedDoHResolver(protector, nameservers)''')
 
+# Nested Go modules keep independent checksum files. The root module's
+# go.sum is not consulted when connectcore or wsscore is tested directly.
+checksum_lines = [
+    "github.com/miekg/dns v1.1.72 h1:vhmr+TF2A3tuoGNkLDFK9zi36F2LS+hKTRW0Uf8kbzI=",
+    "github.com/miekg/dns v1.1.72/go.mod h1:+EuEPhdHOsfk6Wk5TT2CzssZdqkmFhf8r+aVyDEToIs=",
+]
+for module_path in ("connectcore/go.sum", "wsscore/go.sum"):
+    checksum_path = root / module_path
+    existing = checksum_path.read_text(encoding="utf-8") if checksum_path.exists() else ""
+    for checksum in checksum_lines:
+        if checksum not in existing.splitlines():
+            existing = existing.rstrip("\n") + "\n" + checksum + "\n"
+    checksum_path.write_text(existing.lstrip("\n"), encoding="utf-8")
+
 replace_once("wsscore/go.mod",
 '''require (
 \tgithub.com/gorilla/websocket v1.5.3
