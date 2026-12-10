@@ -186,7 +186,7 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 	if cached := d.cached(cacheKey, request.Id); cached != nil {
 		return cached, nil
 	}
-	start := int(d.next.Add(1)-1) % len(d.providers)
+	start := 0 // Primary first; remaining providers are fallback only.
 	var lastErr error
 	for offset := 0; offset < len(d.providers); offset++ {
 		provider := d.providers[(start+offset)%len(d.providers)]
@@ -440,6 +440,9 @@ replace_once("connectcore/engine.go",
 '''input := client.SingBoxConfigInput{Relay: cand, Mode: mode.inboundMode()}
 \tif mode == ModeProxy {
 \t\tinput.DNSShape = client.DNSShapeDoHFailover
+\t}
+\tif configured := strings.Fields(strings.ReplaceAll(os.Getenv("OPENRUNG_DNS_SERVERS"), ",", " ")); len(configured) > 0 {
+\t\tinput.DNSServers = configured
 \t}
 \ts.applySplitTunnel(&input)''')
 
