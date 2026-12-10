@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: Successful 'Build OpenRung OpenWrt IPK' workflow run ID
+        description: Successful OpenWrt 24.10.8 x86_64 IPK build and rootfs install/upgrade validation run ID
         required: true
         type: string
 
@@ -34,10 +34,10 @@ jobs:
           from pathlib import Path
           run = json.loads(Path('run.json').read_text())
           if run.get('name') != 'Build OpenRung OpenWrt IPK':
-              raise SystemExit('Selected run is not the single-target OpenRung IPK build')
-          if run.get('head_branch') != 'main' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
-              raise SystemExit('Selected build run must be a successful completed main-branch run')
-          if run.get('event') not in ('push', 'workflow_dispatch'):
+              raise SystemExit('Selected run is not the OpenRung IPK build workflow')
+          if run.get('head_branch') != 'release/openwrt-24.10.8-broker-ip' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
+              raise SystemExit('Selected run must be a successful completed push on the 24.10.8 release branch')
+          if run.get('event') != 'push':
               raise SystemExit('Unsupported build event')
           Path('source-sha.txt').write_text(run['head_sha'] + '\n')
           print('Verified source SHA:', run['head_sha'])
@@ -70,10 +70,11 @@ jobs:
           fi
           VERSIONED_CLIENT=$(find . -maxdepth 1 -type f -name 'openrung-client_*_x86_64.ipk' ! -name 'openrung-client_x86_64.ipk' -print -quit)
           test -n "$VERSIONED_CLIENT"
+          cmp "$VERSIONED_CLIENT" openrung-client_x86_64.ipk
           VERSION=$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+-1$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
-          VERSION="${VERSION%-1}"
-          TAG="openrung-openwrt-24.10.8-x86_64-v${VERSION}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
+          TAG_VERSION="$VERSION"
+          TAG="openrung-openwrt-24.10.8-x86_64-v${TAG_VERSION}"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Release tag: $TAG"
@@ -105,4 +106,6 @@ jobs:
           else
             echo "No source archive attached; publishing verified IPKs and checksum manifest."
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 r29233-443ec4032a, x86_64/amd64, opkg/IPK. One client IPK and one architecture-independent LuCI IPK are used on main router, bypass router, PVE LXC and x86_64 bare metal. ARM, APK and other firmware releases are not supported. SHA256 manifest included. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 x86/64. Packages are assembled in the native OpenWrt IPK format and tested by installing/upgrading them inside the matching official r29233-443ec4032a x86/64 rootfs. Includes the complete Universal development branch changes: IPv6 fwmark policy, PassWall IPv6 guard, and universal build/packaging updates. The official Broker hostname can be changed in LuCI after server-side OpenWrt root-password verification; an empty value preserves the upstream default. The optional single Broker origin IP applies only to the configured official Broker hostname on HTTPS 443; an empty or failed custom-IP connection falls back to original DNS. The local SOCKS5 endpoint remains fixed at 127.0.0.1:44025. One x86_64 client IPK and one architecture-independent LuCI IPK. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f make_latest=false

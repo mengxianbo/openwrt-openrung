@@ -9,4 +9,7 @@ fi
 if [ -x /usr/libexec/openrung-passwall-guard ]; then
     /usr/libexec/openrung-passwall-guard cleanup
 fi
+if [ -x /usr/libexec/openrung-ipv6-policy ]; then
+    /usr/libexec/openrung-ipv6-policy cleanup
+fi
 exit 0

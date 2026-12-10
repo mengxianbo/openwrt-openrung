@@ -1,0 +1,111 @@
+#!/bin/sh
+# Keep OpenRung's direct-WAN socket mark out of PassWall OUTPUT proxying.
+# Supports nft inet/ip/ip6 tables and legacy iptables/ip6tables backends.
+# Only OpenRung-owned rules are removed; no gateway, DHCP, NAT or route is changed.
+set -u
+MARK="0x4f52"
+COMMENT="openrung-passwall-guard"
+NFT="$(command -v nft 2>/dev/null || true)"
+IPTABLES="$(command -v iptables 2>/dev/null || true)"
+IP6TABLES="$(command -v ip6tables 2>/dev/null || true)"
+log() { logger -t openrung-passwall-guard "$*" 2>/dev/null || true; }
+
+nft_table_exists() { [ -n "$NFT" ] && "$NFT" list table "$1" passwall >/dev/null 2>&1; }
+nft_chain_exists() { [ -n "$NFT" ] && "$NFT" list chain "$1" passwall "$2" >/dev/null 2>&1; }
+nft_backend_active() {
+    for family in inet ip ip6; do
+        for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT; do
+            nft_chain_exists "$family" "$chain" && return 0
+        done
+    done
+    return 1
+}
+nft_has_mark_rule() {
+    "$NFT" -a list chain "$1" passwall "$2" 2>/dev/null |
+        grep -Eq 'meta mark (0x0*4f52|20306)( counter)? return'
+}
+nft_ensure() {
+    for family in inet ip ip6; do
+        nft_table_exists "$family" || continue
+        for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT; do
+            nft_chain_exists "$family" "$chain" || continue
+            if ! nft_has_mark_rule "$family" "$chain"; then
+                "$NFT" insert rule "$family" passwall "$chain" meta mark "$MARK" return comment "$COMMENT" >/dev/null 2>&1 &&
+                    log "installed nftables $family/$chain $MARK bypass"
+            fi
+        done
+    done
+}
+nft_cleanup() {
+    [ -n "$NFT" ] || return 0
+    for family in inet ip ip6; do
+        nft_table_exists "$family" || continue
+        for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT; do
+            nft_chain_exists "$family" "$chain" || continue
+            "$NFT" -a list chain "$family" passwall "$chain" 2>/dev/null |
+                sed -n "/comment \"$COMMENT\"/s/.*# handle \\([0-9][0-9]*\\).*/\\1/p" |
+                while IFS= read -r handle; do
+                    [ -n "$handle" ] || continue
+                    "$NFT" delete rule "$family" passwall "$chain" handle "$handle" >/dev/null 2>&1 || true
+                done
+        done
+    done
+}
+
+legacy_chain_exists() {
+    tool="$1"; table="$2"; chain="$3"
+    [ -n "$tool" ] && "$tool" -t "$table" -S "$chain" >/dev/null 2>&1
+}
+legacy_has_mark_rule() {
+    tool="$1"; table="$2"; chain="$3"
+    "$tool" -t "$table" -S "$chain" 2>/dev/null |
+        grep -E -- '-m mark --mark (0x0*4f52|20306)(/0xffffffff)?' |
+        grep -q -- '-j RETURN'
+}
+legacy_ensure_chain() {
+    tool="$1"; table="$2"; chain="$3"
+    legacy_chain_exists "$tool" "$table" "$chain" || return 0
+    if ! legacy_has_mark_rule "$tool" "$table" "$chain"; then
+        if "$tool" -t "$table" -I "$chain" 1 -m mark --mark "$MARK/0xffffffff" -m comment --comment "$COMMENT" -j RETURN >/dev/null 2>&1; then
+            log "installed $tool $table/$chain $MARK bypass"
+        fi
+    fi
+}
+legacy_ensure() {
+    tool="$1"; [ -n "$tool" ] || return 0
+    legacy_ensure_chain "$tool" mangle PSW_OUTPUT
+    legacy_ensure_chain "$tool" nat PSW_OUTPUT
+}
+legacy_cleanup_chain() {
+    tool="$1"; table="$2"; chain="$3"
+    legacy_chain_exists "$tool" "$table" "$chain" || return 0
+    while "$tool" -t "$table" -C "$chain" -m mark --mark "$MARK/0xffffffff" -m comment --comment "$COMMENT" -j RETURN >/dev/null 2>&1; do
+        "$tool" -t "$table" -D "$chain" -m mark --mark "$MARK/0xffffffff" -m comment --comment "$COMMENT" -j RETURN >/dev/null 2>&1 || break
+    done
+}
+legacy_cleanup() {
+    tool="$1"; [ -n "$tool" ] || return 0
+    legacy_cleanup_chain "$tool" mangle PSW_OUTPUT
+    legacy_cleanup_chain "$tool" nat PSW_OUTPUT
+}
+ensure_rules() {
+    # Backends can coexist during firewall migrations; protect every active
+    # PassWall chain rather than assuming nftables and legacy are exclusive.
+    nft_ensure
+    legacy_ensure "$IPTABLES"
+    legacy_ensure "$IP6TABLES"
+}
+cleanup_rules() {
+    nft_cleanup
+    legacy_cleanup "$IPTABLES"
+    legacy_cleanup "$IP6TABLES"
+}
+case "${1:-watch}" in
+    once) ensure_rules ;;
+    cleanup) cleanup_rules ;;
+    watch)
+        trap 'exit 0' INT TERM
+        while :; do ensure_rules; sleep 1; done
+        ;;
+    *) echo "Usage: $0 {watch|once|cleanup}" >&2; exit 2 ;;
+esac

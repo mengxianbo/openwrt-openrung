@@ -8,6 +8,7 @@ on:
       - "README.md"
       - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/publish-x86_64-release.yml"
@@ -64,7 +65,7 @@ jobs:
           from pathlib import Path
           data=json.loads(Path('COMPATIBILITY-MANIFEST.json').read_text())
           assert data['supported_target']['firmware']=='OpenWrt'
-          assert data['supported_target']['version']=='24.10.3'
+          assert data['supported_target']['version']=='24.10.8'
           assert data['supported_target']['package_format']=='ipk'
           assert data['supported_target']['package_manager']=='opkg'
           assert data['supported_target']['client_package_arch']=='x86_64'
@@ -78,6 +79,19 @@ jobs:
           grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
           grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
+          grep -Fq 'config_get broker_ip main broker_ip ""' package/openrung-client/openrung.init
+          grep -Fq "option broker_ip '104.29.125.90'" package/openrung-client/openrung.config
+          grep -Fq "option broker_ip '104.29.125.90'" package/openrung-client/files/openrung.config
+          grep -Fq 'isConfiguredBrokerAddress(address) && len(d.brokerIPs) != 0' scripts/patch_openrung_broker_ip.py
+          grep -Fq 'OPENRUNG_BROKER_IPS="$broker_ip"' package/openrung-client/openrung.init
+          grep -Fq 'broker_ip.datatype = "ip4addr"' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.user.getpasswd("root")' package/luci-app-openrung/openrung.lua
+          grep -Fq 'http.getenv("REQUEST_METHOD") ~= "POST"' package/luci-app-openrung/openrung.lua
+          grep -Fq 'Never persist the submitted password' package/luci-app-openrung/openrung.lua
+          grep -Fq 'OPENRUNG_BROKER_DOMAIN="$broker_domain"' package/openrung-client/openrung.init
+          grep -Fq "option broker_domain ''" package/openrung-client/openrung.config
+          ! grep -Fq 'broker_ip.default =' package/luci-app-openrung/openrung.lua
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
           if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
           sh -n package/openrung-client/openrung-passwall-guard
@@ -87,15 +101,18 @@ jobs:
           grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'routing_mark":    20306' scripts/patch_openrung_linux_direct.py
           grep -Fq 'outbound["routing_mark"] = 20306' scripts/sync_openrung_singbox_goldens.py
-          grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT' package/openrung-client/openrung-passwall-guard
           grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
-          ! grep -Eq 'iptables|ip6tables' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'IPTABLES="$(command -v iptables' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'IP6TABLES="$(command -v ip6tables' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'legacy_ensure "$IPTABLES"' package/openrung-client/openrung-passwall-guard
       - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
           grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-v' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-ipk' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
           test ! -e .github/workflows/build-arm.yml

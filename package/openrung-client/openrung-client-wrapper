@@ -1,6 +1,6 @@
 #!/bin/sh
 # Keep PassWall running. The Linux client protects its own upstream sockets
-# with SO_MARK=0xff; this wrapper must never inspect or control PassWall.
+# with SO_MARK=0x4f52; this wrapper must never inspect or control PassWall.
 REAL="/usr/libexec/openrung-client.bin"
 [ -x "$REAL" ] || {
     echo "OpenRung binary missing: $REAL" >&2

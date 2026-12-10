@@ -1,5 +1,6 @@
 
 name: Build OpenRung OpenWrt IPK
+# Release gate includes the runtime official Broker hostname and protected LuCI update path.
 
 on:
   workflow_dispatch:
@@ -14,7 +15,7 @@ on:
       - "scripts/**"
       - ".github/workflows/build.yml"
   push:
-    branches: [main]
+    branches: [main, release/openwrt-24.10.8-broker-ip]
     paths:
       - "package/**"
       - "scripts/**"
@@ -43,7 +44,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential file python3 zip
+          sudo apt-get install -y build-essential file python3 zip lua5.1
 
       - name: Set Go
         uses: actions/setup-go@v5
@@ -65,13 +66,20 @@ jobs:
           echo "OPENRUNG_COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "OpenRung commit: $COMMIT"
 
+      - name: Apply optional Cloudflare Broker IP override
+        run: |
+          set -eux
+          python3 scripts/patch_openrung_broker_ip.py upstream
+          (cd upstream/brokerapi && go test ./...)
+
       - name: Apply Linux direct-WAN socket protection
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
-          python3 scripts/patch_openrung_broker_ip.py upstream
           cd upstream
           gofmt -w \
+            brokerapi/transport.go \
+            brokerapi/transport_ip_override_test.go \
             cmd/client/host.go \
             cmd/client/headless.go \
             cmd/client/tui.go \
@@ -82,8 +90,8 @@ jobs:
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
+            internal/punch/socket_protection_other.go \
             internal/punch/socket_protection_test.go \
-            brokerapi/transport.go \
             connectcore/client/singbox_config.go \
             connectcore/client/singbox_config_test.go
           # Apply only intentional config deltas to expected fixtures: routing_mark=0x4f52
@@ -105,7 +113,6 @@ jobs:
           # connectcore tests validate caller identity, ownership and file permissions.
           # They must run as the unprivileged GitHub runner user, never as root.
           (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
-          (cd brokerapi && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Build Linux amd64 client
         working-directory: upstream
@@ -164,6 +171,10 @@ jobs:
           install -m 0755 \
             package/openrung-client/openrung-passwall-guard \
             work/client/usr/libexec/openrung-passwall-guard
+ 
+          install -m 0755 \
+            package/openrung-client/openrung-ipv6-policy \
+            work/client/usr/libexec/openrung-ipv6-policy
 
           # opkg runs this after installation to register the init script.
           install -m 0755 \
@@ -376,58 +387,29 @@ jobs:
           ls -lh ./*.ipk
           cat IPK-SHA256SUMS
 
-      - name: Build native IPKs with official OpenWrt 24.10.8 x86_64 SDK
-        env:
-          SDK_URL: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
-          SDK_SHA256: ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21
-        run: |
-          set -euxo pipefail
-          curl --fail --location --retry 5 --retry-all-errors "$SDK_URL" -o openwrt-sdk-24.10.8.tar.zst
-          echo "$SDK_SHA256  openwrt-sdk-24.10.8.tar.zst" | sha256sum -c -
-          tar --zstd -xf openwrt-sdk-24.10.8.tar.zst
-          SDK_DIR="$(find "$PWD" -maxdepth 1 -type d -name 'openwrt-sdk-24.10.8-*' -print -quit)"
-          test -n "$SDK_DIR"
-          cp LICENSE COPYRIGHT.md THIRD_PARTY_NOTICES.md DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK_DIR/"
-          mkdir -p "$SDK_DIR/dl"
-          install -m 0755 openrung-client "$SDK_DIR/dl/openrung-client.bin"
-          mkdir -p "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
-          cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
-          cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
-          SDK_VERSION="1.2.7+${GITHUB_RUN_NUMBER}"
-          sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$SDK_VERSION/" "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
-          make -C "$SDK_DIR" defconfig
-          make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
-          mapfile -t CLIENT_IPKS < <(find "$SDK_DIR/bin/packages" -type f -name 'openrung-client_*.ipk' -print)
-          mapfile -t LUCI_IPKS < <(find "$SDK_DIR/bin/packages" -type f -name 'luci-app-openrung_*.ipk' -print)
-          test "${#CLIENT_IPKS[@]}" -eq 1
-          test "${#LUCI_IPKS[@]}" -eq 1
-          CLIENT_NAME="$(basename "${CLIENT_IPKS[0]}")"
-          PACKAGE_VERSION="${CLIENT_NAME#openrung-client_}"
-          PACKAGE_VERSION="${PACKAGE_VERSION%_x86_64.ipk}"
-          LUCI_NAME="$(basename "${LUCI_IPKS[0]}")"
-          test "$LUCI_NAME" = "luci-app-openrung_${PACKAGE_VERSION}_all.ipk"
-          rm -f openrung-client_*_x86_64.ipk luci-app-openrung_*_all.ipk openrung-client_x86_64.ipk luci-app-openrung_all.ipk IPK-SHA256SUMS openrung-ipk.zip out/*.ipk
-          cp "${CLIENT_IPKS[0]}" "$CLIENT_NAME"
-          cp "${LUCI_IPKS[0]}" "$LUCI_NAME"
-          cp "$CLIENT_NAME" openrung-client_x86_64.ipk
-          cp "$LUCI_NAME" luci-app-openrung_all.ipk
-          cp "$CLIENT_NAME" "$LUCI_NAME" out/
-          sha256sum ./*.ipk > IPK-SHA256SUMS
-          zip -j openrung-ipk.zip "$CLIENT_NAME" "$LUCI_NAME"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> "$GITHUB_ENV"
-          echo "SDK_PACKAGE_VERSION=$PACKAGE_VERSION"
-          ls -lh "$CLIENT_NAME" "$LUCI_NAME"
-          cat IPK-SHA256SUMS
-
       - name: Verify OpenWrt IPK packages
         run: |
           set -eux
 
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
+          sh -n package/openrung-client/files/openrung.init
+          cmp package/openrung-client/openrung.init package/openrung-client/files/openrung.init
+          cmp package/openrung-client/openrung.config package/openrung-client/files/openrung.config
           sh -n package/openrung-client/openrung.postinst
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
+          sh -n package/openrung-client/openrung-ipv6-policy
+          luac5.1 -p package/luci-app-openrung/openrung.lua
+          grep -Fq 'config_get broker_domain main broker_domain ""' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_BROKER_DOMAIN="$broker_domain"' package/openrung-client/openrung.init
+          grep -Fq "option broker_domain ''" package/openrung-client/openrung.config
+          grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.user.getpasswd("root")' package/luci-app-openrung/openrung.lua
+          grep -Fq 'http.getenv("REQUEST_METHOD") ~= "POST"' package/luci-app-openrung/openrung.lua
+          grep -Fq 'broker_domain.rmempty = false' package/luci-app-openrung/openrung.lua
+          grep -Fq 'Never persist the submitted password' package/luci-app-openrung/openrung.lua
+          grep -Fq '重要警告' package/luci-app-openrung/openrung.lua
 
           for pkg in \
             openrung-client_${PACKAGE_VERSION}_x86_64.ipk \
@@ -519,21 +501,19 @@ jobs:
           sh -n package/openrung-client/openrung-passwall-guard
           sh -n package/openrung-client/openrung.prerm
           sh scripts/test_passwall_guard.sh package/openrung-client/openrung-passwall-guard
+          sh scripts/test_passwall_guard_ipv6.sh package/openrung-client/openrung-passwall-guard
+          sh scripts/test_passwall_guard_nft_ip6.sh package/openrung-client/openrung-passwall-guard
+          timeout 30s sh scripts/test_openrung_ipv6_policy.sh package/openrung-client/openrung-ipv6-policy
 
-      - name: Download previous OpenWrt x86_64 IPK build for upgrade test for upgrade test
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download official 1.2.6+515 production Release IPKs as the upgrade baseline
         run: |
           set -euo pipefail
           mkdir -p upgrade-test
-          # This successful baseline run used the previous official OpenWrt x86_64
-          # x86/64 rootfs. Never use 24.10.8 or another firmware release here.
-          gh run download 47619008849 \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name openrung-openwrt-ipk \
-            --dir upgrade-test
-          mv upgrade-test/openrung-client_x86_64.ipk upgrade-test/old-openrung-client.ipk
-          mv upgrade-test/luci-app-openrung_all.ipk upgrade-test/old-luci-app-openrung.ipk
+          RELEASE_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/openrung-openwrt-24.10.3-x86_64-v1.2.6%2B515"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/openrung-client_x86_64.ipk" -o upgrade-test/old-openrung-client.ipk
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/luci-app-openrung_all.ipk" -o upgrade-test/old-luci-app-openrung.ipk
+          echo "66569fc049c96dbda59aef5386ca9da09efc094017a773d4c4bfe22d9da9dfe0  upgrade-test/old-openrung-client.ipk" | sha256sum -c -
+          echo "894b7d31a02aed2c9168fddc834cf99141c6922a117df52cb4457ab8946a08e2  upgrade-test/old-luci-app-openrung.ipk" | sha256sum -c -
           test -s upgrade-test/old-openrung-client.ipk
           test -s upgrade-test/old-luci-app-openrung.ipk
 
@@ -541,21 +521,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/rootfs.tar.gz"
+          ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-rootfs.tar.gz"
           ROOTFS_SHA256="6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d"
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$ROOTFS_URL" -o openwrt-24.10.8-rootfs.tar.gz
-          echo "$ROOTFS_SHA256  openwrt-24.10.3-rootfs.tar.gz" | sha256sum -c -
-          docker import openwrt-24.10.3-rootfs.tar.gz openrung-openwrt:24.10.8
-          docker run --rm --entrypoint /bin/sh openrung-openwrt:24.10.3 -c '
+          echo "$ROOTFS_SHA256  openwrt-24.10.8-rootfs.tar.gz" | sha256sum -c -
+          docker import openwrt-24.10.8-rootfs.tar.gz openrung-openwrt:24.10.8
+          docker run --rm --entrypoint /bin/sh openrung-openwrt:24.10.8 -c '
             set -e
             grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
             grep -q "DISTRIB_REVISION=.r29233-443ec4032a." /etc/openwrt_release
             grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
             command -v opkg
-            echo "PASS: exact OpenWrt 24.10.3 x86/64 rootfs"
+            echo "PASS: exact OpenWrt 24.10.8 x86/64 rootfs"
           '
 
-      - name: Test IPK install and in-place upgrade on OpenWrt 24.10.3 x86_64
+      - name: Test IPK install and in-place upgrade on OpenWrt 24.10.8 x86_64
         shell: bash
         run: |
           set -euo pipefail
@@ -564,13 +544,13 @@ jobs:
             -e PACKAGE_VERSION="${PACKAGE_VERSION}" \
             -v "${GITHUB_WORKSPACE}:/packages:ro" \
             --entrypoint /bin/sh \
-            openrung-openwrt:24.10.3 \
+            openrung-openwrt:24.10.8 \
             -c '
               set -e
-              grep -q "DISTRIB_RELEASE=.24.10.3." /etc/openwrt_release
-              grep -q "DISTRIB_REVISION=.r28872-daca7c049b." /etc/openwrt_release
+              grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
+              grep -q "DISTRIB_REVISION=.r29233-443ec4032a." /etc/openwrt_release
               grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
-              mkdir -p /var/lock
+              mkdir -p /var/lock /var/opkg-lists
               opkg update
               opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
               OLD_VERSION="$(opkg status openrung-client | sed -n "s/^Version: //p" | head -n 1)"
@@ -589,6 +569,7 @@ jobs:
               test -x /etc/init.d/openrung
               test -x /usr/libexec/openrung-client.bin
               test -x /usr/libexec/openrung-passwall-guard
+              test -x /usr/libexec/openrung-ipv6-policy
               echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place on 24.10.8"
             '
 

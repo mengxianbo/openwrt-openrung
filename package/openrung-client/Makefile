@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openrung-client
-PKG_VERSION:=1.2.7
+PKG_VERSION:=1.2.6
 PKG_RELEASE:=1
 
 include $(INCLUDE_DIR)/package.mk
@@ -20,12 +20,12 @@ endef
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
-	$(CP) ./openrung.config ./openrung.init ./openrung-client-wrapper ./openrung-passwall-guard ./openrung.postinst ./openrung.prerm $(PKG_BUILD_DIR)/
-	$(CP) $(TOPDIR)/LICENSE $(PKG_BUILD_DIR)/LICENSE
-	$(CP) $(TOPDIR)/COPYRIGHT.md $(PKG_BUILD_DIR)/COPYRIGHT.md
-	$(CP) $(TOPDIR)/THIRD_PARTY_NOTICES.md $(PKG_BUILD_DIR)/THIRD_PARTY_NOTICES.md
-	$(CP) $(TOPDIR)/DISTRIBUTION-NOTICE-ADDENDUM.md $(PKG_BUILD_DIR)/DISTRIBUTION-NOTICE-ADDENDUM.md
-	@test -s "$(DL_DIR)/openrung-client.bin" || { echo "Missing prebuilt OpenRung client in DL_DIR" >&2; exit 1; }
+	$(CP) ./files/. $(PKG_BUILD_DIR)/
+	@test -s "$(DL_DIR)/openrung-client.bin" || { \
+		echo "Missing prebuilt Linux client: $(DL_DIR)/openrung-client.bin" >&2; \
+		echo "Cross-compile the pinned OpenRung source for this SDK target and stage it in DL_DIR." >&2; \
+		exit 1; \
+	}
 	$(INSTALL_BIN) $(DL_DIR)/openrung-client.bin $(PKG_BUILD_DIR)/openrung-client.bin
 endef
 
@@ -58,7 +58,7 @@ done
 [ "$changed" -eq 0 ] || uci -q commit openrung
 if [ -x /etc/init.d/openrung ]; then
   /etc/init.d/openrung enable
-  if [ "$$(uci -q get openrung.main.enabled)" = "1" ]; then
+  if [ "$(uci -q get openrung.main.enabled)" = "1" ] && [ "$(cat /proc/1/comm 2>/dev/null)" = "procd" ] && [ -S /var/run/ubus.sock ]; then
     /etc/init.d/openrung restart
   fi
 fi
@@ -72,7 +72,8 @@ define Package/openrung-client/install
 	$(INSTALL_DIR) $(1)/etc/config $(1)/etc/init.d
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/openrung.config $(1)/etc/config/openrung
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung.init $(1)/etc/init.d/openrung
-	$(INSTALL_BIN) ./openrung-passwall-guard $(1)/usr/libexec/openrung-passwall-guard
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung-passwall-guard $(1)/usr/libexec/openrung-passwall-guard
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung-ipv6-policy $(1)/usr/libexec/openrung-ipv6-policy
 	$(INSTALL_DIR) $(1)/usr/share/openrung
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/DISTRIBUTION-NOTICE-ADDENDUM.md $(1)/usr/share/openrung/DISTRIBUTION-NOTICE-ADDENDUM.md
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/LICENSE $(1)/usr/share/openrung/LICENSE

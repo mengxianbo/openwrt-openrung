@@ -1,0 +1,64 @@
+#!/bin/sh
+# Keep OpenRung SO_MARK=0x4f52 traffic on the kernel's physical IPv6 main route.
+# This helper owns only its exact fwmark rule; it never changes addresses,
+# gateways, DHCP, firewall rules, or the main routing table.
+set -u
+IP="$(command -v ip 2>/dev/null || true)"
+MARK="0x4f52"
+MASK="0xffffffff"
+PREF="1000"
+TABLE="main"
+STATE="${OPENRUNG_IPV6_POLICY_STATE:-/var/run/openrung-ipv6-policy.owned}"
+TAG="openrung-ipv6-policy"
+log() { logger -t "$TAG" "$*" 2>/dev/null || true; }
+rule_line() {
+    "$IP" -6 rule show 2>/dev/null |
+        grep -E "fwmark (0x0*4f52|20306)(/0xffffffff)? .*lookup main([[:space:]]|$)"
+}
+verify_marked_route() {
+    route_probe="$("$IP" -6 route get 2001:4860:4860::8888 mark "$MARK" 2>/dev/null)" || { log "marked IPv6 route lookup failed"; return 1; }
+    printf "%s\n" "$route_probe" | grep -Eq " dev [^ ]+" || { log "marked IPv6 route lookup returned no egress device: $route_probe"; return 1; }
+    printf "%s\n" "$route_probe" | grep -Eq " table [0-9]+" && { log "marked IPv6 traffic selected a non-main route table: $route_probe"; return 1; }
+    return 0
+}
+ensure_rule() {
+    [ -n "$IP" ] || { log "iproute2 missing; IPv6 policy check unavailable"; return 1; }
+    if ! "$IP" -6 route show table main default 2>/dev/null | grep -q '^default'; then
+        log "IPv6 default route unavailable; IPv6 bypass rule deferred"
+        return 0
+    fi
+    if rule_line >/dev/null 2>&1; then verify_marked_route; return $?; fi
+    conflict="$("$IP" -6 rule show 2>/dev/null | grep -E "fwmark (0x0*4f52|20306)(/0xffffffff)? " || true)"
+    if [ -n "$conflict" ]; then
+        log "conflicting IPv6 fwmark rule found: $conflict"
+        return 1
+    fi
+    if "$IP" -6 rule show 2>/dev/null | grep -Eq "^$PREF:"; then
+        log "IPv6 rule priority $PREF is occupied; refusing to override it"
+        return 1
+    fi
+    if "$IP" -6 rule add pref "$PREF" fwmark "$MARK/$MASK" lookup "$TABLE"; then
+        printf "owned\n" > "$STATE"
+        log "installed IPv6 fwmark $MARK lookup $TABLE at priority $PREF"
+    else
+        log "failed to install IPv6 fwmark policy rule"
+        return 1
+    fi
+    rule_line >/dev/null 2>&1 || { log "IPv6 fwmark policy rule did not verify after installation"; return 1; }
+    verify_marked_route
+}
+cleanup_rule() {
+    [ -n "$IP" ] || return 0
+    [ -f "$STATE" ] || return 0
+    while "$IP" -6 rule del pref "$PREF" fwmark "$MARK/$MASK" lookup "$TABLE" >/dev/null 2>&1; do :; done
+    rm -f "$STATE"
+}
+case "$1" in
+    once) ensure_rule ;;
+    cleanup) cleanup_rule ;;
+    watch)
+        trap 'exit 0' INT TERM
+        while :; do ensure_rule || true; sleep 3; done
+        ;;
+    *) echo "Usage: $0 {watch|once|cleanup}" >&2; exit 2 ;;
+esac

@@ -127,7 +127,7 @@ replace_once("internal/punch/session.go",
 		return nil, res, err
 	}
 	established := false''',
-'''	sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+'''	sock, err := listenPunchUDP()
 	if err != nil {
 		res.Reason = "socket"
 		return nil, res, err
@@ -138,6 +138,22 @@ replace_once("internal/punch/session.go",
 		return nil, res, fmt.Errorf("protect punch UDP socket: %w", err)
 	}
 	established := false''')
+
+replace_once("internal/punch/session.go",
+'''	sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		return fail("socket")
+	}
+''',
+'''	sock, err := listenPunchUDP()
+	if err != nil {
+		return fail("socket")
+	}
+	if err := protectPacketConnDirect(sock); err != nil {
+		_ = sock.Close()
+		return fail("socket protection")
+	}
+''')
 
 replace_once("connectcore/client/singbox_config.go",
 '''				"network":         "tcp",
@@ -366,6 +382,26 @@ import (
 
 // Exercises the sing-box dialer used by VLESS, then reads SO_MARK from the
 // actual connected kernel socket. This is not a plain Go net.Dialer test.
+func TestSingBoxVLESSDialerAppliesKernelSocketMarkIPv6(t *testing.T) {
+	listener, err := net.Listen("tcp6", "[::1]:0")
+	if err != nil { t.Fatalf("IPv6 loopback unavailable in test runner: %v", err) }
+	defer listener.Close()
+	go func() { conn, e := listener.Accept(); if e == nil { _ = conn.Close() } }()
+	dialer, err := singdialer.NewDefault(context.Background(), option.DialerOptions{AbstractDialerOptions: option.AbstractDialerOptions{RoutingMark: 0x4f52}})
+	if err != nil { t.Fatal(err) }
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second); defer cancel()
+	target := M.SocksaddrFromNetIP(netip.MustParseAddrPort(listener.Addr().String()))
+	conn, err := dialer.DialContext(ctx, "tcp", target)
+	if err != nil { t.Fatalf("sing-box IPv6 VLESS dial: %v", err) }
+	defer conn.Close()
+	sc, ok := conn.(syscall.Conn); if !ok { t.Fatal("IPv6 connection does not expose syscall.Conn") }
+	raw, err := sc.SyscallConn(); if err != nil { t.Fatal(err) }
+	var mark int; var markErr error
+	if err := raw.Control(func(fd uintptr) { mark, markErr = syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, 36) }); err != nil { t.Fatal(err) }
+	if markErr != nil { t.Fatal(markErr) }
+	if mark != 0x4f52 { t.Fatalf("IPv6 VLESS SO_MARK=%#x, want 0x4f52", mark) }
+}
+
 func TestSingBoxVLESSDialerAppliesKernelSocketMark4F52(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil { t.Fatal(err) }
@@ -488,6 +524,59 @@ func TestProtectedDNSQueryCallsProtector(t *testing.T) {
 	if protector.calls == 0 { t.Fatal("DNS query socket did not pass through the socket protector") }
 }
 
+func TestProtectedDNSQuerySetsKernelSocketMark4F52(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer pc.Close()
+	server := &dns.Server{PacketConn: pc, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
+		m := new(dns.Msg); m.SetReply(r)
+		m.Answer = append(m.Answer, &dns.A{Hdr: dns.RR_Header{Name:r.Question[0].Name, Rrtype:dns.TypeA, Class:dns.ClassINET, Ttl:30}, A:net.ParseIP("192.0.2.11").To4()})
+		_ = w.WriteMsg(m)
+	})}
+	go func(){ _ = server.ActivateAndServe() }()
+	defer server.Shutdown()
+	var observed int
+	protector := linuxSocketProtector{setMark: func(fd, mark int) error {
+		if err := syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, linuxSocketMarkOption, mark); err != nil { return err }
+		value, err := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, linuxSocketMarkOption)
+		if err == nil { observed = value }
+		return err
+	}}
+	resolver := wsscore.ProtectedResolver(protector, []string{pc.LocalAddr().String()})
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second); defer cancel()
+	if _, err := resolver.LookupHost(ctx, "dns-mark-test.invalid"); err != nil { t.Fatal(err) }
+	if observed != 0x4f52 { t.Fatalf("DNS socket SO_MARK=%#x, want 0x4f52", observed) }
+}
+
+func TestProtectedIPv6DNSQuerySetsKernelSocketMark4F52(t *testing.T) {
+	pc, err := net.ListenPacket("udp6", "[::1]:0")
+	if err != nil { t.Fatalf("IPv6 loopback unavailable: %v", err) }
+	defer pc.Close()
+	server := &dns.Server{PacketConn: pc, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
+		m := new(dns.Msg); m.SetReply(r)
+		switch r.Question[0].Qtype {
+		case dns.TypeAAAA:
+			m.Answer = append(m.Answer, &dns.AAAA{Hdr: dns.RR_Header{Name:r.Question[0].Name, Rrtype:dns.TypeAAAA, Class:dns.ClassINET, Ttl:30}, AAAA:net.ParseIP("2001:db8::12")})
+		case dns.TypeA:
+			m.Answer = append(m.Answer, &dns.A{Hdr: dns.RR_Header{Name:r.Question[0].Name, Rrtype:dns.TypeA, Class:dns.ClassINET, Ttl:30}, A:net.ParseIP("192.0.2.12").To4()})
+		}
+		_ = w.WriteMsg(m)
+	})}
+	go func(){ _ = server.ActivateAndServe() }()
+	defer server.Shutdown()
+	var observed int
+	protector := linuxSocketProtector{setMark: func(fd, mark int) error {
+		if err := syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, linuxSocketMarkOption, mark); err != nil { return err }
+		value, err := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, linuxSocketMarkOption)
+		if err == nil { observed = value }
+		return err
+	}}
+	resolver := wsscore.ProtectedResolver(protector, []string{pc.LocalAddr().String()})
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second); defer cancel()
+	if _, err := resolver.LookupHost(ctx, "dns-ipv6-mark-test.invalid"); err != nil { t.Fatal(err) }
+	if observed != 0x4f52 { t.Fatalf("IPv6 DNS socket SO_MARK=%#x, want 0x4f52", observed) }
+}
+
 func TestParseConfiguredDNSServers(t *testing.T) {
 	got, err := parseConfiguredDNSServers("223.5.5.5\n223.6.6.6\n119.29.29.29\n119.28.28.28")
 	if err != nil { t.Fatal(err) }
@@ -562,6 +651,10 @@ import (
 
 // Non-Linux clients retain their platform-native socket policy.
 func protectPacketConn(net.PacketConn, wsscore.SocketProtector) error { return nil }
+func listenPunchUDP() (*net.UDPConn, error) {
+	return net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+}
+func protectPacketConnDirect(net.PacketConn) error { return nil }
 ''')
 
 write_new("internal/punch/socket_protection.go", r'''//go:build linux
@@ -569,6 +662,7 @@ write_new("internal/punch/socket_protection.go", r'''//go:build linux
 package punch
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -580,6 +674,33 @@ import (
 // protectPacketConn marks the already-created UDP socket before the caller can
 // send a reflector, rendezvous, punch, or QUIC packet. It never retries with an
 // unprotected socket.
+// listenPunchUDP prefers an IPv6 dual-stack socket and falls back to IPv4
+// when IPv6 is unavailable. The caller applies SO_MARK before sending packets.
+func listenPunchUDP() (*net.UDPConn, error) {
+	lc := net.ListenConfig{Control: func(network, address string, c syscall.RawConn) error {
+		var setErr error
+		if err := c.Control(func(fd uintptr) {
+			setErr = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IPV6, syscall.IPV6_V6ONLY, 0)
+		}); err != nil { return err }
+		return setErr
+	}}
+	pc, err := lc.ListenPacket(context.Background(), "udp6", "[::]:0")
+	if err == nil {
+		udp, ok := pc.(*net.UDPConn)
+		if !ok { _ = pc.Close(); return nil, errors.New("dual-stack UDP listener is not UDPConn") }
+		return udp, nil
+	}
+	return net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+}
+
+type directPunchSocketProtector struct{}
+func (directPunchSocketProtector) Protect(fd int32) bool {
+	return syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, 36, 0x4f52) == nil
+}
+func protectPacketConnDirect(pc net.PacketConn) error {
+	return protectPacketConn(pc, directPunchSocketProtector{})
+}
+
 func protectPacketConn(packetConn net.PacketConn, protector wsscore.SocketProtector) error {
 	if protector == nil {
 		return errors.New("UDP socket protector is required on Linux; refusing an unprotected socket")
@@ -647,6 +768,17 @@ func (p *kernelMarkProtector) Protect(fd int32) bool {
 	if err != nil { p.err = err; return false }
 	p.mark = mark
 	return mark == 0x4f52
+}
+
+func TestListenPunchUDPUsesIPv6AndKernelMark(t *testing.T) {
+	conn, err := listenPunchUDP()
+	if err != nil { t.Fatal(err) }
+	defer conn.Close()
+	addr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if !ok || addr.IP.To4() != nil { t.Fatalf("punch socket is not IPv6 dual-stack: %v", conn.LocalAddr()) }
+	protector := &kernelMarkProtector{}
+	if err := protectPacketConn(conn, protector); err != nil { t.Fatalf("protect IPv6 punch socket: %v", err) }
+	if protector.mark != 0x4f52 { t.Fatalf("IPv6 punch SO_MARK=%#x, want 0x4f52", protector.mark) }
 }
 
 func TestProtectPacketConnKernelSocketMark4F52(t *testing.T) {
