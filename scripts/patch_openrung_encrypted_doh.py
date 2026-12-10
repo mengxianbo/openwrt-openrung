@@ -96,9 +96,10 @@ type protectedDoH struct {
 
 func platformDoHResolver(protector SocketProtector, nameservers []string) *net.Resolver {
 	if protector == nil || len(nameservers) == 0 {
-		return &net.Resolver{PreferGo: true, StrictErrors: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-			return nil, errors.New("protected DoH resolver requires a socket protector and configured bootstrap servers")
-		}}
+		// Preserve the platform resolver for non-OpenWrt callers that have not
+		// configured protected DNS. The OpenWrt host setup rejects this state
+		// before the engine starts, so its path cannot silently downgrade.
+		return nil
 	}
 	doh, err := newProtectedDoH(protector, nameservers)
 	if err != nil {
