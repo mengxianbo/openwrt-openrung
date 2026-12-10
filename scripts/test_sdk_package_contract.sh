@@ -7,7 +7,7 @@ CLIENT="$ROOT/package/openrung-client/Makefile"
 LUCI="$ROOT/package/luci-app-openrung/Makefile"
 
 [ -s "$CLIENT" ] && [ -s "$LUCI" ]
-grep -q '^PKG_VERSION:=1.2.7for asset in openrung-client-wrapper openrung-passwall-guard openrung.config openrung.init LICENSE THIRD_PARTY_NOTICES.md COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md; do
+grep -q '^PKG_VERSION:=1.2.6for asset in openrung-client-wrapper openrung-passwall-guard openrung.config openrung.init LICENSE THIRD_PARTY_NOTICES.md COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md; do
     [ -s "$ROOT/package/openrung-client/files/$asset" ] || {
         echo "FAIL: missing SDK package payload file: $asset" >&2
         exit 1
@@ -47,7 +47,7 @@ grep -q 'Package/luci-app-openrung' "$LUCI"
 grep -q 'DEPENDS:=+luci-base +openrung-client' "$LUCI"
 echo "PASS: client package inherits SDK target architecture; LuCI remains Architecture: all"
  "$CLIENT"
-grep -q '^PKG_VERSION:=1.2.7for asset in openrung-client-wrapper openrung-passwall-guard openrung.config openrung.init LICENSE THIRD_PARTY_NOTICES.md COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md; do
+grep -q '^PKG_VERSION:=1.2.6for asset in openrung-client-wrapper openrung-passwall-guard openrung.config openrung.init LICENSE THIRD_PARTY_NOTICES.md COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md; do
     [ -s "$ROOT/package/openrung-client/files/$asset" ] || {
         echo "FAIL: missing SDK package payload file: $asset" >&2
         exit 1
