@@ -402,6 +402,9 @@ jobs:
           grep -Fq 'OPENRUNG_BROKER_DOMAIN="$broker_domain"' package/openrung-client/openrung.init
           grep -Fq "option broker_domain ''" package/openrung-client/openrung.config
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.user.getpasswd("root")' package/luci-app-openrung/openrung.lua
+          grep -Fq 'http.getenv("REQUEST_METHOD") ~= "POST"' package/luci-app-openrung/openrung.lua
+          grep -Fq 'broker_domain.rmempty = false' package/luci-app-openrung/openrung.lua
           grep -Fq 'Never persist the submitted password' package/luci-app-openrung/openrung.lua
           grep -Fq '重要警告' package/luci-app-openrung/openrung.lua
 
