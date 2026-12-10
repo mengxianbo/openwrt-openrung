@@ -517,7 +517,7 @@ replace_once("connectcore/sockets_test.go",
 '''s.SetDNSServers([]string{"127.0.0.1"})''',
 '''s.SetDNSServers([]string{"1.1.1.1"})''')
 
-write_new("wsscore/resolver_doh_linux_test.go", r'''//go:build linux
+write_new("wsscore/resolver_doh_linux_test.go", r'''//go:build linux && !android
 
 package wsscore
 
