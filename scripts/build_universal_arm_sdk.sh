@@ -40,14 +40,19 @@ grep -Fx 'Package: openrung-client' "$CONTROL"
 grep -Fx "Architecture: $EXPECTED_ARCH" "$CONTROL"
 grep -Fx 'Package: luci-app-openrung' "$LUCI_CONTROL"
 grep -Fx 'Architecture: all' "$LUCI_CONTROL"
-grep -Fx 'Version: 1.2.6-r1' "$CONTROL"
-grep -Fx 'Version: 1.2.6-r1' "$LUCI_CONTROL"
+grep -Fx 'Version: 1.2.7-r1' "$CONTROL"
+grep -Fx 'Version: 1.2.7-r1' "$LUCI_CONTROL"
 
 mkdir -p "$RUNNER_TEMP/openrung-arm-payload"
 tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -xzOf - ./usr/libexec/openrung-client.bin > "$RUNNER_TEMP/openrung-arm-payload/client.bin"
 file "$RUNNER_TEMP/openrung-arm-payload/client.bin" | grep -E "$EXPECTED_ELF"
 tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/bin/openrung-client'
 tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './etc/init.d/openrung'
+tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/libexec/openrung-passwall-guard'
+tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/libexec/openrung-ipv6-policy'
+tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './etc/config/openrung'
+tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -xzOf - ./etc/config/openrung | grep -F "option broker_ip '104.29.125.90'"
+tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -xzOf - ./etc/init.d/openrung | grep -F 'OPENRUNG_BROKER_IPS="$broker_ip"'
 tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/lib/lua/luci/controller/openrung.lua'
 tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/lib/lua/luci/model/cbi/openrung/main.lua'
 
