@@ -555,6 +555,10 @@ func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
 
 # Linux direct bootstrap resolver uses only configured Cloudflare/Google IPs;
 # no UDP/TCP port 53 is emitted by the client resolver.
+replace_once("wsscore/client.go",
+'''Resolver: ProtectedResolver(protector, nameservers)''',
+'''Resolver: ProtectedDoHResolver(protector, nameservers)''')
+
 replace_once("wsscore/go.mod",
 '''require (
 \tgithub.com/gorilla/websocket v1.5.3
