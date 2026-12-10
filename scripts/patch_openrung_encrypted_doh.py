@@ -466,6 +466,7 @@ package wsscore
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"io"
 	"net"
@@ -544,7 +545,7 @@ func TestProtectedDoHPOSTUsesProtectedTLSAndCachesByTTL(t *testing.T) {
 func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ t.Error("invalid certificate must prevent HTTP request") }))
 	defer server.Close()
-	provider:=dohProvider{ip:"127.0.0.1",host:"wrong.example",endpoint:server.URL,client:server.Client()}
+	provider:=dohProvider{ip:"127.0.0.1",host:"wrong.example",endpoint:server.URL,client:&http.Client{Transport:&http.Transport{}}}
 	doh:=&protectedDoH{providers:[]dohProvider{provider},cache:make(map[string]dohCacheEntry)}
 	query:=new(dns.Msg); query.SetQuestion("tls-fail.example.",dns.TypeA)
 	wire,_:=query.Pack()
