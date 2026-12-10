@@ -69,6 +69,7 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_encrypted_doh.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
@@ -78,6 +79,10 @@ jobs:
             cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go \
             cmd/client/singbox_socket_mark_linux_test.go \
+            wsscore/resolver_doh_linux.go \
+            wsscore/resolver_other.go \
+            connectcore/engine.go \
+            connectcore/sockets.go \
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
