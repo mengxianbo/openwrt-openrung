@@ -43,7 +43,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential file python3 zip
+          sudo apt-get install -y build-essential file python3 zip lua5.1
 
       - name: Set Go
         uses: actions/setup-go@v5
@@ -396,6 +396,13 @@ jobs:
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
           sh -n package/openrung-client/openrung-ipv6-policy
+          luac5.1 -p package/luci-app-openrung/openrung.lua
+          grep -Fq 'config_get broker_domain main broker_domain ""' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_BROKER_DOMAIN="$broker_domain"' package/openrung-client/openrung.init
+          grep -Fq "option broker_domain ''" package/openrung-client/openrung.config
+          grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq 'Never persist the submitted password' package/luci-app-openrung/openrung.lua
+          grep -Fq '重要警告' package/luci-app-openrung/openrung.lua
 
           for pkg in \
             openrung-client_${PACKAGE_VERSION}_x86_64.ipk \
