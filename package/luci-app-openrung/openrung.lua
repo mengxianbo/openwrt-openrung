@@ -22,12 +22,57 @@ dns_secondary.rmempty = false
 dns_secondary.default = "8.8.8.8"
 dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
 
--- Optional IP pinning applies only to the Cloudflare Broker hostname.
--- The default is a single editable IPv4 address; clear it to use original DNS.
+-- The Broker IP is independent and intentionally does not require a password.
 local broker_ip = s:option(Value, "broker_ip", translate("Broker 优选回源 IP"))
 broker_ip.datatype = "ip4addr"
 broker_ip.rmempty = true
-broker_ip.description = translate("仅用于 broker.openrung.org:443。可修改或留空；留空时使用原始 DNS，连接失败时自动回退原始 DNS。")
+broker_ip.description = translate("仅用于当前官方 Broker 域名的 HTTPS 443 连接。可直接修改或清空；清空后恢复原始 DNS。")
+
+-- The official hostname is a critical service entry point. Do not change it
+-- unless OpenRung has explicitly announced an official hostname rotation.
+local broker_domain = s:option(Value, "broker_domain", translate("官方 Broker 域名"))
+broker_domain.rmempty = true
+broker_domain.placeholder = "broker.openrung.org"
+broker_domain.description = translate("重要警告：此域名是 OpenRung 官方服务的关键入口。错误修改会导致客户端无法发现节点、重连或访问服务。除非收到 OpenRung 官方明确通知更换域名，否则请勿修改。仅填写纯域名，不要填写 https://、端口或路径。")
+function broker_domain.validate(self, value)
+    value = (value or ""):lower():gsub("%.$", "")
+    if value == "" then return value end
+    if #value > 253 or not value:find("%.") or value:find("[^a-z0-9%.%-]") then
+        return nil, translate("请输入有效的完整域名，不要填写协议、端口、路径或 IP 地址。")
+    end
+    for label in value:gmatch("[^.]+") do
+        if #label < 1 or #label > 63 or label:match("^-") or label:match("-$") then
+            return nil, translate("域名标签格式无效。")
+        end
+    end
+    if value:find("%.%.") or value:match("^%.") or value:match("%.$") or value:match("^%d+%.%d+%.%d+%.%d+$") then
+        return nil, translate("域名格式无效，且此处不允许填写 IP 地址。")
+    end
+    return value
+end
+function broker_domain.write(self, section, value)
+    local current = self.map.uci:get("openrung", section, "broker_domain") or ""
+    value = value or ""
+    if current == value then return end
+    local password = self.map:formvalue("cbid.openrung.main.broker_domain_password")
+    if not password or password == "" or not sys.user.checkpasswd("root", password) then
+        self:add_error("invalid", translate("root 密码验证失败，官方 Broker 域名未修改。"))
+        return
+    end
+    self.map.uci:set("openrung", section, "broker_domain", value)
+    self.map.uci:commit("openrung")
+end
+
+local broker_domain_password = s:option(Value, "broker_domain_password", translate("root 密码（仅修改官方域名时需要）"))
+broker_domain_password.password = true
+broker_domain_password.rmempty = true
+function broker_domain_password.cfgvalue()
+    return ""
+end
+function broker_domain_password.write()
+    -- Never persist the submitted password to UCI or any configuration file.
+end
+broker_domain_password.description = translate("密码仅用于本次 LuCI 表单验证，不会保存。Broker IP 修改不需要密码。")
 
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
