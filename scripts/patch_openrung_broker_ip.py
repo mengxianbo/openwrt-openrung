@@ -8,6 +8,56 @@ path = root / "brokerapi/transport.go"
 if not path.is_file():
     raise SystemExit(f"not an OpenRung source tree: {root}")
 
+# Runtime override for the official Broker hostname; independent fronts remain.
+def patch_file_once(file_path, old, new):
+    content = file_path.read_text(encoding="utf-8")
+    if content.count(old) != 1:
+        raise SystemExit(f"{file_path}: expected exactly one patch anchor")
+    file_path.write_text(content.replace(old, new), encoding="utf-8")
+
+types_path = root / "brokerapi/types.go"
+patch_file_once(types_path, '\t"net/http"', '\t"net"\n\t"net/http"\n\t"os"')
+patch_file_once(types_path, '\tDefaultBrokerURL = "https://" + cloudflareBrokerHost + "/"\n', "")
+patch_file_once(types_path, '\tDefaultHealthTimeout    = 4 * time.Second\n)\n\n// Platform selects', """\tDefaultHealthTimeout    = 4 * time.Second
+)
+
+// DefaultBrokerURL is evaluated once at process start; invalid or empty
+// OPENRUNG_BROKER_DOMAIN preserves the pinned upstream hostname.
+var DefaultBrokerURL = configuredDefaultBrokerURL()
+
+func configuredDefaultBrokerURL() string {
+    host := strings.TrimSuffix(strings.TrimSpace(os.Getenv("OPENRUNG_BROKER_DOMAIN")), ".")
+    if !validBrokerHostname(host) {
+        host = cloudflareBrokerHost
+    }
+    return "https://" + strings.ToLower(host) + "/"
+}
+
+func validBrokerHostname(host string) bool {
+    if len(host) < 3 || len(host) > 253 || net.ParseIP(host) != nil || !strings.Contains(host, ".") {
+        return false
+    }
+    for _, label := range strings.Split(host, ".") {
+        if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+            return false
+        }
+        for _, r := range label {
+            if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-') {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+// Platform selects""")
+config_path = root / "connectcore/config.go"
+config_text = config_path.read_text(encoding="utf-8")
+config_text = config_text.replace("\tDefaultBrokerURL = brokerapi.DefaultBrokerURL\n", "")
+config_text = config_text.replace("\tTelemetryBrokerURL = DefaultBrokerURL\n", "")
+config_text = config_text.replace("const (\n", "var (\n\tDefaultBrokerURL = brokerapi.DefaultBrokerURL\n\tTelemetryBrokerURL = DefaultBrokerURL\n)\n\nconst (\n", 1)
+config_path.write_text(config_text, encoding="utf-8")
+
 def replace_once(old, new):
     global source
     count = source.count(old)
@@ -16,8 +66,28 @@ def replace_once(old, new):
     source = source.replace(old, new)
 
 source = path.read_text(encoding="utf-8")
+replace_once('''func isCloudflareBrokerAddress(address string) bool {
+\thost, port, err := net.SplitHostPort(address)
+\tif err != nil {
+\t\treturn false
+\t}
+\thost = strings.TrimSuffix(host, ".")
+\treturn port == "443" && strings.EqualFold(host, cloudflareBrokerHost)
+}''', '''func isCloudflareBrokerAddress(address string) bool {
+\thost, port, err := net.SplitHostPort(address)
+\tif err != nil {
+\t\treturn false
+\t}
+\thost = strings.TrimSuffix(host, ".")
+\tconfiguredHost := cloudflareBrokerHost
+\tif parsed, parseErr := url.Parse(DefaultBrokerURL); parseErr == nil && parsed.Hostname() != "" {
+\t\tconfiguredHost = parsed.Hostname()
+\t}
+\treturn port == "443" && strings.EqualFold(host, configuredHost)
+}''')
 replace_once('''	"net/http"
 	"strings"''', '''	"net/http"
+	"net/url"
 	"os"
 	"strings"''')
 replace_once('''	azureSNI          bool
