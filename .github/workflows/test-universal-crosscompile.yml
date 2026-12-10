@@ -309,7 +309,7 @@ jobs:
           test -n "$VERSIONED_CLIENT"
           cmp "$VERSIONED_CLIENT" openrung-client_x86_64.ipk
           VERSION="$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')"
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$ ]]
           TAG_VERSION="${VERSION/-/+}"
           TAG="openrung-openwrt-24.10.8-x86_64-v${TAG_VERSION}"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
