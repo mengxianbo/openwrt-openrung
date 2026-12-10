@@ -63,8 +63,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/miekg/dns"
@@ -91,7 +89,6 @@ type dohCacheEntry struct {
 
 type protectedDoH struct {
 	providers []dohProvider
-	next      atomic.Uint64
 	cacheMu   sync.Mutex
 	cache     map[string]dohCacheEntry
 }
@@ -250,7 +247,12 @@ func dohQuestionKey(message *dns.Msg) string {
 		return ""
 	}
 	q := message.Question[0]
-	return strings.ToLower(dns.Fqdn(q.Name)) + "|" + strconv.Itoa(int(q.Qtype)) + "|" + strconv.Itoa(int(q.Qclass))
+	flags := 0
+	if message.RecursionDesired { flags |= 1 }
+	if message.CheckingDisabled { flags |= 2 }
+	if message.AuthenticatedData { flags |= 4 }
+	if opt := message.IsEdns0(); opt != nil && opt.Do() { flags |= 8 }
+	return strings.ToLower(dns.Fqdn(q.Name)) + "|" + strconv.Itoa(int(q.Qtype)) + "|" + strconv.Itoa(int(q.Qclass)) + "|" + strconv.Itoa(flags)
 }
 
 func (d *protectedDoH) cached(key string, id uint16) []byte {
@@ -296,6 +298,9 @@ func (d *protectedDoH) store(key string, message *dns.Msg) {
 	minTTL := uint32(dohCacheMaxTTL / time.Second)
 	for _, section := range [][]dns.RR{message.Answer, message.Ns, message.Extra} {
 		for _, record := range section {
+			if record.Header().Rrtype == dns.TypeOPT {
+				continue
+			}
 			ttl := record.Header().Ttl
 			if ttl < minTTL {
 				minTTL = ttl
@@ -429,7 +434,6 @@ func (d *protectedDoH) closeIdleConnections() {
 	}
 }
 
-var _ = syscall.SOL_SOCKET
 ''')
 
 # The proxy-mode client must emit the existing DoH-over-proxy failover graph.
