@@ -56,7 +56,7 @@ say "识别结果：系统=$DISTRO 版本=$RELEASE Target=$TARGET CPU=$MACHINE �
 say "安装包：$CLIENT + $LUCI ($FORMAT)"
 EXPECTED_TAG=""
 if [ "$PM" = opkg ] && [ "$MACHINE" = "x86_64" ] && [ "$RELEASE" = "24.10.8" ]; then
- EXPECTED_TAG="openrung-openwrt-24.10.8-x86_64-v1.2.7+1"
+ EXPECTED_TAG="openrung-openwrt-24.10.8-x86_64-v1.2.7+r1"
  API_URL="https://api.github.com/repos/$REPO/releases/tags/$EXPECTED_TAG"
 fi
 mkdir -p "$WORK"; cd "$WORK"; rm -f "$CLIENT" "$LUCI" SHA256SUMS selected.sha256 release.json
