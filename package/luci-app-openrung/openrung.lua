@@ -33,7 +33,7 @@ broker_ip.description = translate("仅用于当前官方 Broker 域名的 HTTPS 
 local broker_domain = s:option(Value, "broker_domain", translate("官方 Broker 域名"))
 broker_domain.rmempty = true
 broker_domain.placeholder = "broker.openrung.org"
-broker_domain.description = translate("重要警告：此域名是 OpenRung 官方服务的关键入口。错误修改会导致客户端无法发现节点、重连或访问服务。除非收到 OpenRung 官方明确通知更换域名，否则请勿修改。仅填写纯域名，不要填写 https://、端口或路径。")
+broker_domain.description = translate("重要警告：此域名是 OpenRung 官方服务的关键入口。错误修改会导致客户端无法发现节点、重连或访问服务。除非收到 OpenRung 官方明确通知更换域名，否则请勿修改。仅填写纯域名，不要填写 https://、端口或路径。保存后会自动重启 OpenRung 服务。")
 function broker_domain.validate(self, value)
     value = (value or ""):lower():gsub("%.$", "")
     if value == "" then return value end
@@ -61,6 +61,7 @@ function broker_domain.write(self, section, value)
     end
     self.map.uci:set("openrung", section, "broker_domain", value)
     self.map.uci:commit("openrung")
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
 local broker_domain_password = s:option(Value, "broker_domain_password", translate("root 密码（仅修改官方域名时需要）"))
