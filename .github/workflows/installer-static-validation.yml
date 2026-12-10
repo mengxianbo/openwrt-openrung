@@ -84,7 +84,7 @@ jobs:
           grep -Fq "option broker_ip '104.29.125.90'" package/openrung-client/files/openrung.config
           grep -Fq 'isConfiguredBrokerAddress(address) && len(d.brokerIPs) != 0' scripts/patch_openrung_broker_ip.py
           grep -Fq 'OPENRUNG_BROKER_IPS="$broker_ip"' package/openrung-client/openrung.init
-          grep -Fq 'broker_ip.datatype = "ip4addr"' package/luci-app-openrung/openrung.lua
+          grep -Fq 'broker_ip.datatype = "ipaddr"' package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.getpasswd("root")' package/luci-app-openrung/openrung.lua
           grep -Fq 'http.getenv("REQUEST_METHOD") ~= "POST"' package/luci-app-openrung/openrung.lua
