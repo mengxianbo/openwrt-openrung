@@ -2,7 +2,7 @@
   "schema_version": 2,
   "project": "OpenRung",
   "repository": "mengxianbo/openwrt-openrung",
-  "release_reference": "latest-stable-release (GitHub /releases/latest)",
+  "release_reference": "openrung-openwrt-24.10.8-x86_64-v1.2.7+1",
   "status": "single-target-supported",
   "matching_policy": "exact OpenWrt 24.10.8 + x86_64 + opkg + x86_64 IPK; reject all other targets",
   "supported_target": {
