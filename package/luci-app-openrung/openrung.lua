@@ -1,4 +1,5 @@
 local sys = require "luci.sys"
+local http = require "luci.http"
 
 local m = Map("openrung", translate("OpenRung"),
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
@@ -54,6 +55,10 @@ function broker_domain.write(self, section, value)
     local current = self.map.uci:get("openrung", section, "broker_domain") or ""
     value = value or ""
     if current == value then return end
+    if http.getenv("REQUEST_METHOD") ~= "POST" then
+        self:add_error(section, "invalid", translate("官方 Broker 域名只能通过受保护的 POST 请求修改。"))
+        return
+    end
     local password = self.map:formvalue("cbid.openrung.main.broker_domain_password")
     local root_hash = sys.user.getpasswd("root")
     if not root_hash or not password or password == "" or not sys.user.checkpasswd("root", password) then
