@@ -54,11 +54,14 @@ func validBrokerHostname(host string) bool {
 // Platform selects""")
 patch_file_once(types_path, '''\tif override {
 \t\tadd(primary)
-\t}''', '''\t// When a Broker IP pin is configured, the official Broker hostname
-\t// must be attempted before independent fallback fronts. Otherwise a
-\t// fallback can win discovery before the pinned hostname is ever dialed.
-\tif override || len(configuredBrokerIPs()) != 0 {
+\t}''', '''\t// A configured IP pin belongs to the primary official Broker hostname.
+\t// OpenWrt passes an empty primary for the default configuration, so use
+\t// DefaultBrokerURL explicitly; adding the empty primary would silently
+\t// leave CloudFront first and never exercise the pinned address.
+\tif override {
 \t\tadd(primary)
+\t} else if len(configuredBrokerIPs()) != 0 {
+\t\tadd(DefaultBrokerURL)
 \t}''')
 config_path = root / "connectcore/config.go"
 config_text = config_path.read_text(encoding="utf-8")
@@ -286,6 +289,23 @@ func TestBrokerCandidatesKeepDefaultOrderWithoutIPPin(t *testing.T) {
 	candidates := BrokerCandidates(DefaultBrokerURL)
 	if candidates.URLs[0] != CloudFrontBrokerURL || candidates.URLs[1] != AzureBrokerURL || candidates.URLs[2] != DefaultBrokerURL {
 		t.Fatalf("default fallback order changed without pin: %#v", candidates.URLs)
+	}
+}
+
+func TestBrokerCandidatesUseOfficialHostFirstForDefaultIPPin(t *testing.T) {
+	old := DefaultBrokerURL
+	DefaultBrokerURL = "https://" + cloudflareBrokerHost + "/"
+	defer func() { DefaultBrokerURL = old }()
+	t.Setenv("OPENRUNG_BROKER_IPS", "104.29.125.90")
+	candidates := BrokerCandidates("")
+	if len(candidates.URLs) < 3 {
+		t.Fatalf("expected official Broker and independent fallback fronts, got %#v", candidates.URLs)
+	}
+	if candidates.URLs[0] != DefaultBrokerURL {
+		t.Fatalf("first candidate = %q, want pinned official Broker %q", candidates.URLs[0], DefaultBrokerURL)
+	}
+	if candidates.URLs[1] != CloudFrontBrokerURL || candidates.URLs[2] != AzureBrokerURL {
+		t.Fatalf("fallback order changed: %#v", candidates.URLs)
 	}
 }
 func TestCustomBrokerHostnameDoesNotEnableCloudflareECH(t *testing.T) {
