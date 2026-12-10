@@ -35,36 +35,40 @@ local broker_domain = s:option(Value, "broker_domain", translate("官方 Broker 
 broker_domain.rmempty = true
 broker_domain.placeholder = "broker.openrung.org"
 broker_domain.description = translate("重要警告：此域名是 OpenRung 官方服务的关键入口。错误修改会导致客户端无法发现节点、重连或访问服务。除非收到 OpenRung 官方明确通知更换域名，否则请勿修改。仅填写纯域名，不要填写 https://、端口或路径。保存后会自动重启 OpenRung 服务。")
-function broker_domain.validate(self, value)
+function broker_domain.validate(self, value, section)
     value = (value or ""):lower():gsub("%.$", "")
-    if value == "" then return value end
-    if #value > 253 or not value:find("%.") or value:find("[^a-z0-9%.%-]") then
-        return nil, translate("请输入有效的完整域名，不要填写协议、端口、路径或 IP 地址。")
-    end
-    for label in value:gmatch("[^.]+") do
-        if #label < 1 or #label > 63 or label:match("^-") or label:match("-$") then
-            return nil, translate("域名标签格式无效。")
+    if value ~= "" then
+        if #value > 253 or not value:find("%.") or value:find("[^a-z0-9%.%-]") then
+            return nil, translate("请输入有效的完整域名，不要填写协议、端口、路径或 IP 地址。")
+        end
+        for label in value:gmatch("[^.]+") do
+            if #label < 1 or #label > 63 or label:match("^-") or label:match("-$") then
+                return nil, translate("域名标签格式无效。")
+            end
+        end
+        if value:find("%.%.") or value:match("^%.") or value:match("%.$") or value:match("^%d+%.%d+%.%d+%.%d+$") then
+            return nil, translate("域名格式无效，且此处不允许填写 IP 地址。")
         end
     end
-    if value:find("%.%.") or value:match("^%.") or value:match("%.$") or value:match("^%d+%.%d+%.%d+%.%d+$") then
-        return nil, translate("域名格式无效，且此处不允许填写 IP 地址。")
+
+    local current = self.map.uci:get("openrung", section, "broker_domain") or ""
+    if current ~= value then
+        if http.getenv("REQUEST_METHOD") ~= "POST" then
+            return nil, translate("官方 Broker 域名只能通过受保护的 POST 请求修改。")
+        end
+        local password = self.map:formvalue("cbid.openrung.main.broker_domain_password")
+        local root_hash = sys.user.getpasswd("root")
+        if not root_hash or not password or password == "" or not sys.user.checkpasswd("root", password) then
+            return nil, translate("root 密码验证失败，官方 Broker 域名未修改。")
+        end
     end
     return value
 end
+
 function broker_domain.write(self, section, value)
     local current = self.map.uci:get("openrung", section, "broker_domain") or ""
     value = value or ""
     if current == value then return end
-    if http.getenv("REQUEST_METHOD") ~= "POST" then
-        self:add_error(section, "invalid", translate("官方 Broker 域名只能通过受保护的 POST 请求修改。"))
-        return
-    end
-    local password = self.map:formvalue("cbid.openrung.main.broker_domain_password")
-    local root_hash = sys.user.getpasswd("root")
-    if not root_hash or not password or password == "" or not sys.user.checkpasswd("root", password) then
-        self:add_error(section, "invalid", translate("root 密码验证失败，官方 Broker 域名未修改。"))
-        return
-    end
     self.map.uci:set("openrung", section, "broker_domain", value)
     self.map.uci:commit("openrung")
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
