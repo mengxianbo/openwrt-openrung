@@ -55,7 +55,8 @@ function broker_domain.write(self, section, value)
     value = value or ""
     if current == value then return end
     local password = self.map:formvalue("cbid.openrung.main.broker_domain_password")
-    if not password or password == "" or not sys.user.checkpasswd("root", password) then
+    local root_hash = sys.user.getpasswd("root")
+    if not root_hash or not password or password == "" or not sys.user.checkpasswd("root", password) then
         self:add_error(section, "invalid", translate("root 密码验证失败，官方 Broker 域名未修改。"))
         return
     end
