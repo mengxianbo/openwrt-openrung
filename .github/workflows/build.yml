@@ -14,6 +14,7 @@ on:
       - "package/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
+      - ".github/workflows/publish-x86_64-release.yml"
   push:
     branches: [main, release/openwrt-24.10.8-broker-ip]
     paths:
