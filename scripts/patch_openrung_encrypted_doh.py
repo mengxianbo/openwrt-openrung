@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Apply the fail-closed HTTPS DNS patch to the pinned OpenRung source tree."""
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1] if len(sys.argv) > 1 else "upstream")
+if not (root / "wsscore/client.go").is_file():
+    raise SystemExit(f"not an OpenRung source tree: {root}")
+
+def replace_once(path, old, new):
+    file = root / path
+    source = file.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{path}: expected exactly one patch anchor, found {count}: {old[:100]!r}")
+    file.write_text(source.replace(old, new), encoding="utf-8")
+
+def write_new(path, content):
+    file = root / path
+    if file.exists():
+        raise SystemExit(f"refusing to overwrite upstream file: {path}")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(content, encoding="utf-8")
+
+# Keep the existing resolver on non-Linux platforms. OpenWrt's Linux build
+# selects the DoH implementation, while Android/iOS retain their native DNS
+# behavior and physical-network LinkProperties semantics.
+replace_once("wsscore/client.go",
+'''func ProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+\tcontrol := SocketControl(protector)''',
+'''func ProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+\treturn platformProtectedResolver(protector, nameservers)
+}
+
+// protectedPlainResolver is retained for platforms whose host-provided DNS
+// servers are not public DoH endpoints (for example Android LinkProperties).
+func protectedPlainResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+\tcontrol := SocketControl(protector)''')
+
+write_new("wsscore/resolver_other.go", r'''//go:build !linux
+
+package wsscore
+
+import "net"
+
+func platformProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+	return protectedPlainResolver(protector, nameservers)
+}
+''')
+
+write_new("wsscore/resolver_doh_linux.go", r'''//go:build linux
+
+package wsscore
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/miekg/dns"
+)
+
+const (
+	dohQueryTimeout = 8 * time.Second
+	dohMaxResponse  = 65535
+	dohCacheMaxTTL  = time.Hour
+)
+
+type dohProvider struct {
+	ip       string
+	host     string
+	endpoint string
+	client   *http.Client
+}
+
+type dohCacheEntry struct {
+	message  *dns.Msg
+	expires  time.Time
+	inserted time.Time
+}
+
+type protectedDoH struct {
+	providers []dohProvider
+	next      atomic.Uint64
+	cacheMu   sync.Mutex
+	cache     map[string]dohCacheEntry
+}
+
+func platformProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+	if protector == nil || len(nameservers) == 0 {
+		return nil
+	}
+	doh, err := newProtectedDoH(protector, nameservers)
+	if err != nil {
+		// Returning nil would silently select the platform resolver. A resolver
+		// that cannot be safely constructed must instead be a hard failure.
+		return &net.Resolver{PreferGo: true, StrictErrors: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+			return nil, fmt.Errorf("protected DoH resolver initialization failed: %w", err)
+		}}
+	}
+	return &net.Resolver{
+		PreferGo: true,
+		StrictErrors: true,
+		Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			if network != "udp" && network != "tcp" {
+				return nil, fmt.Errorf("unsupported DNS transport %q", network)
+			}
+			return &dohConn{ctx: ctx, network: network, doh: doh}, nil
+		},
+	}
+}
+
+func newProtectedDoH(protector SocketProtector, nameservers []string) (*protectedDoH, error) {
+	known := map[string]struct{ host, endpoint string }{
+		"1.1.1.1": {"cloudflare-dns.com", "https://cloudflare-dns.com/dns-query"},
+		"8.8.8.8": {"dns.google", "https://dns.google/dns-query"},
+	}
+	result := &protectedDoH{cache: make(map[string]dohCacheEntry)}
+	seen := make(map[string]bool)
+	for _, raw := range nameservers {
+		ip := net.ParseIP(strings.TrimSpace(raw))
+		if ip == nil {
+			return nil, fmt.Errorf("DoH bootstrap server must be an IP literal: %q", raw)
+		}
+		key := ip.String()
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		spec, ok := known[key]
+		if !ok {
+			return nil, fmt.Errorf("no authenticated DoH endpoint is pinned for DNS IP %q", key)
+		}
+		dialer := &net.Dialer{
+			Timeout:   dohQueryTimeout,
+			KeepAlive: 30 * time.Second,
+			Control:   SocketControl(protector),
+		}
+		transport := &http.Transport{
+			Proxy: nil,
+			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return dialer.DialContext(ctx, "tcp", net.JoinHostPort(key, "443"))
+			},
+			TLSClientConfig: &tls.Config{
+				ServerName: spec.host,
+				MinVersion: tls.VersionTLS12,
+			},
+			ForceAttemptHTTP2: true,
+			MaxIdleConns: 4,
+			MaxIdleConnsPerHost: 2,
+			IdleConnTimeout: 30 * time.Second,
+			TLSHandshakeTimeout: dohQueryTimeout,
+			ResponseHeaderTimeout: dohQueryTimeout,
+			ExpectContinueTimeout: time.Second,
+		}
+		result.providers = append(result.providers, dohProvider{
+			ip: key, host: spec.host, endpoint: spec.endpoint,
+			client: &http.Client{Transport: transport, Timeout: dohQueryTimeout, CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			}},
+		})
+	}
+	if len(result.providers) == 0 {
+		return nil, errors.New("no DoH bootstrap servers configured")
+	}
+	return result, nil
+}
+
+func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, error) {
+	var request dns.Msg
+	if err := request.Unpack(query); err != nil {
+		return nil, fmt.Errorf("decode DNS query: %w", err)
+	}
+	cacheKey := dohQuestionKey(&request)
+	if cached := d.cached(cacheKey, request.Id); cached != nil {
+		return cached, nil
+	}
+	start := int(d.next.Add(1)-1) % len(d.providers)
+	var lastErr error
+	for offset := 0; offset < len(d.providers); offset++ {
+		provider := d.providers[(start+offset)%len(d.providers)]
+		queryCtx, cancel := context.WithTimeout(ctx, dohQueryTimeout)
+		req, err := http.NewRequestWithContext(queryCtx, http.MethodPost, provider.endpoint, bytes.NewReader(query))
+		if err != nil {
+			cancel()
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/dns-message")
+		req.Header.Set("Accept", "application/dns-message")
+		resp, err := provider.client.Do(req)
+		if err != nil {
+			cancel()
+			lastErr = fmt.Errorf("DoH provider %s: %w", provider.host, err)
+			continue
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, dohMaxResponse+1))
+		closeErr := resp.Body.Close()
+		cancel()
+		if readErr != nil {
+			lastErr = fmt.Errorf("read DoH response from %s: %w", provider.host, readErr)
+			continue
+		}
+		if closeErr != nil {
+			lastErr = fmt.Errorf("close DoH response from %s: %w", provider.host, closeErr)
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			lastErr = fmt.Errorf("DoH provider %s returned HTTP %s", provider.host, resp.Status)
+			continue
+		}
+		if len(body) == 0 || len(body) > dohMaxResponse {
+			lastErr = fmt.Errorf("DoH provider %s returned invalid DNS message size %d", provider.host, len(body))
+			continue
+		}
+		mediaType := strings.ToLower(strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0]))
+		if mediaType != "application/dns-message" {
+			lastErr = fmt.Errorf("DoH provider %s returned unexpected content type %q", provider.host, mediaType)
+			continue
+		}
+		var answer dns.Msg
+		if err := answer.Unpack(body); err != nil {
+			lastErr = fmt.Errorf("decode DoH response from %s: %w", provider.host, err)
+			continue
+		}
+		if answer.Id != request.Id || !answer.Response {
+			lastErr = fmt.Errorf("DoH provider %s returned mismatched DNS response", provider.host)
+			continue
+		}
+		d.store(cacheKey, &answer)
+		return body, nil
+	}
+	if lastErr == nil {
+		lastErr = errors.New("all configured DoH providers failed")
+	}
+	return nil, lastErr
+}
+
+func dohQuestionKey(message *dns.Msg) string {
+	if len(message.Question) == 0 {
+		return ""
+	}
+	q := message.Question[0]
+	return strings.ToLower(dns.Fqdn(q.Name)) + "|" + strconv.Itoa(int(q.Qtype)) + "|" + strconv.Itoa(int(q.Qclass))
+}
+
+func (d *protectedDoH) cached(key string, id uint16) []byte {
+	if key == "" {
+		return nil
+	}
+	now := time.Now()
+	d.cacheMu.Lock()
+	entry, ok := d.cache[key]
+	if !ok || !now.Before(entry.expires) {
+		delete(d.cache, key)
+		d.cacheMu.Unlock()
+		return nil
+	}
+	message := entry.message.Copy()
+	elapsed := uint32(now.Sub(entry.inserted) / time.Second)
+	d.cacheMu.Unlock()
+	message.Id = id
+	adjust := func(records []dns.RR) {
+		for _, record := range records {
+			h := record.Header()
+			if h.Ttl > elapsed {
+				h.Ttl -= elapsed
+			} else {
+				h.Ttl = 0
+			}
+		}
+	}
+	adjust(message.Answer)
+	adjust(message.Ns)
+	adjust(message.Extra)
+	wire, err := message.Pack()
+	if err != nil {
+		return nil
+	}
+	return wire
+}
+
+func (d *protectedDoH) store(key string, message *dns.Msg) {
+	if key == "" || message.Rcode != dns.RcodeSuccess || len(message.Answer) == 0 {
+		return
+	}
+	minTTL := uint32(dohCacheMaxTTL / time.Second)
+	for _, section := range [][]dns.RR{message.Answer, message.Ns, message.Extra} {
+		for _, record := range section {
+			ttl := record.Header().Ttl
+			if ttl < minTTL {
+				minTTL = ttl
+			}
+		}
+	}
+	if minTTL == 0 {
+		return
+	}
+	if minTTL > uint32(dohCacheMaxTTL/time.Second) {
+		minTTL = uint32(dohCacheMaxTTL / time.Second)
+	}
+	now := time.Now()
+	d.cacheMu.Lock()
+	if len(d.cache) >= 1024 {
+		for oldKey, oldEntry := range d.cache {
+			if !now.Before(oldEntry.expires) {
+				delete(d.cache, oldKey)
+			}
+		}
+		if len(d.cache) >= 1024 {
+			for oldKey := range d.cache {
+				delete(d.cache, oldKey)
+				break
+			}
+		}
+	}
+	d.cache[key] = dohCacheEntry{message: message.Copy(), inserted: now, expires: now.Add(time.Duration(minTTL) * time.Second)}
+	d.cacheMu.Unlock()
+}
+
+type dohConn struct {
+	ctx     context.Context
+	network string
+	doh     *protectedDoH
+	mu      sync.Mutex
+	pending []byte
+	offset  int
+	closed  bool
+	deadline time.Time
+}
+
+func (c *dohConn) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return 0, net.ErrClosed
+	}
+	query := p
+	if c.network == "tcp" {
+		if len(p) < 2 {
+			return 0, errors.New("short TCP DNS frame")
+		}
+		n := int(p[0])<<8 | int(p[1])
+		if n == 0 || n != len(p)-2 {
+			return 0, errors.New("invalid TCP DNS frame length")
+		}
+		query = p[2:]
+	}
+	ctx := c.ctx
+	cancel := func() {}
+	if !c.deadline.IsZero() {
+		var deadlineCancel context.CancelFunc
+		ctx, deadlineCancel = context.WithDeadline(ctx, c.deadline)
+		cancel = deadlineCancel
+	}
+	response, err := c.doh.exchange(ctx, query)
+	cancel()
+	if err != nil {
+		return 0, err
+	}
+	if c.network == "tcp" {
+		if len(response) > 65535 {
+			return 0, errors.New("TCP DNS response exceeds frame limit")
+		}
+		framed := make([]byte, len(response)+2)
+		framed[0], framed[1] = byte(len(response)>>8), byte(len(response))
+		copy(framed[2:], response)
+		c.pending = framed
+	} else {
+		c.pending = response
+	}
+	c.offset = 0
+	return len(p), nil
+}
+
+func (c *dohConn) Read(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return 0, net.ErrClosed
+	}
+	if c.offset >= len(c.pending) {
+		return 0, io.EOF
+	}
+	n := copy(p, c.pending[c.offset:])
+	c.offset += n
+	return n, nil
+}
+
+func (c *dohConn) Close() error {
+	c.mu.Lock()
+	c.closed = true
+	c.pending = nil
+	c.mu.Unlock()
+	return nil
+}
+
+type dohAddr string
+func (a dohAddr) Network() string { return "doh" }
+func (a dohAddr) String() string { return string(a) }
+
+func (c *dohConn) LocalAddr() net.Addr { return dohAddr("protected-doh") }
+func (c *dohConn) RemoteAddr() net.Addr {
+	if len(c.doh.providers) == 0 { return dohAddr("protected-doh") }
+	return dohAddr(c.doh.providers[0].ip + ":443")
+}
+func (c *dohConn) SetDeadline(t time.Time) error {
+	c.mu.Lock()
+	c.deadline = t
+	c.mu.Unlock()
+	return nil
+}
+func (c *dohConn) SetReadDeadline(t time.Time) error { return c.SetDeadline(t) }
+func (c *dohConn) SetWriteDeadline(t time.Time) error { return c.SetDeadline(t) }
+var _ net.Conn = (*dohConn)(nil)
+
+func (d *protectedDoH) closeIdleConnections() {
+	for i := range d.providers {
+		d.providers[i].client.CloseIdleConnections()
+	}
+}
+
+var _ = syscall.SOL_SOCKET
+''')
+
+# The proxy-mode client must emit the existing DoH-over-proxy failover graph.
+replace_once("connectcore/engine.go",
+'''input := client.SingBoxConfigInput{Relay: cand, Mode: mode.inboundMode()}
+\ts.applySplitTunnel(&input)''',
+'''input := client.SingBoxConfigInput{Relay: cand, Mode: mode.inboundMode()}
+\tif mode == ModeProxy {
+\t\tinput.DNSShape = client.DNSShapeDoHFailover
+\t}
+\ts.applySplitTunnel(&input)''')
+
+# Linux direct bootstrap resolver uses only configured Cloudflare/Google IPs;
+# no UDP/TCP port 53 is emitted by the client resolver.
+replace_once("wsscore/go.mod",
+'''require (
+\tgithub.com/gorilla/websocket v1.5.3
+\tgithub.com/hashicorp/yamux v0.1.2
+)''',
+'''require (
+\tgithub.com/gorilla/websocket v1.5.3
+\tgithub.com/hashicorp/yamux v0.1.2
+\tgithub.com/miekg/dns v1.1.72
+)''')
