@@ -6,12 +6,25 @@ OpenRung 是网络连接客户端及 LuCI 管理插件。本分支用于 **多�
 >
 > 原有专版 `openrung-openwrt-24.10.3-x86_64-v1.2.6+515` 保持独立。本 README 对应 Universal 通用版修复与发布分支。
 
+## OpenWrt 24.10.8 x86_64 专版发布通道
+
+本分支同时准备独立的 OpenWrt 24.10.8 x86_64 专版，包版本为 `1.2.7-1`，目标 Release Tag 为 `openrung-openwrt-24.10.8-x86_64-v1.2.7+1`。它使用 OpenWrt 官方 24.10.8 x86/64 SDK 编译，并在匹配的 24.10.8 rootfs 中验证安装；**只有全部架构构建、客户端测试和 24.10.8 安装验证通过后才会正式发布**。
+
+此专版与 `openrung-universal-v1.2.6` 分开管理，不覆盖 Universal 1.2.6，也不把 x86_64 专版标记为 GitHub Latest。安装器检测到 OpenWrt 24.10.8 x86_64 时会选择上述专版 Tag；其他架构仍使用 Universal 通用版资源。
+
+正式 Release 发布后，24.10.8 x86_64 设备可执行：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/release/openwrt-24.10.8-broker-ip/install.sh | sh
+```
+
 ## 支持与验收范围
 
 | 平台/目标 | 状态 | 说明 |
 |---|---|---|
 | Kiddin OpenWrt 23.05 x86_64 | **实际设备验收通过** | 用户已确认客户端、LuCI 插件、页面及功能正常 |
 | OpenWrt 24.10.3 x86_64 | CI 构建通过 | SDK 原生 IPK，客户端架构 x86_64，LuCI 架构 all |
+| OpenWrt 24.10.8 x86_64 | 新专版目标 | 官方 24.10.8 SDK 编译；匹配 rootfs 安装验证通过后正式发布 |
 | OpenWrt 25.12.6 x86_64 | CI 构建通过 | SDK 原生 APKv3，客户端架构 x86_64，LuCI 架构 noarch |
 | Linux amd64 | CI 交叉编译通过 | 独立客户端二进制 |
 | Linux ARMv5 / ARMv7 / ARM64 | CI 交叉编译通过 | 分别提供 ARMv5、ARMv7 32 位及 AArch64 客户端；无真实 ARM 设备验收 |
