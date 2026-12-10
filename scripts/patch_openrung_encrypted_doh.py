@@ -109,6 +109,10 @@ func platformDoHResolver(protector SocketProtector, nameservers []string) *net.R
 			return nil, fmt.Errorf("protected DoH resolver initialization failed: %w", err)
 		}}
 	}
+	return doh.resolver()
+}
+
+func (d *protectedDoH) resolver() *net.Resolver {
 	return &net.Resolver{
 		PreferGo: true,
 		StrictErrors: true,
@@ -116,7 +120,7 @@ func platformDoHResolver(protector SocketProtector, nameservers []string) *net.R
 			if !strings.HasPrefix(network, "udp") && !strings.HasPrefix(network, "tcp") {
 				return nil, fmt.Errorf("unsupported DNS transport %q", network)
 			}
-			return &dohConn{ctx: ctx, network: network, doh: doh}, nil
+			return &dohConn{ctx: ctx, network: network, doh: d}, nil
 		},
 	}
 }
@@ -729,6 +733,62 @@ func TestProtectedDoHPOSTUsesProtectedTLSAndCachesByTTL(t *testing.T) {
 	}
 	if got:=requests.Load(); got!=1 { t.Fatalf("DoH requests=%d, want one cached request",got) }
 	if got:=protector.mark.Load(); got!=0x4f52 { t.Fatalf("DoH HTTPS socket SO_MARK=%#x, want 0x4f52",got) }
+}
+
+func TestProtectedDoHResolverEndToEnd(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		wire, err := io.ReadAll(r.Body)
+		if err != nil { t.Error(err); return }
+		var query dns.Msg
+		if err := query.Unpack(wire); err != nil { t.Error(err); return }
+		answer := new(dns.Msg)
+		answer.SetReply(&query)
+		for _, question := range query.Question {
+			switch question.Qtype {
+			case dns.TypeA:
+				answer.Answer = append(answer.Answer, &dns.A{Hdr:dns.RR_Header{Name:question.Name, Rrtype:dns.TypeA, Class:dns.ClassINET, Ttl:60}, A:net.ParseIP("192.0.2.44").To4()})
+			case dns.TypeAAAA:
+				answer.Answer = append(answer.Answer, &dns.AAAA{Hdr:dns.RR_Header{Name:question.Name, Rrtype:dns.TypeAAAA, Class:dns.ClassINET, Ttl:60}, AAAA:net.ParseIP("2001:db8::44")})
+			}
+		}
+		body, err := answer.Pack()
+		if err != nil { t.Error(err); return }
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+
+	cert, err := x509.ParseCertificate(server.Certificate().Raw)
+	if err != nil { t.Fatal(err) }
+	roots := x509.NewCertPool()
+	roots.AddCert(cert)
+	protector := &dohKernelMarkProtector{}
+	dialer := &net.Dialer{Timeout: 2*time.Second, Control: SocketControl(protector)}
+	transport := &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return dialer.DialContext(ctx, "tcp", server.Listener.Addr().String())
+		},
+		TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: cert.DNSNames[0], MinVersion: tls.VersionTLS12},
+	}
+	provider := dohProvider{
+		ip: "127.0.0.1", host: cert.DNSNames[0],
+		endpoint: "https://" + cert.DNSNames[0] + "/dns-query",
+		client: &http.Client{Transport: transport, Timeout: 4*time.Second},
+	}
+	doh := &protectedDoH{providers: []dohProvider{provider}, cache: make(map[string]dohCacheEntry)}
+	resolver := doh.resolver()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ips, err := resolver.LookupIP(ctx, "ip", "doh-resolver-test.example.")
+	if err != nil { t.Fatalf("net.Resolver DoH lookup failed: %v", err) }
+	found := false
+	for _, ip := range ips { if ip.Equal(net.ParseIP("192.0.2.44")) { found = true } }
+	if !found { t.Fatalf("DoH resolver returned %v, missing expected A record", ips) }
+	if requests.Load() == 0 { t.Fatal("DoH HTTP endpoint was not called") }
+	if got := protector.mark.Load(); got != 0x4f52 { t.Fatalf("DoH resolver socket SO_MARK=%#x, want 0x4f52", got) }
 }
 
 func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
