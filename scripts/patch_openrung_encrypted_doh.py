@@ -382,24 +382,30 @@ func (c *dohConn) Write(p []byte) (int, error) {
 			return len(p), nil
 		}
 		frameLen := int(c.tcpWriteBuffer[0])<<8 | int(c.tcpWriteBuffer[1])
-		var rawCheck dns.Msg
-		if rawCheck.Unpack(c.tcpWriteBuffer) == nil {
-			query = append([]byte(nil), c.tcpWriteBuffer...)
-			c.tcpWriteBuffer = nil
-		} else {
-			if frameLen <= 0 || frameLen > 65535 {
-				return 0, errors.New("invalid TCP DNS frame length")
-			}
-			if len(c.tcpWriteBuffer) < frameLen+2 {
-				return len(p), nil
-			}
+		if frameLen > 0 && frameLen <= 65535 && len(c.tcpWriteBuffer) >= frameLen+2 {
 			framedQuery := c.tcpWriteBuffer[2 : frameLen+2]
 			var framedCheck dns.Msg
-			if err := framedCheck.Unpack(framedQuery); err != nil {
-				return 0, fmt.Errorf("decode framed TCP DNS query: %w", err)
+			if framedCheck.Unpack(framedQuery) == nil {
+				query = append([]byte(nil), framedQuery...)
+				c.tcpWriteBuffer = append([]byte(nil), c.tcpWriteBuffer[frameLen+2:]...)
+			} else {
+				var rawCheck dns.Msg
+				if rawCheck.Unpack(c.tcpWriteBuffer) != nil {
+					return 0, fmt.Errorf("decode TCP DNS payload (frame length %d): invalid framed and raw DNS messages", frameLen)
+				}
+				query = append([]byte(nil), c.tcpWriteBuffer...)
+				c.tcpWriteBuffer = nil
 			}
-			query = append([]byte(nil), framedQuery...)
-			c.tcpWriteBuffer = append([]byte(nil), c.tcpWriteBuffer[frameLen+2:]...)
+		} else {
+			var rawCheck dns.Msg
+			if rawCheck.Unpack(c.tcpWriteBuffer) == nil {
+				query = append([]byte(nil), c.tcpWriteBuffer...)
+				c.tcpWriteBuffer = nil
+			} else if frameLen > 0 && frameLen <= 65535 && len(c.tcpWriteBuffer) < frameLen+2 {
+				return len(p), nil
+			} else {
+				return 0, errors.New("invalid TCP DNS frame length")
+			}
 		}
 	}
 	ctx := c.ctx
