@@ -80,11 +80,19 @@ replace_once('''func isCloudflareBrokerAddress(address string) bool {
 \t\treturn false
 \t}
 \thost = strings.TrimSuffix(host, ".")
-\tconfiguredHost := cloudflareBrokerHost
-\tif parsed, parseErr := url.Parse(DefaultBrokerURL); parseErr == nil && parsed.Hostname() != "" {
-\t\tconfiguredHost = parsed.Hostname()
+\treturn port == "443" && strings.EqualFold(host, cloudflareBrokerHost)
+}
+
+func isConfiguredBrokerAddress(address string) bool {
+\thost, port, err := net.SplitHostPort(address)
+\tif err != nil {
+\t\treturn false
 \t}
-\treturn port == "443" && strings.EqualFold(host, configuredHost)
+\tparsed, parseErr := url.Parse(DefaultBrokerURL)
+\tif parseErr != nil || parsed.Hostname() == "" {
+\t\treturn false
+\t}
+\treturn port == "443" && strings.EqualFold(strings.TrimSuffix(host, "."), parsed.Hostname())
 }''')
 replace_once('''	"net/http"
 	"strings"''', '''	"net/http"
@@ -97,7 +105,7 @@ replace_once('''	azureSNI          bool
 }''')
 replace_once('''func (d *echDialer) dialTLSContext(ctx context.Context, network, address string) (net.Conn, error) {
 	host, _, err := net.SplitHostPort(address)''', '''func (d *echDialer) dialTLSContext(ctx context.Context, network, address string) (net.Conn, error) {
-	if isCloudflareBrokerAddress(address) && len(d.brokerIPs) != 0 {
+	if isConfiguredBrokerAddress(address) && len(d.brokerIPs) != 0 {
 		// Each candidate gets a complete ECH/retry/plain-TLS handshake against
 		// one fixed IP. The original hostname remains in address, so TLS SNI,
 		// ECH policy, HTTP Host and certificate verification are unchanged.
@@ -106,7 +114,7 @@ replace_once('''func (d *echDialer) dialTLSContext(ctx context.Context, network,
 			candidate.brokerIPs = nil
 			originalDial := d.networkDial
 			candidate.networkDial = func(dialCtx context.Context, dialNetwork, dialAddress string) (net.Conn, error) {
-				if isCloudflareBrokerAddress(dialAddress) {
+				if isConfiguredBrokerAddress(dialAddress) {
 					_, port, splitErr := net.SplitHostPort(dialAddress)
 					if splitErr != nil {
 						return nil, splitErr
@@ -226,19 +234,34 @@ func TestConfiguredBrokerIPsIgnoresInvalidAndDuplicateValues(t *testing.T) {
 	}
 }
 
-func TestBrokerIPPinningOnlyMatchesBrokerHTTPS(t *testing.T) {
+func TestBrokerIPPinningOnlyMatchesConfiguredBrokerHTTPS(t *testing.T) {
+	old := DefaultBrokerURL
+	DefaultBrokerURL = "https://broker.custom.example/"
+	defer func() { DefaultBrokerURL = old }()
 	cases := map[string]bool{
-		"broker.openrung.org:443": true,
-		"broker.openrung.org.:443": true,
-		"BROKER.OPENRUNG.ORG:443": true,
-		"broker.openrung.org:80": false,
+		"broker.custom.example:443": true,
+		"broker.custom.example.:443": true,
+		"BROKER.CUSTOM.EXAMPLE:443": true,
+		"broker.custom.example:80": false,
 		"other.example:443": false,
 		"relay.openrung.org:443": false,
 	}
 	for address, want := range cases {
-		if got := isCloudflareBrokerAddress(address); got != want {
-			t.Errorf("isCloudflareBrokerAddress(%q) = %v, want %v", address, got, want)
+		if got := isConfiguredBrokerAddress(address); got != want {
+			t.Errorf("isConfiguredBrokerAddress(%q) = %v, want %v", address, got, want)
 		}
+	}
+}
+
+func TestCustomBrokerHostnameDoesNotEnableCloudflareECH(t *testing.T) {
+	old := DefaultBrokerURL
+	DefaultBrokerURL = "https://broker.custom.example/"
+	defer func() { DefaultBrokerURL = old }()
+	if isCloudflareBrokerAddress("broker.custom.example:443") {
+		t.Fatal("ordinary custom Broker hostname must not be classified as Cloudflare ECH")
+	}
+	if !isCloudflareBrokerAddress(cloudflareBrokerHost + ":443") {
+		t.Fatal("the original Cloudflare Broker hostname must retain Cloudflare ECH classification")
 	}
 }
 ''', encoding="utf-8")
