@@ -8,6 +8,7 @@ on:
       - "README.md"
       - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/publish-x86_64-release.yml"
@@ -84,6 +85,10 @@ jobs:
           grep -Fq 'isCloudflareBrokerAddress(address) && len(d.brokerIPs) != 0' scripts/patch_openrung_broker_ip.py
           grep -Fq 'OPENRUNG_BROKER_IPS="$broker_ip"' package/openrung-client/openrung.init
           grep -Fq 'broker_ip.datatype = "ip4addr"' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq 'Never persist the submitted password' package/luci-app-openrung/openrung.lua
+          grep -Fq 'OPENRUNG_BROKER_DOMAIN="$broker_domain"' package/openrung-client/openrung.init
+          grep -Fq "option broker_domain ''" package/openrung-client/openrung.config
           ! grep -Fq 'broker_ip.default =' package/luci-app-openrung/openrung.lua
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
           if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
