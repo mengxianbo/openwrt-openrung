@@ -679,6 +679,25 @@ func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
 # Linux direct bootstrap resolver uses only configured Cloudflare/Google IPs;
 # no UDP/TCP port 53 is emitted by the client resolver.
 replace_once("wsscore/client.go",
+'''func IsSocketProtectionFailed(err error) bool {
+	if errors.Is(err, ErrSocketProtectionFailed) {
+		return true
+	}
+	var dnsErr *net.DNSError
+	return errors.As(err, &dnsErr) && strings.Contains(dnsErr.Err, ErrSocketProtectionFailed.Error())
+}''',
+'''func IsSocketProtectionFailed(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, ErrSocketProtectionFailed) || strings.Contains(err.Error(), ErrSocketProtectionFailed.Error()) {
+		return true
+	}
+	var dnsErr *net.DNSError
+	return errors.As(err, &dnsErr) && strings.Contains(dnsErr.Err, ErrSocketProtectionFailed.Error())
+}''')
+
+replace_once("wsscore/client.go",
 '''Resolver: ProtectedResolver(protector, nameservers)''',
 '''Resolver: ProtectedDoHResolver(protector, nameservers)''')
 
