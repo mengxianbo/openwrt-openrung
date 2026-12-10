@@ -33,10 +33,10 @@ jobs:
           import json
           from pathlib import Path
           run = json.loads(Path('run.json').read_text())
-          if run.get('name') != 'Build OpenRung OpenWrt IPK':
-              raise SystemExit('Selected run is not the single-target OpenRung IPK build')
-          if run.get('head_branch') != 'main' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
-              raise SystemExit('Selected build run must be a successful completed main-branch run')
+          if run.get('name') != 'Universal architecture cross-compile validation':
+              raise SystemExit('Selected run is not the universal cross-compile validation workflow')
+          if run.get('head_branch') != 'release/openwrt-24.10.8-broker-ip' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
+              raise SystemExit('Selected run must be a successful completed push on the 24.10.8 release branch')
           if run.get('event') != 'push':
               raise SystemExit('Unsupported build event')
           Path('source-sha.txt').write_text(run['head_sha'] + '\n')
@@ -71,7 +71,7 @@ jobs:
           VERSIONED_CLIENT=$(find . -maxdepth 1 -type f -name 'openrung-client_*_x86_64.ipk' ! -name 'openrung-client_x86_64.ipk' -print -quit)
           test -n "$VERSIONED_CLIENT"
           VERSION=$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+-1$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
           TAG_VERSION="${VERSION/-/+}"
           TAG="openrung-openwrt-24.10.8-x86_64-v${TAG_VERSION}"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
