@@ -793,13 +793,29 @@ func TestProtectedDoHResolverEndToEnd(t *testing.T) {
 }
 
 func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ t.Error("invalid certificate must prevent HTTP request") }))
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("hostname-mismatched DoH certificate must prevent HTTP request")
+	}))
 	defer server.Close()
-	provider:=dohProvider{ip:"127.0.0.1",host:"wrong.example",endpoint:server.URL,client:&http.Client{Transport:&http.Transport{}}}
-	doh:=&protectedDoH{providers:[]dohProvider{provider},cache:make(map[string]dohCacheEntry)}
-	query:=new(dns.Msg); query.SetQuestion("tls-fail.example.",dns.TypeA)
-	wire,_:=query.Pack()
-	if _,err:=doh.exchange(t.Context(),wire); err==nil { t.Fatal("invalid DoH TLS certificate was accepted") }
+	cert, err := x509.ParseCertificate(server.Certificate().Raw)
+	if err != nil { t.Fatal(err) }
+	roots := x509.NewCertPool()
+	roots.AddCert(cert)
+	transport := &http.Transport{TLSClientConfig: &tls.Config{
+		RootCAs: roots, ServerName: "wrong.example", MinVersion: tls.VersionTLS12,
+	}}
+	provider := dohProvider{
+		ip: "127.0.0.1", host: "wrong.example", endpoint: server.URL,
+		client: &http.Client{Transport: transport, Timeout: 3*time.Second},
+	}
+	doh := &protectedDoH{providers: []dohProvider{provider}, cache: make(map[string]dohCacheEntry)}
+	query := new(dns.Msg)
+	query.SetQuestion("tls-fail.example.", dns.TypeA)
+	wire, err := query.Pack()
+	if err != nil { t.Fatal(err) }
+	if _, err := doh.exchange(t.Context(), wire); err == nil {
+		t.Fatal("DoH accepted a trusted certificate with the wrong hostname")
+	}
 }
 ''')
 
