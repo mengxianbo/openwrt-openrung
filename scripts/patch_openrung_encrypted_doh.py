@@ -535,7 +535,7 @@ replace_once("connectcore/sockets_test.go",
 
 replace_once("connectcore/sockets_test.go",
 '''s.SetDNSServers([]string{"1.1.1.1"})
-	if !s.networkAlive(context.Background(), []string{"openrung-protection-test.invalid:443"}) {
+	if !s.networkAlive(ctx, []string{"openrung-protection-test.invalid:443"}) {
 		t.Fatal("a refusal on the resolver's query socket was read as a network outage")
 	}''',
 '''s.SetDNSServers([]string{"1.1.1.1"})
@@ -543,7 +543,9 @@ replace_once("connectcore/sockets_test.go",
 	if resolver == nil {
 		t.Fatal("protected DoH resolver was not installed")
 	}
-	_, dnsErr := resolver.LookupIP(context.Background(), "ip", "openrung-protection-test.invalid")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, dnsErr := resolver.LookupIP(ctx, "ip", "openrung-protection-test.invalid")
 	if !wsscore.IsSocketProtectionFailed(dnsErr) {
 		t.Fatalf("DoH resolver did not preserve the local socket-protection refusal: %#v", dnsErr)
 	}
