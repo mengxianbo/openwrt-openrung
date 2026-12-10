@@ -6,6 +6,7 @@ on:
     branches:
       - feature/universal-arch-adapter
       - fix/openrung-universal-1.2.6-ipv6-parity
+      - experiment/encrypted-doh-universal-1.2.6
     paths:
       - "scripts/**"
       - "README.md"
