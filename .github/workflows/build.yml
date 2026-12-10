@@ -65,12 +65,20 @@ jobs:
           echo "OPENRUNG_COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "OpenRung commit: $COMMIT"
 
+      - name: Apply optional Cloudflare Broker IP override
+        run: |
+          set -eux
+          python3 scripts/patch_openrung_broker_ip.py upstream
+          (cd upstream/brokerapi && go test ./...)
+
       - name: Apply Linux direct-WAN socket protection
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
           cd upstream
           gofmt -w \
+            brokerapi/transport.go \
+            brokerapi/transport_ip_override_test.go \
             cmd/client/host.go \
             cmd/client/headless.go \
             cmd/client/tui.go \
@@ -129,7 +137,7 @@ jobs:
 
           # opkg compares package versions; commit hashes are not monotonic.
           # Use a monotonically increasing Actions workflow run number.
-          VERSION="1.2.6+${GITHUB_RUN_NUMBER}"
+          VERSION="1.2.7+${GITHUB_RUN_NUMBER}"
 
           mkdir -p out \
             work/client/usr/bin \
@@ -162,6 +170,10 @@ jobs:
           install -m 0755 \
             package/openrung-client/openrung-passwall-guard \
             work/client/usr/libexec/openrung-passwall-guard
+ 
+          install -m 0755 \
+            package/openrung-client/openrung-ipv6-policy \
+            work/client/usr/libexec/openrung-ipv6-policy
 
           install -m 0755 \
             package/openrung-client/openrung-ipv6-policy \
@@ -388,6 +400,7 @@ jobs:
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
           sh -n package/openrung-client/openrung-ipv6-policy
+          sh -n package/openrung-client/openrung-ipv6-policy
 
           for pkg in \
             openrung-client_${PACKAGE_VERSION}_x86_64.ipk \
@@ -483,7 +496,7 @@ jobs:
           sh scripts/test_passwall_guard_nft_ip6.sh package/openrung-client/openrung-passwall-guard
           timeout 30s sh scripts/test_openrung_ipv6_policy.sh package/openrung-client/openrung-ipv6-policy
 
-      - name: Download previous OpenWrt 24.10.3 x86_64 IPK build for upgrade test
+      - name: Download previous OpenWrt 24.10.8 x86_64 IPK build for upgrade test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -505,14 +518,14 @@ jobs:
         run: |
           set -euo pipefail
           ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-24.10.3-x86-64-rootfs.tar.gz"
-          ROOTFS_SHA256="7567e55ec5b6b834b2a0f27215bd6679c86fd3505c8a48398216626b586e3164"
+          ROOTFS_SHA256="6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d"
           curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$ROOTFS_URL" -o openwrt-24.10.3-rootfs.tar.gz
           echo "$ROOTFS_SHA256  openwrt-24.10.3-rootfs.tar.gz" | sha256sum -c -
           docker import openwrt-24.10.3-rootfs.tar.gz openrung-openwrt:24.10.3
           docker run --rm --entrypoint /bin/sh openrung-openwrt:24.10.3 -c '
             set -e
             grep -q "DISTRIB_RELEASE=.24.10.3." /etc/openwrt_release
-            grep -q "DISTRIB_REVISION=.r28872-daca7c049b." /etc/openwrt_release
+            grep -q "DISTRIB_REVISION=.r29233-443ec4032a." /etc/openwrt_release
             grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
             command -v opkg
             echo "PASS: exact OpenWrt 24.10.3 x86/64 rootfs"
