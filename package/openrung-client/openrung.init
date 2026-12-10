@@ -27,7 +27,7 @@ start_service() {
     config_get relay_id main relay_id ""
     config_get relay_label main relay_label ""
     config_get relay_country main relay_country ""
-    config_get broker_ip main broker_ip "104.29.125.90"
+    config_get broker_ip main broker_ip ""
     valid_dns() {
         case "$1" in
             *[!0-9a-fA-F:.]*) return 1 ;;
