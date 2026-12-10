@@ -1,10 +1,11 @@
-name: Test OpenWrt 24.10.3 x86_64 installer contract
+name: Test OpenRung Universal auto installer
 
 on:
   push:
-    paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
+    branches: [main]
+    paths: ["install.sh", ".github/workflows/test-installer.yml"]
   pull_request:
-    paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
+    paths: ["install.sh", ".github/workflows/test-installer.yml"]
   workflow_dispatch:
 
 permissions:
@@ -15,18 +16,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate installer syntax and manifest
+      - name: Validate POSIX shell syntax
+        run: sh -n install.sh
+      - name: Assert Universal auto-detection and safety contract
         run: |
           set -euo pipefail
-          sh -n install.sh
-          python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-      - name: Assert exact supported environment and release selection
-        run: |
-          set -euo pipefail
-          grep -Fq '[ "$ID" = "OpenWrt" ]' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
-          grep -Fq 'x86_64|amd64' install.sh
           grep -Fq 'releases/latest' install.sh
-          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' install.sh
+          grep -Fq 'openrung-universal-v*' install.sh
+          grep -Fq 'opkg print-architecture' install.sh
+          grep -Fq 'apk --print-arch' install.sh
+          grep -Fq 'sha256sum -c selected.sha256' install.sh
           grep -Fq 'openrung-client_x86_64.ipk' install.sh
-          grep -Fq 'luci-app-openrung_all.ipk' install.sh
+          grep -Fq 'openrung-client_arm_xscale.ipk' install.sh
+          grep -Fq 'openrung-client_arm_cortex-a15_neon-vfpv4.ipk' install.sh
+          grep -Fq 'openrung-client_aarch64_generic.ipk' install.sh
+          grep -Fq 'openrung-client_x86_64.apk' install.sh
+          ! grep -Fq 'openrung-openwrt-24.10.3-x86_64-' install.sh

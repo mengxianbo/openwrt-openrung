@@ -1,4 +1,4 @@
-name: Validate OpenRung installer
+name: Validate Universal auto installer
 
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           sh -n install.sh
           shellcheck -s sh -S error install.sh
-      - name: Verify package checksum selection
+      - name: Verify SHA256 selection against Release manifest format
         run: |
           set -euo pipefail
           tmp=$(mktemp -d)
@@ -30,13 +30,21 @@ jobs:
           cd "$tmp"
           printf 'client' > openrung-client_x86_64.ipk
           printf 'luci' > luci-app-openrung_all.ipk
-          sha256sum ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk > IPK-SHA256SUMS
-          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' IPK-SHA256SUMS > selected.sha256
+          sha256sum ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk > SHA256SUMS
+          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' SHA256SUMS > selected.sha256
           sha256sum -c selected.sha256
-      - name: Verify exact supported target guards
+      - name: Verify Universal architecture and package-manager detection
         run: |
-          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          set -euo pipefail
+          grep -Fq 'openrung-universal-v*' install.sh
           grep -Fq 'x86_64|amd64' install.sh
+          grep -Fq 'aarch64|arm64' install.sh
+          grep -Fq 'armv7l|armv7*' install.sh
+          grep -Fq 'armv5*' install.sh
           grep -Fq 'opkg print-architecture' install.sh
-          grep -Fq 'releases/latest' install.sh
+          grep -Fq 'apk --print-arch' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
+          grep -Fq 'openrung-client_arm_xscale.ipk' install.sh
+          grep -Fq 'openrung-client_arm_cortex-a15_neon-vfpv4.ipk' install.sh
+          grep -Fq 'openrung-client_aarch64_generic.ipk' install.sh
+          grep -Fq 'openrung-client_x86_64.apk' install.sh
