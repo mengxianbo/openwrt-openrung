@@ -229,7 +229,7 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 			lastErr = fmt.Errorf("decode DoH response from %s: %w", provider.host, err)
 			continue
 		}
-		if answer.Id != request.Id || !answer.Response {
+		if answer.Id != request.Id || !answer.Response || dohQuestionKey(&answer) != cacheKey {
 			lastErr = fmt.Errorf("DoH provider %s returned mismatched DNS response", provider.host)
 			continue
 		}
