@@ -27,7 +27,6 @@ dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS �
 local broker_ip = s:option(Value, "broker_ip", translate("Broker 优选回源 IP"))
 broker_ip.datatype = "ip4addr"
 broker_ip.rmempty = true
-broker_ip.default = "104.29.125.90"
 broker_ip.description = translate("仅用于 broker.openrung.org:443。可修改或留空；留空时使用原始 DNS，连接失败时自动回退原始 DNS。")
 
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
