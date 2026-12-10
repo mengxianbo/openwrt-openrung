@@ -10,17 +10,24 @@ enabled.rmempty = false
 enabled.default = "1"
 enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
-local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 加密 DNS（DoH/HTTPS）主服务器 IP"))
+local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 加密 DNS 主服务器 IP"))
 dns_primary.datatype = "ipaddr"
 dns_primary.rmempty = false
 dns_primary.default = "1.1.1.1"
-dns_primary.description = translate("Cloudflare DoH：HTTPS/TLS 443，cloudflare-dns.com/dns-query。此处填写固定服务 IP，不代表明文 DNS；查询通过加密 HTTPS 发送，不使用 UDP/TCP 53。仅供 OpenRung 自身使用，不修改系统 DNS、DHCP 或 PassWall。")
+dns_primary.description = translate("服务 IP：1.1.1.1（可按需修改）") .. "<br/>" ..
+    translate("实际 DoH URL：") .. "<code>https://cloudflare-dns.com/dns-query</code><br/>" ..
+    translate("协议：HTTPS / TLS，端口 443；TLS Server Name：cloudflare-dns.com。此 IP 是 DoH 服务连接地址，不是明文 DNS 服务器地址。仅供 OpenRung 自身使用，不修改系统 DNS、DHCP 或 PassWall。")
+dns_primary.description = translate("服务 IP：填写上方 IP") .. "<br/>" ..
+    translate("实际 DoH URL：") .. "<code>https://cloudflare-dns.com/dns-query</code><br/>" ..
+    translate("协议：HTTPS / TLS，端口 443；TLS Server Name：cloudflare-dns.com。此 IP 是 DoH 服务连接地址，不是明文 DNS 服务器地址。仅供 OpenRung 自身使用，不修改系统 DNS、DHCP 或 PassWall。")
 
-local dns_secondary = s:option(Value, "dns_secondary", translate("OpenRung 加密 DNS（DoH/HTTPS）备用服务器 IP"))
+local dns_secondary = s:option(Value, "dns_secondary", translate("OpenRung 加密 DNS 备用服务器 IP"))
 dns_secondary.datatype = "ipaddr"
 dns_secondary.rmempty = false
 dns_secondary.default = "8.8.8.8"
-dns_secondary.description = translate("Google DoH：HTTPS/TLS 443，dns.google/dns-query。主服务器连接失败时自动切换；主服务器恢复后重新优先使用主服务器。此处填写固定服务 IP，不代表明文 DNS。")
+dns_secondary.description = translate("服务 IP：填写上方 IP") .. "<br/>" ..
+    translate("实际 DoH URL：") .. "<code>https://dns.google/dns-query</code><br/>" ..
+    translate("协议：HTTPS / TLS，端口 443；TLS Server Name：dns.google。主服务器连接失败时自动切换；主服务器恢复后重新优先使用主服务器。")
 
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
