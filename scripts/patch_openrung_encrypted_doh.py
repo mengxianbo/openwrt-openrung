@@ -497,6 +497,10 @@ if sockets_count != 3:
     raise SystemExit(f"connectcore/sockets.go: expected 3 protected resolver call sites, found {sockets_count}")
 sockets_path.write_text(sockets_source.replace("wsscore.ProtectedResolver(", "wsscore.ProtectedDoHResolver("), encoding="utf-8")
 
+replace_once("wsscore/client_test.go",
+'''dialer := newNetworkDialer(2*time.Second, protector, nil, []string{"127.0.0.1:53"})''',
+'''dialer := newNetworkDialer(2*time.Second, protector, nil, []string{"1.1.1.1"})''')
+
 replace_once("connectcore/sockets_test.go",
 '''s.SetDNSServers([]string{"127.0.0.1"})''',
 '''s.SetDNSServers([]string{"1.1.1.1"})''')
