@@ -469,7 +469,7 @@ replace_once("connectcore/engine.go",
 		if resolver == nil {
 			resolver = net.DefaultResolver
 		}
-		addresses, resolveErr := resolver.LookupIP(ctx, "ip", relayHost)
+		addresses, resolveErr := resolver.LookupIP(res.ctx, "ip", relayHost)
 		if resolveErr != nil {
 			return nil, fmt.Errorf("resolve relay endpoint through protected DNS: %w", resolveErr)
 		}
