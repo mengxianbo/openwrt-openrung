@@ -684,6 +684,14 @@ for module_path in ("connectcore/go.sum", "wsscore/go.sum"):
             existing = existing.rstrip("\n") + "\n" + checksum + "\n"
     checksum_path.write_text(existing.lstrip("\n"), encoding="utf-8")
 
+replace_once("wsscore/VERSION", "0.7.0\\n", "0.7.1\\n")
+replace_once("connectcore/go.mod",
+'''github.com/openrung/openrung/wsscore v0.7.0''',
+'''github.com/openrung/openrung/wsscore v0.7.1''')
+replace_once("go.mod",
+'''github.com/openrung/openrung/wsscore v0.7.0''',
+'''github.com/openrung/openrung/wsscore v0.7.1''')
+
 replace_once("wsscore/go.mod",
 '''require (
 \tgithub.com/gorilla/websocket v1.5.3
