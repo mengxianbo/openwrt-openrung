@@ -373,15 +373,15 @@ func (c *dohConn) Write(p []byte) (int, error) {
 		return 0, net.ErrClosed
 	}
 	query := p
-	if c.network == "tcp" {
-		if len(p) < 2 {
-			return 0, errors.New("short TCP DNS frame")
-		}
+	if c.network == "tcp" && len(p) >= 2 {
 		n := int(p[0])<<8 | int(p[1])
-		if n == 0 || n != len(p)-2 {
-			return 0, errors.New("invalid TCP DNS frame length")
+		if n > 0 && n == len(p)-2 {
+			framedQuery := p[2:]
+			var check dns.Msg
+			if check.Unpack(framedQuery) == nil {
+				query = framedQuery
+			}
 		}
-		query = p[2:]
 	}
 	ctx := c.ctx
 	cancel := func() {}
