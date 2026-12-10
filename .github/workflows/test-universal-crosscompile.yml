@@ -110,7 +110,7 @@ jobs:
             brokerapi/transport.go
           # Keep golden fixtures aligned with the intentional VLESS routing_mark=0x4f52 addition.
           python3 ../scripts/sync_openrung_singbox_goldens.py .
-          go test ./brokerapi
+          (cd brokerapi && go test ./...)
       - name: Test real IPv4/IPv6 SO_MARK and protected DNS sockets
         if: matrix.name == 'amd64'
         working-directory: upstream
