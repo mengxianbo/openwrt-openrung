@@ -26,16 +26,15 @@ def write_new(path, content):
 # selects the DoH implementation, while Android/iOS retain their native DNS
 # behavior and physical-network LinkProperties semantics.
 replace_once("wsscore/client.go",
-'''func ProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
-\tcontrol := SocketControl(protector)''',
-'''func ProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
-\treturn platformProtectedResolver(protector, nameservers)
+'''func newNetworkDialer(timeout time.Duration, protector SocketProtector, phases *dialPhases, nameservers []string) *net.Dialer {''',
+'''// ProtectedDoHResolver is the HTTPS-only resolver used by the OpenWrt Linux
+// client for its pre-tunnel control-plane bootstrap. Other platforms retain
+// their native protected DNS resolver semantics.
+func ProtectedDoHResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+\treturn platformDoHResolver(protector, nameservers)
 }
 
-// protectedPlainResolver is retained for platforms whose host-provided DNS
-// servers are not public DoH endpoints (for example Android LinkProperties).
-func protectedPlainResolver(protector SocketProtector, nameservers []string) *net.Resolver {
-\tcontrol := SocketControl(protector)''')
+func newNetworkDialer(timeout time.Duration, protector SocketProtector, phases *dialPhases, nameservers []string) *net.Dialer {''')
 
 write_new("wsscore/resolver_other.go", r'''//go:build !linux
 
@@ -43,7 +42,7 @@ package wsscore
 
 import "net"
 
-func platformProtectedResolver(protector SocketProtector, nameservers []string) *net.Resolver {
+func platformDoHResolver(protector SocketProtector, nameservers []string) *net.Resolver {
 	return protectedPlainResolver(protector, nameservers)
 }
 ''')
