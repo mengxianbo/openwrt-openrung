@@ -28,6 +28,7 @@ start_service() {
     config_get relay_label main relay_label ""
     config_get relay_country main relay_country ""
     config_get broker_ip main broker_ip ""
+    config_get broker_domain main broker_domain ""
     valid_dns() {
         case "$1" in
             *[!0-9a-fA-F:.]*) return 1 ;;
@@ -80,13 +81,33 @@ start_service() {
         procd_close_instance
     fi
 
-    # A single optional IPv4 literal; invalid values are ignored by the Go client.
+    # One optional IPv4 literal. Invalid values are ignored by the Go client.
     case "$broker_ip" in
         ""|*[!0-9.]*|.*|*.) broker_ip="" ;;
     esac
 
+    # Strictly accept a DNS hostname only. This second boundary protects
+    # direct UCI edits and malformed configuration imports.
+    valid_broker_domain() {
+        [ -n "$1" ] && [ "${#1}" -le 253 ] || return 1
+        case "$1" in
+            *[!A-Za-z0-9.-]*|.*|*.) return 1 ;;
+        esac
+        old_ifs="$IFS"
+        IFS=.
+        set -- $1
+        IFS="$old_ifs"
+        for label in "$@"; do
+            [ -n "$label" ] && [ "${#label}" -le 63 ] || return 1
+            case "$label" in -*|*-) return 1 ;; esac
+        done
+        return 0
+    }
+    valid_broker_domain "$broker_domain" || broker_domain=""
+
+
     procd_open_instance client
-    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_PRIMARY="$dns_primary" OPENRUNG_DNS_SECONDARY="$dns_secondary" OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary" OPENRUNG_BROKER_IPS="$broker_ip"
+    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_PRIMARY="$dns_primary" OPENRUNG_DNS_SECONDARY="$dns_secondary" OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary" OPENRUNG_BROKER_IPS="$broker_ip" OPENRUNG_BROKER_DOMAIN="$broker_domain"
     # Reconnect is a procd restart. Optional selectors use upstream-supported
     # flags; with no selector, the engine chooses its automatically ranked relay.
     if [ -n "$relay_id" ]; then
