@@ -387,6 +387,9 @@ func (c *dohConn) Write(p []byte) (int, error) {
 	response, err := c.doh.exchange(ctx, query)
 	cancel()
 	if err != nil {
+		if IsSocketProtectionFailed(err) {
+			return 0, &net.DNSError{Err: ErrSocketProtectionFailed.Error()}
+		}
 		return 0, err
 	}
 	if c.network == "tcp" {
@@ -558,6 +561,20 @@ func (p *dohKernelMarkProtector) Protect(fd int32) bool {
 	if err != nil { return false }
 	p.mark.Store(int32(mark))
 	return mark == 0x4f52
+}
+
+type dohRefusingProtector struct{}
+func (*dohRefusingProtector) Protect(int32) bool { return false }
+
+func TestProtectedDoHProtectionRefusalSurvivesResolver(t *testing.T) {
+	resolver := ProtectedDoHResolver(&dohRefusingProtector{}, []string{"1.1.1.1"})
+	if resolver == nil { t.Fatal("protected DoH resolver is nil") }
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	_, err := resolver.LookupIP(ctx, "ip", "protection-refusal.example.")
+	if err == nil || !IsSocketProtectionFailed(err) {
+		t.Fatalf("DoH socket protection refusal was lost across net.Resolver: %v", err)
+	}
 }
 
 func TestProtectedDoHRejectsUnknownBootstrapIP(t *testing.T) {
