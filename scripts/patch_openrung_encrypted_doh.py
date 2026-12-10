@@ -449,6 +449,33 @@ replace_once("connectcore/engine.go",
 \t}
 \ts.applySplitTunnel(&input)''')
 
+replace_once("connectcore/engine.go",
+'''func (s *Engine) startCandidate(res *candidateResult, configInput client.SingBoxConfigInput) (*candidateResult, error) {
+	res.stopGrace = s.candidateStopGrace()''',
+'''func (s *Engine) startCandidate(res *candidateResult, configInput client.SingBoxConfigInput) (*candidateResult, error) {
+	// Resolve a hostname relay endpoint through the protected pre-tunnel
+	// resolver, then pin the resulting IP into sing-box. Otherwise its
+	// route.default_domain_resolver would be the proxied DoH resolver and
+	// bootstrap would loop: the proxy needs the relay before that DNS can
+	// traverse the proxy. The Reality TLS server_name remains unchanged.
+	relayHost := strings.Trim(configInput.Relay.PublicHost, "[]")
+	if net.ParseIP(relayHost) == nil {
+		dialer := s.protectedNetDialer(8 * time.Second)
+		resolver := dialer.Resolver
+		if resolver == nil {
+			resolver = net.DefaultResolver
+		}
+		addresses, resolveErr := resolver.LookupIP(ctx, "ip", relayHost)
+		if resolveErr != nil {
+			return nil, fmt.Errorf("resolve relay endpoint through protected DNS: %w", resolveErr)
+		}
+		if len(addresses) == 0 {
+			return nil, fmt.Errorf("protected DNS returned no addresses for relay %q", relayHost)
+		}
+		configInput.Relay.PublicHost = addresses[0].String()
+	}
+	res.stopGrace = s.candidateStopGrace()''')
+
 sockets_path = root / "connectcore/sockets.go"
 sockets_source = sockets_path.read_text(encoding="utf-8")
 sockets_count = sockets_source.count("wsscore.ProtectedResolver(")
