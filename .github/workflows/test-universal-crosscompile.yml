@@ -185,6 +185,10 @@ jobs:
           mkdir -p "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
           cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
           cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
+          # Keep Universal ARM/APK artifacts at 1.2.6; only the 24.10.8 x86_64 release is 1.2.7.
+          sed -i 's/^PKG_VERSION:=1.2.6$/PKG_VERSION:=1.2.7/' "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
+          grep -Fx 'PKG_VERSION:=1.2.7' "$SDK_DIR/package/openrung-client/Makefile"
+          grep -Fx 'PKG_VERSION:=1.2.7' "$SDK_DIR/package/luci-app-openrung/Makefile"
           make -C "$SDK_DIR" defconfig
           make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
           mapfile -t IPKS < <(find "$SDK_DIR/bin/packages" -type f -name 'openrung-client_*.ipk' -print)
