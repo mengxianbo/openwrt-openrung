@@ -86,17 +86,25 @@ start_service() {
         ""|*[!0-9.]*|.*|*.) broker_ip="" ;;
     esac
 
-    # Accept a DNS hostname only; this second validation boundary protects
+    # Strictly accept a DNS hostname only. This second boundary protects
     # direct UCI edits and malformed configuration imports.
-    case "$broker_domain" in
-        ""|*[!A-Za-z0-9.-]*|.*|*.) broker_domain="" ;;
-        *.*) ;;
-        *) broker_domain="" ;;
-    esac
-    [ "${#broker_domain}" -le 253 ] || broker_domain=""
-    case "$broker_domain" in
-        *..*|*.-*|*-.|*.-|*-) broker_domain="" ;;
-    esac
+    valid_broker_domain() {
+        [ -n "$1" ] && [ "${#1}" -le 253 ] || return 1
+        case "$1" in
+            *[!A-Za-z0-9.-]*|.*|*.) return 1 ;;
+        esac
+        old_ifs="$IFS"
+        IFS=.
+        set -- $1
+        IFS="$old_ifs"
+        for label in "$@"; do
+            [ -n "$label" ] && [ "${#label}" -le 63 ] || return 1
+            case "$label" in -*|*-) return 1 ;; esac
+        done
+        return 0
+    }
+    valid_broker_domain "$broker_domain" || broker_domain=""
+
 
     procd_open_instance client
     procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_PRIMARY="$dns_primary" OPENRUNG_DNS_SECONDARY="$dns_secondary" OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary" OPENRUNG_BROKER_IPS="$broker_ip" OPENRUNG_BROKER_DOMAIN="$broker_domain"
