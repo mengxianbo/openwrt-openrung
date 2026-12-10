@@ -82,7 +82,7 @@ jobs:
           grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'routing_mark":    20306' scripts/patch_openrung_linux_direct.py
           grep -Fq 'outbound["routing_mark"] = 20306' scripts/sync_openrung_singbox_goldens.py
-          grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT; do' package/openrung-client/openrung-passwall-guard
           grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
           # The guard intentionally retains its legacy iptables fallback; install/init firewall mutations are rejected above.
