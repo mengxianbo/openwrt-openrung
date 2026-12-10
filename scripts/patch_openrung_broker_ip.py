@@ -242,3 +242,37 @@ func TestBrokerIPPinningOnlyMatchesBrokerHTTPS(t *testing.T) {
 }
 ''', encoding="utf-8")
 
+domain_test_path = root / "brokerapi/broker_domain_override_test.go"
+if domain_test_path.exists():
+    raise SystemExit("refusing to overwrite brokerapi/broker_domain_override_test.go")
+domain_test_path.write_text(r'''// SPDX-License-Identifier: GPL-3.0-or-later
+
+package brokerapi
+
+import "testing"
+
+func TestConfiguredDefaultBrokerURLUsesValidatedRuntimeHostname(t *testing.T) {
+    t.Setenv("OPENRUNG_BROKER_DOMAIN", "Broker.Example.NET")
+    if got := configuredDefaultBrokerURL(); got != "https://broker.example.net/" {
+        t.Fatalf("configured URL = %q", got)
+    }
+}
+
+func TestConfiguredDefaultBrokerURLFallsBackForInvalidHostname(t *testing.T) {
+    for _, invalid := range []string{
+        "", "https://broker.example.net", "broker.example.net:443",
+        "127.0.0.1", "bad..example.net", "-bad.example.net",
+        "bad-.example.net", "bad host.example.net", "a/../b",
+    } {
+        t.Setenv("OPENRUNG_BROKER_DOMAIN", invalid)
+        if got := configuredDefaultBrokerURL(); got != DefaultBrokerURLFallbackForTest() {
+            t.Errorf("invalid hostname %q produced %q", invalid, got)
+        }
+    }
+}
+
+func DefaultBrokerURLFallbackForTest() string {
+    return "https://" + cloudflareBrokerHost + "/"
+}
+''', encoding="utf-8")
+
