@@ -435,7 +435,7 @@ func (c *dohConn) Write(p []byte) (int, error) {
 		}
 		return 0, err
 	}
-	if strings.HasPrefix(c.network, "tcp") {
+	if c.tcpMode || strings.HasPrefix(c.network, "tcp") {
 		if len(response) > 65535 {
 			return 0, errors.New("TCP DNS response exceeds frame limit")
 		}
