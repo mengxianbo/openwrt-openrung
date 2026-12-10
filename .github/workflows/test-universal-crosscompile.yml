@@ -232,7 +232,7 @@ jobs:
           cp "${LUCI_IPKS[0]}" release-assets/
           cp "${IPKS[0]}" release-assets/openrung-client_x86_64.ipk
           cp "${LUCI_IPKS[0]}" release-assets/luci-app-openrung_all.ipk
-          (cd release-assets && sha256sum ./*.ipk > IPK-SHA256SUMS && zip -j openrung-ipk.zip ./*.ipk)
+          (cd release-assets && sha256sum ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk > IPK-SHA256SUMS && zip -j openrung-ipk.zip ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk)
       - name: Test SDK-built IPKs on exact OpenWrt 24.10.8 x86_64 rootfs
         shell: bash
         run: |
