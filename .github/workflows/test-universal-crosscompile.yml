@@ -135,7 +135,8 @@ jobs:
           # Run as root so Linux actually applies SO_MARK instead of mocking it.
           sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
           (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
-          (cd wsscore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          # WSS/DoH tests exercise real SO_MARK and therefore run as root.
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 sh -c 'cd wsscore && go test ./...'
 
       - name: Cross-compile OpenRung client
         working-directory: upstream
