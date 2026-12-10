@@ -56,7 +56,7 @@ function broker_domain.validate(self, value, section)
         if http.getenv("REQUEST_METHOD") ~= "POST" then
             return nil, translate("官方 Broker 域名只能通过受保护的 POST 请求修改。")
         end
-        local password = self.map:formvalue("cbid.openrung.main.broker_domain_password")
+        local password = http.formvalue("cbid.openrung.main.broker_domain_password")
         local root_hash = sys.user.getpasswd("root")
         if not root_hash or not password or password == "" or not sys.user.checkpasswd("root", password) then
             return nil, translate("root 密码验证失败，官方 Broker 域名未修改。")
