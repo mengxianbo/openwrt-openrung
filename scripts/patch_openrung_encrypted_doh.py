@@ -456,6 +456,102 @@ if sockets_count != 3:
     raise SystemExit(f"connectcore/sockets.go: expected 3 protected resolver call sites, found {sockets_count}")
 sockets_path.write_text(sockets_source.replace("wsscore.ProtectedResolver(", "wsscore.ProtectedDoHResolver("), encoding="utf-8")
 
+replace_once("connectcore/sockets_test.go",
+'''s.SetDNSServers([]string{"127.0.0.1"})''',
+'''s.SetDNSServers([]string{"1.1.1.1"})''')
+
+write_new("wsscore/resolver_doh_linux_test.go", r'''//go:build linux
+
+package wsscore
+
+import (
+	"context"
+	"crypto/x509"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/miekg/dns"
+)
+
+type dohRecordingProtector struct { calls atomic.Int32 }
+func (p *dohRecordingProtector) Protect(fd int32) bool {
+	if fd < 0 { return false }
+	p.calls.Add(1)
+	return true
+}
+
+func TestProtectedDoHRejectsUnknownBootstrapIP(t *testing.T) {
+	p := &dohRecordingProtector{}
+	r := ProtectedDoHResolver(p, []string{"9.9.9.9"})
+	if r == nil || !r.PreferGo || r.Dial == nil { t.Fatal("resolver must fail closed, not return nil") }
+	if _, err := r.Dial(t.Context(), "udp", "192.0.2.1:53"); err == nil || !strings.Contains(err.Error(), "no authenticated DoH endpoint") {
+		t.Fatalf("unknown DNS IP did not fail closed: %v", err)
+	}
+	if p.calls.Load() != 0 { t.Fatal("unknown provider unexpectedly opened a socket") }
+}
+
+func TestProtectedDoHPOSTUsesProtectedTLSAndCachesByTTL(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Method != http.MethodPost || r.URL.Path != "/dns-query" { t.Errorf("unexpected DoH request: %s %s", r.Method, r.URL.Path) }
+		if r.Header.Get("Content-Type") != "application/dns-message" { t.Errorf("missing DNS media type") }
+		wire, err := io.ReadAll(r.Body); if err != nil { t.Error(err); return }
+		var query dns.Msg
+		if err := query.Unpack(wire); err != nil { t.Error(err); return }
+		answer := new(dns.Msg); answer.SetReply(&query)
+		answer.Answer = append(answer.Answer, &dns.A{Hdr:dns.RR_Header{Name:query.Question[0].Name, Rrtype:dns.TypeA, Class:dns.ClassINET, Ttl:60}, A:net.ParseIP("192.0.2.44").To4()})
+		body, err := answer.Pack(); if err != nil { t.Error(err); return }
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+
+	cert, err := x509.ParseCertificate(server.Certificate().Raw)
+	if err != nil { t.Fatal(err) }
+	roots := x509.NewCertPool(); roots.AddCert(cert)
+	protector := &dohRecordingProtector{}
+	dialer := &net.Dialer{Timeout: 2*time.Second, Control: SocketControl(protector)}
+	transport := &http.Transport{
+		Proxy:nil,
+		DialContext:func(ctx context.Context, network, _ string)(net.Conn,error){ return dialer.DialContext(ctx, network, server.Listener.Addr().String()) },
+		TLSClientConfig:&tls.Config{RootCAs:roots, ServerName:cert.DNSNames[0], MinVersion:tls.VersionTLS12},
+	}
+	provider := dohProvider{ip:"127.0.0.1", host:cert.DNSNames[0], endpoint:"https://"+cert.DNSNames[0]+"/dns-query", client:&http.Client{Transport:transport, Timeout:3*time.Second}}
+	doh := &protectedDoH{providers:[]dohProvider{provider}, cache:make(map[string]dohCacheEntry)}
+	query := new(dns.Msg); query.SetQuestion("doh-cache-test.example.", dns.TypeA)
+	wire, err := query.Pack(); if err != nil { t.Fatal(err) }
+
+	for i:=0;i<2;i++ {
+		conn:=&dohConn{ctx:t.Context(),network:"udp",doh:doh}
+		if _,err:=conn.Write(wire); err!=nil { t.Fatal(err) }
+		buf:=make([]byte,4096); n,err:=conn.Read(buf); if err!=nil { t.Fatal(err) }
+		var response dns.Msg
+		if err:=response.Unpack(buf[:n]); err!=nil { t.Fatal(err) }
+		if len(response.Answer)!=1 { t.Fatalf("answer count=%d",len(response.Answer)) }
+		_ = conn.Close()
+	}
+	if got:=requests.Load(); got!=1 { t.Fatalf("DoH requests=%d, want one cached request",got) }
+	if protector.calls.Load()==0 { t.Fatal("HTTPS socket did not pass through SocketControl") }
+}
+
+func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ t.Error("invalid certificate must prevent HTTP request") }))
+	defer server.Close()
+	provider:=dohProvider{ip:"127.0.0.1",host:"wrong.example",endpoint:server.URL,client:server.Client()}
+	doh:=&protectedDoH{providers:[]dohProvider{provider},cache:make(map[string]dohCacheEntry)}
+	query:=new(dns.Msg); query.SetQuestion("tls-fail.example.",dns.TypeA)
+	wire,_:=query.Pack()
+	if _,err:=doh.exchange(t.Context(),wire); err==nil { t.Fatal("invalid DoH TLS certificate was accepted") }
+}
+''')
+
 # Linux direct bootstrap resolver uses only configured Cloudflare/Google IPs;
 # no UDP/TCP port 53 is emitted by the client resolver.
 replace_once("wsscore/go.mod",
