@@ -112,7 +112,7 @@ func platformDoHResolver(protector SocketProtector, nameservers []string) *net.R
 		PreferGo: true,
 		StrictErrors: true,
 		Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			if network != "udp" && network != "tcp" {
+			if !strings.HasPrefix(network, "udp") && !strings.HasPrefix(network, "tcp") {
 				return nil, fmt.Errorf("unsupported DNS transport %q", network)
 			}
 			return &dohConn{ctx: ctx, network: network, doh: doh}, nil
@@ -376,7 +376,7 @@ func (c *dohConn) Write(p []byte) (int, error) {
 		return 0, net.ErrClosed
 	}
 	query := p
-	if c.network == "tcp" {
+	if strings.HasPrefix(c.network, "tcp") {
 		c.tcpWriteBuffer = append(c.tcpWriteBuffer, p...)
 		if len(c.tcpWriteBuffer) < 2 {
 			return len(p), nil
@@ -423,7 +423,7 @@ func (c *dohConn) Write(p []byte) (int, error) {
 		}
 		return 0, err
 	}
-	if c.network == "tcp" {
+	if strings.HasPrefix(c.network, "tcp") {
 		if len(response) > 65535 {
 			return 0, errors.New("TCP DNS response exceeds frame limit")
 		}
