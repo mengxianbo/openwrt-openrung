@@ -445,6 +445,13 @@ replace_once("connectcore/engine.go",
 \t}
 \ts.applySplitTunnel(&input)''')
 
+sockets_path = root / "connectcore/sockets.go"
+sockets_source = sockets_path.read_text(encoding="utf-8")
+sockets_count = sockets_source.count("wsscore.ProtectedResolver(")
+if sockets_count != 3:
+    raise SystemExit(f"connectcore/sockets.go: expected 3 protected resolver call sites, found {sockets_count}")
+sockets_path.write_text(sockets_source.replace("wsscore.ProtectedResolver(", "wsscore.ProtectedDoHResolver("), encoding="utf-8")
+
 # Linux direct bootstrap resolver uses only configured Cloudflare/Google IPs;
 # no UDP/TCP port 53 is emitted by the client resolver.
 replace_once("wsscore/go.mod",
