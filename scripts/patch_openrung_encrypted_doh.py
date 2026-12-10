@@ -70,6 +70,7 @@ import (
 
 const (
 	dohQueryTimeout = 8 * time.Second
+	dohAttemptTimeout = 2 * time.Second
 	dohMaxResponse  = 65535
 	dohCacheMaxTTL  = time.Hour
 )
@@ -186,7 +187,11 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 	var lastErr error
 	for offset := 0; offset < len(d.providers); offset++ {
 		provider := d.providers[(start+offset)%len(d.providers)]
-		queryCtx, cancel := context.WithTimeout(ctx, dohQueryTimeout)
+		attemptTimeout := dohQueryTimeout
+		if len(d.providers) > 1 {
+			attemptTimeout = dohAttemptTimeout
+		}
+		queryCtx, cancel := context.WithTimeout(ctx, attemptTimeout)
 		req, err := http.NewRequestWithContext(queryCtx, http.MethodPost, provider.endpoint, bytes.NewReader(query))
 		if err != nil {
 			cancel()
