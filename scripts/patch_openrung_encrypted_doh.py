@@ -463,7 +463,7 @@ replace_once("connectcore/engine.go",
 	// bootstrap would loop: the proxy needs the relay before that DNS can
 	// traverse the proxy. The Reality TLS server_name remains unchanged.
 	relayHost := strings.Trim(configInput.Relay.PublicHost, "[]")
-	if net.ParseIP(relayHost) == nil {
+	if configInput.BridgeHost == "" && net.ParseIP(relayHost) == nil {
 		dialer := s.protectedNetDialer(8 * time.Second)
 		resolver := dialer.Resolver
 		if resolver == nil {
