@@ -500,7 +500,7 @@ jobs:
           set -euo pipefail
           mkdir -p upgrade-test
           # This successful baseline run used the same pinned OpenWrt 24.10.8
-          # x86/64 rootfs. Never use 24.10.8 or another firmware release here.
+          # x86/64 rootfs. Never substitute a different firmware release here.
           gh run download 48671001493 \
             --repo "${GITHUB_REPOSITORY}" \
             --name openrung-openwrt-ipk \
