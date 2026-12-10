@@ -96,7 +96,9 @@ type protectedDoH struct {
 
 func platformDoHResolver(protector SocketProtector, nameservers []string) *net.Resolver {
 	if protector == nil || len(nameservers) == 0 {
-		return nil
+		return &net.Resolver{PreferGo: true, StrictErrors: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+			return nil, errors.New("protected DoH resolver requires a socket protector and configured bootstrap servers")
+		}}
 	}
 	doh, err := newProtectedDoH(protector, nameservers)
 	if err != nil {
@@ -489,7 +491,7 @@ replace_once("connectcore/engine.go",
 		dialer := s.protectedNetDialer(8 * time.Second)
 		resolver := dialer.Resolver
 		if resolver == nil {
-			resolver = net.DefaultResolver
+			return nil, errors.New("protected DNS resolver is unavailable; refusing plaintext DNS fallback")
 		}
 		addresses, resolveErr := resolver.LookupIP(res.ctx, "ip", relayHost)
 		if resolveErr != nil {
