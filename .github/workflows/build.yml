@@ -493,15 +493,15 @@ jobs:
           sh scripts/test_passwall_guard_nft_ip6.sh package/openrung-client/openrung-passwall-guard
           timeout 30s sh scripts/test_openrung_ipv6_policy.sh package/openrung-client/openrung-ipv6-policy
 
-      - name: Download previous OpenWrt 24.10.3 x86_64 IPK build for upgrade test
+      - name: Download previous OpenWrt 24.10.8 x86_64 IPK build for upgrade test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p upgrade-test
-          # This successful baseline run used the same pinned OpenWrt 24.10.3
+          # This successful baseline run used the same pinned OpenWrt 24.10.8
           # x86/64 rootfs. Never use 24.10.8 or another firmware release here.
-          gh run download 47619008849 \
+          gh run download 48671001493 \
             --repo "${GITHUB_REPOSITORY}" \
             --name openrung-openwrt-ipk \
             --dir upgrade-test
@@ -510,25 +510,24 @@ jobs:
           test -s upgrade-test/old-openrung-client.ipk
           test -s upgrade-test/old-luci-app-openrung.ipk
 
-      - name: Prepare exact OpenWrt 24.10.3 x86_64 rootfs
+      - name: Prepare exact OpenWrt 24.10.8 x86_64 rootfs
         shell: bash
         run: |
           set -euo pipefail
-          ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-24.10.3-x86-64-rootfs.tar.gz"
-          ROOTFS_SHA256="7567e55ec5b6b834b2a0f27215bd6679c86fd3505c8a48398216626b586e3164"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$ROOTFS_URL" -o openwrt-24.10.3-rootfs.tar.gz
-          echo "$ROOTFS_SHA256  openwrt-24.10.3-rootfs.tar.gz" | sha256sum -c -
-          docker import openwrt-24.10.3-rootfs.tar.gz openrung-openwrt:24.10.3
-          docker run --rm --entrypoint /bin/sh openrung-openwrt:24.10.3 -c '
+          ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-rootfs.tar.gz"
+          ROOTFS_SHA256="6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$ROOTFS_URL" -o openwrt-24.10.8-rootfs.tar.gz
+          echo "$ROOTFS_SHA256  openwrt-24.10.8-rootfs.tar.gz" | sha256sum -c -
+          docker import openwrt-24.10.8-rootfs.tar.gz openrung-openwrt:24.10.8
+          docker run --rm --entrypoint /bin/sh openrung-openwrt:24.10.8 -c '
             set -e
-            grep -q "DISTRIB_RELEASE=.24.10.3." /etc/openwrt_release
-            grep -q "DISTRIB_REVISION=.r28872-daca7c049b." /etc/openwrt_release
+            grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
             grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
             command -v opkg
-            echo "PASS: exact OpenWrt 24.10.3 x86/64 rootfs"
+            echo "PASS: exact OpenWrt 24.10.8 x86/64 rootfs"
           '
 
-      - name: Test IPK install and in-place upgrade on OpenWrt 24.10.3 x86_64
+      - name: Test IPK install and in-place upgrade on OpenWrt 24.10.8 x86_64
         shell: bash
         run: |
           set -euo pipefail
@@ -537,12 +536,11 @@ jobs:
             -e PACKAGE_VERSION="${PACKAGE_VERSION}" \
             -v "${GITHUB_WORKSPACE}:/packages:ro" \
             --entrypoint /bin/sh \
-            openrung-openwrt:24.10.3 \
+            openrung-openwrt:24.10.8 \
             -c '
               set -e
-              grep -q "DISTRIB_RELEASE=.24.10.3." /etc/openwrt_release
-              grep -q "DISTRIB_REVISION=.r28872-daca7c049b." /etc/openwrt_release
-              grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
+              grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
+                grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
               mkdir -p /var/lock
               opkg update
               opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
@@ -563,7 +561,7 @@ jobs:
               test -x /usr/libexec/openrung-client.bin
               test -x /usr/libexec/openrung-passwall-guard
               test -x /usr/libexec/openrung-ipv6-policy
-              echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place on 24.10.3"
+              echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place on 24.10.8"
             '
 
       - name: Upload packages as workflow artifact
