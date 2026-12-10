@@ -7,6 +7,7 @@ on:
       - feature/universal-arch-adapter
       - fix/openrung-universal-1.2.6-ipv6-parity
       - feature/universal-1.2.6-manual-broker-ip
+      - release/openwrt-24.10.8-broker-ip
     paths:
       - "scripts/**"
       - "README.md"
@@ -149,7 +150,7 @@ jobs:
           retention-days: 14
 
   package-openwrt-sdk:
-    name: Build native OpenWrt 24.10.3 x86_64 IPK
+    name: Build native OpenWrt 24.10.8 x86_64 IPK
     runs-on: ubuntu-24.04
     needs: cross-compile
     steps:
@@ -164,10 +165,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y file make gcc g++ zstd python3 rsync unzip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
-      - name: Download and verify official OpenWrt 24.10.3 x86_64 SDK
+      - name: Download and verify official OpenWrt 24.10.8 x86_64 SDK
         env:
-          SDK_URL: https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-sdk-24.10.3-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
-          SDK_SHA256: 5e189d938c2320c4c86a9565133970436a7ddf684ef8d01ee1c18c561c4ed643
+          SDK_URL: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+          SDK_SHA256: ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21
         run: |
           set -eux
           curl -fL "$SDK_URL" -o openwrt-sdk.tar.zst
@@ -219,16 +220,27 @@ jobs:
           tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | tee "$RUNNER_TEMP/openrung-luci-files"
           grep -Fx './usr/lib/lua/luci/controller/openrung.lua' "$RUNNER_TEMP/openrung-luci-files"
           grep -Fx './usr/lib/lua/luci/model/cbi/openrung/main.lua' "$RUNNER_TEMP/openrung-luci-files"
+      - name: Prepare stable 24.10.8 x86_64 release assets
+        run: |
+          set -eux
+          mkdir -p release-assets
+          mapfile -t IPKS < <(find openwrt-sdk-*/bin/packages/x86_64 -type f -name 'openrung-client_*.ipk' -print)
+          mapfile -t LUCI_IPKS < <(find openwrt-sdk-*/bin/packages/x86_64 -type f -name 'luci-app-openrung_*.ipk' -print)
+          test "${#IPKS[@]}" -eq 1
+          test "${#LUCI_IPKS[@]}" -eq 1
+          cp "${IPKS[0]}" release-assets/
+          cp "${LUCI_IPKS[0]}" release-assets/
+          cp "${IPKS[0]}" release-assets/openrung-client_x86_64.ipk
+          cp "${LUCI_IPKS[0]}" release-assets/luci-app-openrung_all.ipk
+          (cd release-assets && sha256sum ./*.ipk > IPK-SHA256SUMS && zip -j openrung-ipk.zip ./*.ipk)
       - name: Upload verified IPK package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-ipk-openwrt-24.10.3-x86_64
-          path: |
-            openwrt-sdk-*/bin/packages/x86_64/*/openrung-client_*.ipk
-            openwrt-sdk-*/bin/packages/x86_64/*/luci-app-openrung_*.ipk
+          name: openrung-ipk-openwrt-24.10.8-x86_64
+          path: release-assets/*
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
   package-openwrt-apkv3:
     name: Build native OpenWrt 25.12.6 x86_64 APKv3
