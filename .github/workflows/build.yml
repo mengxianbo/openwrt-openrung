@@ -111,7 +111,7 @@ jobs:
           # connectcore tests validate caller identity, ownership and file permissions.
           # They must run as the unprivileged GitHub runner user, never as root.
           (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
-          (cd wsscore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 sh -c 'cd wsscore && go test ./...'
 
       - name: Build Linux amd64 client
         working-directory: upstream
