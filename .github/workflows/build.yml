@@ -496,20 +496,15 @@ jobs:
           sh scripts/test_passwall_guard_nft_ip6.sh package/openrung-client/openrung-passwall-guard
           timeout 30s sh scripts/test_openrung_ipv6_policy.sh package/openrung-client/openrung-ipv6-policy
 
-      - name: Download previous 24.10.3 production IPKs as the upgrade baseline for 24.10.8
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download official 1.2.6+515 production Release IPKs as the upgrade baseline
         run: |
           set -euo pipefail
           mkdir -p upgrade-test
-          # This is the previous 24.10.3 production package, used only as the
-          # old installed version before upgrading inside the exact 24.10.8 rootfs.
-          gh run download 47619008849 \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name openrung-openwrt-ipk \
-            --dir upgrade-test
-          mv upgrade-test/openrung-client_x86_64.ipk upgrade-test/old-openrung-client.ipk
-          mv upgrade-test/luci-app-openrung_all.ipk upgrade-test/old-luci-app-openrung.ipk
+          RELEASE_BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/openrung-openwrt-24.10.3-x86_64-v1.2.6%2B515"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/openrung-client_x86_64.ipk" -o upgrade-test/old-openrung-client.ipk
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/luci-app-openrung_all.ipk" -o upgrade-test/old-luci-app-openrung.ipk
+          echo "66569fc049c96dbda59aef5386ca9da09efc094017a773d4c4bfe22d9da9dfe0  upgrade-test/old-openrung-client.ipk" | sha256sum -c -
+          echo "894b7d31a02aed2c9168fddc834cf99141c6922a117df52cb4457ab8946a08e2  upgrade-test/old-luci-app-openrung.ipk" | sha256sum -c -
           test -s upgrade-test/old-openrung-client.ipk
           test -s upgrade-test/old-luci-app-openrung.ipk
 
