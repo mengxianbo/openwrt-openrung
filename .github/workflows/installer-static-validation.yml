@@ -64,7 +64,7 @@ jobs:
           from pathlib import Path
           data=json.loads(Path('COMPATIBILITY-MANIFEST.json').read_text())
           assert data['supported_target']['firmware']=='OpenWrt'
-          assert data['supported_target']['version']=='24.10.3'
+          assert data['supported_target']['version']=='24.10.8'
           assert data['supported_target']['package_format']=='ipk'
           assert data['supported_target']['package_manager']=='opkg'
           assert data['supported_target']['client_package_arch']=='x86_64'
@@ -87,15 +87,17 @@ jobs:
           grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'routing_mark":    20306' scripts/patch_openrung_linux_direct.py
           grep -Fq 'outbound["routing_mark"] = 20306' scripts/sync_openrung_singbox_goldens.py
-          grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT' package/openrung-client/openrung-passwall-guard
           grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
-          ! grep -Eq 'iptables|ip6tables' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'IPTABLES="$(command -v iptables' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'IP6TABLES="$(command -v ip6tables' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'legacy_ensure "$IPTABLES"' package/openrung-client/openrung-passwall-guard
       - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
-          grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'Universal architecture cross-compile validation' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-v' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
           test ! -e .github/workflows/build-arm.yml
