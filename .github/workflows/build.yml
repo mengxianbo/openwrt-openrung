@@ -175,10 +175,6 @@ jobs:
             package/openrung-client/openrung-ipv6-policy \
             work/client/usr/libexec/openrung-ipv6-policy
 
-          install -m 0755 \
-            package/openrung-client/openrung-ipv6-policy \
-            work/client/usr/libexec/openrung-ipv6-policy
-
           # opkg runs this after installation to register the init script.
           install -m 0755 \
             package/openrung-client/openrung.postinst \
@@ -399,7 +395,6 @@ jobs:
           sh -n package/openrung-client/openrung.postinst
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
-          sh -n package/openrung-client/openrung-ipv6-policy
           sh -n package/openrung-client/openrung-ipv6-policy
 
           for pkg in \
