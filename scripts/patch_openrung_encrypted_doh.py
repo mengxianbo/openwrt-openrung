@@ -202,7 +202,11 @@ func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, erro
 		resp, err := provider.client.Do(req)
 		if err != nil {
 			cancel()
-			lastErr = fmt.Errorf("DoH provider %s: %w", provider.host, err)
+			providerErr := fmt.Errorf("DoH provider %s: %w", provider.host, err)
+			if IsSocketProtectionFailed(providerErr) {
+				return nil, providerErr
+			}
+			lastErr = providerErr
 			continue
 		}
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, dohMaxResponse+1))
