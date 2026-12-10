@@ -164,7 +164,7 @@ jobs:
       - name: Install SDK host dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y file make gcc g++ zstd python3 rsync unzip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
+          sudo apt-get install -y file make gcc g++ zstd python3 rsync unzip zip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
       - name: Download and verify official OpenWrt 24.10.8 x86_64 SDK
         env:
           SDK_URL: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
@@ -233,6 +233,31 @@ jobs:
           cp "${IPKS[0]}" release-assets/openrung-client_x86_64.ipk
           cp "${LUCI_IPKS[0]}" release-assets/luci-app-openrung_all.ipk
           (cd release-assets && sha256sum ./*.ipk > IPK-SHA256SUMS && zip -j openrung-ipk.zip ./*.ipk)
+      - name: Test SDK-built IPKs on exact OpenWrt 24.10.8 x86_64 rootfs
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-rootfs.tar.gz"
+          ROOTFS_SHA256="6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$ROOTFS_URL" -o openwrt-24.10.8-rootfs.tar.gz
+          echo "$ROOTFS_SHA256  openwrt-24.10.8-rootfs.tar.gz" | sha256sum -c -
+          docker import openwrt-24.10.8-rootfs.tar.gz openrung-openwrt:24.10.8-sdk
+          docker run --rm --network bridge \
+            -v "$GITHUB_WORKSPACE/release-assets:/packages:ro" \
+            --entrypoint /bin/sh openrung-openwrt:24.10.8-sdk -c '
+              set -e
+              grep -q "DISTRIB_RELEASE=.24.10.8." /etc/openwrt_release
+              grep -q "DISTRIB_REVISION=.r29233-443ec4032a." /etc/openwrt_release
+              grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
+              opkg update
+              opkg install /packages/openrung-client_x86_64.ipk /packages/luci-app-openrung_all.ipk
+              test -x /usr/libexec/openrung-client.bin
+              test -x /usr/libexec/openrung-passwall-guard
+              test -x /usr/libexec/openrung-ipv6-policy
+              test -x /etc/init.d/openrung
+              grep -q "broker_ip" /etc/config/openrung
+              echo "PASS: exact SDK-built IPKs installed on OpenWrt 24.10.8 x86/64"
+            '
       - name: Upload verified IPK package
         if: success()
         uses: actions/upload-artifact@v4
