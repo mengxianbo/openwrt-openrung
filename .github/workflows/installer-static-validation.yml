@@ -79,6 +79,8 @@ jobs:
           grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
           grep -Fq 'config_get broker_ip main broker_ip ""' package/openrung-client/openrung.init
+          grep -Fq "option broker_ip '104.29.125.90'" package/openrung-client/openrung.config
+          grep -Fq 'isCloudflareBrokerAddress(address) && len(d.brokerIPs) != 0' scripts/patch_openrung_broker_ip.py
           grep -Fq 'OPENRUNG_BROKER_IPS="$broker_ip"' package/openrung-client/openrung.init
           grep -Fq 'broker_ip.datatype = "ip4addr"' package/luci-app-openrung/openrung.lua
           ! grep -Fq 'broker_ip.default =' package/luci-app-openrung/openrung.lua
