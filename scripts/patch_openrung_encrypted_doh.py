@@ -511,6 +511,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -522,6 +523,16 @@ func (p *dohRecordingProtector) Protect(fd int32) bool {
 	if fd < 0 { return false }
 	p.calls.Add(1)
 	return true
+}
+
+type dohKernelMarkProtector struct { mark atomic.Int32 }
+func (p *dohKernelMarkProtector) Protect(fd int32) bool {
+	if fd < 0 { return false }
+	if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, 36, 0x4f52); err != nil { return false }
+	mark, err := syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, 36)
+	if err != nil { return false }
+	p.mark.Store(int32(mark))
+	return mark == 0x4f52
 }
 
 func TestProtectedDoHRejectsUnknownBootstrapIP(t *testing.T) {
@@ -554,7 +565,7 @@ func TestProtectedDoHPOSTUsesProtectedTLSAndCachesByTTL(t *testing.T) {
 	cert, err := x509.ParseCertificate(server.Certificate().Raw)
 	if err != nil { t.Fatal(err) }
 	roots := x509.NewCertPool(); roots.AddCert(cert)
-	protector := &dohRecordingProtector{}
+	protector := &dohKernelMarkProtector{}
 	dialer := &net.Dialer{Timeout: 2*time.Second, Control: SocketControl(protector)}
 	transport := &http.Transport{
 		Proxy:nil,
@@ -576,7 +587,7 @@ func TestProtectedDoHPOSTUsesProtectedTLSAndCachesByTTL(t *testing.T) {
 		_ = conn.Close()
 	}
 	if got:=requests.Load(); got!=1 { t.Fatalf("DoH requests=%d, want one cached request",got) }
-	if protector.calls.Load()==0 { t.Fatal("HTTPS socket did not pass through SocketControl") }
+	if got:=protector.mark.Load(); got!=0x4f52 { t.Fatalf("DoH HTTPS socket SO_MARK=%#x, want 0x4f52",got) }
 }
 
 func TestProtectedDoHRejectsInvalidTLSCertificate(t *testing.T) {
