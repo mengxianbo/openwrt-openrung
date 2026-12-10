@@ -58,7 +58,7 @@ done
 [ "$changed" -eq 0 ] || uci -q commit openrung
 if [ -x /etc/init.d/openrung ]; then
   /etc/init.d/openrung enable
-  if [ "$(uci -q get openrung.main.enabled)" = "1" ] && [ -S /var/run/ubus.sock ]; then
+  if [ "$(uci -q get openrung.main.enabled)" = "1" ] && [ "$(cat /proc/1/comm 2>/dev/null)" = "procd" ] && [ -S /var/run/ubus.sock ]; then
     /etc/init.d/openrung restart
   fi
 fi
