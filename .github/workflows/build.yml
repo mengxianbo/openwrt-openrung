@@ -376,6 +376,49 @@ jobs:
           ls -lh ./*.ipk
           cat IPK-SHA256SUMS
 
+      - name: Build native IPKs with official OpenWrt 24.10.8 x86_64 SDK
+        env:
+          SDK_URL: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+          SDK_SHA256: ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21
+        run: |
+          set -euxo pipefail
+          curl --fail --location --retry 5 --retry-all-errors "$SDK_URL" -o openwrt-sdk-24.10.8.tar.zst
+          echo "$SDK_SHA256  openwrt-sdk-24.10.8.tar.zst" | sha256sum -c -
+          tar --zstd -xf openwrt-sdk-24.10.8.tar.zst
+          SDK_DIR="$(find "$PWD" -maxdepth 1 -type d -name 'openwrt-sdk-24.10.8-*' -print -quit)"
+          test -n "$SDK_DIR"
+          cp LICENSE COPYRIGHT.md THIRD_PARTY_NOTICES.md DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK_DIR/"
+          mkdir -p "$SDK_DIR/dl"
+          install -m 0755 openrung-client "$SDK_DIR/dl/openrung-client.bin"
+          mkdir -p "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
+          cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
+          cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
+          SDK_VERSION="1.2.7+${GITHUB_RUN_NUMBER}"
+          sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$SDK_VERSION/" "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
+          make -C "$SDK_DIR" defconfig
+          make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
+          mapfile -t CLIENT_IPKS < <(find "$SDK_DIR/bin/packages" -type f -name 'openrung-client_*.ipk' -print)
+          mapfile -t LUCI_IPKS < <(find "$SDK_DIR/bin/packages" -type f -name 'luci-app-openrung_*.ipk' -print)
+          test "${#CLIENT_IPKS[@]}" -eq 1
+          test "${#LUCI_IPKS[@]}" -eq 1
+          CLIENT_NAME="$(basename "${CLIENT_IPKS[0]}")"
+          PACKAGE_VERSION="${CLIENT_NAME#openrung-client_}"
+          PACKAGE_VERSION="${PACKAGE_VERSION%_x86_64.ipk}"
+          LUCI_NAME="$(basename "${LUCI_IPKS[0]}")"
+          test "$LUCI_NAME" = "luci-app-openrung_${PACKAGE_VERSION}_all.ipk"
+          rm -f openrung-client_*_x86_64.ipk luci-app-openrung_*_all.ipk openrung-client_x86_64.ipk luci-app-openrung_all.ipk IPK-SHA256SUMS openrung-ipk.zip out/*.ipk
+          cp "${CLIENT_IPKS[0]}" "$CLIENT_NAME"
+          cp "${LUCI_IPKS[0]}" "$LUCI_NAME"
+          cp "$CLIENT_NAME" openrung-client_x86_64.ipk
+          cp "$LUCI_NAME" luci-app-openrung_all.ipk
+          cp "$CLIENT_NAME" "$LUCI_NAME" out/
+          sha256sum ./*.ipk > IPK-SHA256SUMS
+          zip -j openrung-ipk.zip "$CLIENT_NAME" "$LUCI_NAME"
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> "$GITHUB_ENV"
+          echo "SDK_PACKAGE_VERSION=$PACKAGE_VERSION"
+          ls -lh "$CLIENT_NAME" "$LUCI_NAME"
+          cat IPK-SHA256SUMS
+
       - name: Verify OpenWrt IPK packages
         run: |
           set -eux
