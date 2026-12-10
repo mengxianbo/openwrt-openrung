@@ -95,19 +95,17 @@ replace_once('''func isCloudflareBrokerAddress(address string) bool {
 }
 
 func isConfiguredBrokerAddress(address string) bool {
-\thost, port, err := net.SplitHostPort(address)
-\tif err != nil {
-\t\treturn false
-\t}
-\tparsed, parseErr := url.Parse(DefaultBrokerURL)
-\tif parseErr != nil || parsed.Hostname() == "" {
-\t\treturn false
-\t}
-\treturn port == "443" && strings.EqualFold(strings.TrimSuffix(host, "."), parsed.Hostname())
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return false
+	}
+	// Scope the preferred IP strictly to the official Cloudflare Broker.
+	// A user-authorized custom Broker hostname must continue using DNS.
+	host = strings.TrimSuffix(host, ".")
+	return port == "443" && strings.EqualFold(host, cloudflareBrokerHost)
 }''')
 replace_once('''	"net/http"
 	"strings"''', '''	"net/http"
-	"net/url"
 	"os"
 	"strings"''')
 replace_once('''	azureSNI          bool
@@ -245,15 +243,13 @@ func TestConfiguredBrokerIPsIgnoresInvalidAndDuplicateValues(t *testing.T) {
 	}
 }
 
-func TestBrokerIPPinningOnlyMatchesConfiguredBrokerHTTPS(t *testing.T) {
-	old := DefaultBrokerURL
-	DefaultBrokerURL = "https://broker.custom.example/"
-	defer func() { DefaultBrokerURL = old }()
+func TestBrokerIPPinningOnlyMatchesOfficialBrokerHTTPS(t *testing.T) {
 	cases := map[string]bool{
-		"broker.custom.example:443": true,
-		"broker.custom.example.:443": true,
-		"BROKER.CUSTOM.EXAMPLE:443": true,
-		"broker.custom.example:80": false,
+		"broker.openrung.org:443": true,
+		"broker.openrung.org.:443": true,
+		"BROKER.OPENRUNG.ORG:443": true,
+		"broker.openrung.org:80": false,
+		"broker.custom.example:443": false,
 		"other.example:443": false,
 		"relay.openrung.org:443": false,
 	}
