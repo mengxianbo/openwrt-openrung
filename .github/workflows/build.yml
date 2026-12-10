@@ -84,6 +84,7 @@ jobs:
             wsscore/resolver_other.go \
             connectcore/engine.go \
             connectcore/sockets.go \
+            connectcore/splittunnel_test.go \
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
