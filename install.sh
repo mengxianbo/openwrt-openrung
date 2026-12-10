@@ -36,7 +36,7 @@ if [ "$PM" = apk ]; then
 else
  case "$MACHINE" in
   x86_64|amd64)
-   case "$RELEASE" in 23.05*) : ;; 24.10.3) : ;; *) die "x86_64 IPK 自动安装仅支持已验收的 OpenWrt 23.05（实机）及 24.10.3；当前 $RELEASE。" ;; esac
+   case "$RELEASE" in 23.05*) : ;; 24.10.3|24.10.8) : ;; *) die "x86_64 IPK 自动安装仅支持已验收的 OpenWrt 23.05（实机）及 24.10.3；当前 $RELEASE。" ;; esac
    hasarch x86_64 || die "opkg 未声明 x86_64 ABI。"; CLIENT=openrung-client_x86_64.ipk ;;
   aarch64|arm64)
    [ "$RELEASE" = 24.10.3 ] || die "ARM64 IPK 当前仅适用于 OpenWrt 24.10.3。"
@@ -54,14 +54,23 @@ fi
 ARCH_INFO="$DIST_ARCH"; [ -n "$ARCH_INFO" ] || ARCH_INFO="$APK_ARCH"; [ -n "$ARCH_INFO" ] || ARCH_INFO=unknown
 say "识别结果：系统=$DISTRO 版本=$RELEASE Target=$TARGET CPU=$MACHINE 包管理器=$PM 架构=$ARCH_INFO"
 say "安装包：$CLIENT + $LUCI ($FORMAT)"
+EXPECTED_TAG=""
+if [ "$PM" = opkg ] && [ "$MACHINE" = "x86_64" ] && [ "$RELEASE" = "24.10.8" ]; then
+ EXPECTED_TAG="openrung-openwrt-24.10.8-x86_64-v1.2.7+1"
+ API_URL="https://api.github.com/repos/$REPO/releases/tags/$EXPECTED_TAG"
+fi
 mkdir -p "$WORK"; cd "$WORK"; rm -f "$CLIENT" "$LUCI" SHA256SUMS selected.sha256 release.json
 download "$API_URL" release.json
 TAG="$(jv tag_name release.json)"; PRE="$(jv prerelease release.json)"; DRAFT="$(jv draft release.json)"
-case "$TAG" in openrung-universal-v*) : ;; *) die "Latest Release 不是 Universal 通用版（检测到 $TAG），为避免误装专版而停止。" ;; esac
-[ "$PRE" = false ] && [ "$DRAFT" = false ] || die "Latest Release 为预发布版、草稿或状态不明。"
+if [ -n "$EXPECTED_TAG" ]; then
+ [ "$TAG" = "$EXPECTED_TAG" ] || die "24.10.8 x86_64 专版 Release 标签不匹配：$TAG"
+else
+ case "$TAG" in openrung-universal-v*) : ;; *) die "Latest Release 不是 Universal 通用版（检测到 $TAG），为避免误装专版而停止。" ;; esac
+fi
+[ "$PRE" = false ] && [ "$DRAFT" = false ] || die "Release 为预发布版、草稿或状态不明。"
 case "$TAG" in */*|*..*) die "Release 标签格式不安全。" ;; esac
 BASE="https://github.com/$REPO/releases/download/$TAG"
-say "采用最新正式通用版：$TAG"
+if [ -n "$EXPECTED_TAG" ]; then say "采用 OpenWrt 24.10.8 x86_64 正式专版：$TAG"; else say "采用最新正式通用版：$TAG"; fi
 download "$BASE/SHA256SUMS" SHA256SUMS
 download "$BASE/$CLIENT" "$CLIENT"; download "$BASE/$LUCI" "$LUCI"
 verify "$CLIENT"; verify "$LUCI"
