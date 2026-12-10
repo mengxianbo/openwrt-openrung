@@ -94,6 +94,8 @@ jobs:
             connectcore/client/singbox_config_test.go
           # Apply only intentional config deltas to expected fixtures: routing_mark=0x4f52
           # and TUN fake-IP reserved-range rejection. Tests still compare generated output.
+          (cd wsscore && go mod tidy)
+          (cd connectcore && go mod tidy)
           python3 ../scripts/sync_openrung_singbox_goldens.py .
 
       - name: Test Sing-box configuration and Linux direct-WAN socket protection
