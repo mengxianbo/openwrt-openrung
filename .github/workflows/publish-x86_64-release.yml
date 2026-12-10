@@ -100,6 +100,8 @@ jobs:
           set -euo pipefail
           assets=(release-assets/openrung-client_x86_64.ipk release-assets/luci-app-openrung_all.ipk release-assets/IPK-SHA256SUMS release-assets/openrung-ipk.zip)
           shopt -s nullglob
+          versioned_assets=(release-assets/openrung-client_*_x86_64.ipk release-assets/luci-app-openrung_*_all.ipk)
+          assets+=("${versioned_assets[@]}")
           source_assets=(release-assets/*-source-*.tar.gz)
           if (( ${#source_assets[@]} > 0 )); then
             assets+=("${source_assets[@]}")
