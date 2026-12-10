@@ -239,7 +239,7 @@ func configureSocketProtection(engine *connectcore.Engine) error {
 	if len(servers) == 0 {
 		return errors.New("no usable DNS server configured; refusing an unprotected DNS fallback")
 	}
-	engine.SocketProtector = linuxSocketProtector{}
+	engine.SocketProtector = &linuxSocketProtector{}
 	engine.SetDNSServers(servers)
 	return nil
 }
