@@ -28,7 +28,7 @@ const (
 	cacheLimit = 4096
 )
 
-type entry struct { packet []byte; expires time.Time }
+type entry struct { packet []byte; stored time.Time; expires time.Time }
 type cacheStore struct { mu sync.Mutex; items map[string]entry }
 
 func (c *cacheStore) get(key string) ([]byte, bool) {
@@ -36,13 +36,13 @@ func (c *cacheStore) get(key string) ([]byte, bool) {
 	v, ok := c.items[key]
 	if !ok { return nil, false }
 	if !time.Now().Before(v.expires) { delete(c.items,key); return nil,false }
-	return append([]byte(nil),v.packet...),true
+	packet := append([]byte(nil),v.packet...)\n\tageDNSPacket(packet, time.Since(v.stored))\n\treturn packet,true
 }
 func (c *cacheStore) put(key string, packet []byte, ttl uint32) {
 	if ttl == 0 || ttl > 86400 { return }
 	c.mu.Lock(); defer c.mu.Unlock()
 	if len(c.items) >= cacheLimit { for k := range c.items { delete(c.items,k); break } }
-	c.items[key] = entry{append([]byte(nil),packet...),time.Now().Add(time.Duration(ttl)*time.Second)}
+	now := time.Now()\n\tc.items[key] = entry{packet:append([]byte(nil),packet...),stored:now,expires:now.Add(time.Duration(ttl)*time.Second)}
 }
 
 type resolver struct {
@@ -117,6 +117,32 @@ func firstA(msg []byte) net.IP {
 func skipName(b []byte,p int) int {
 	for steps:=0;steps<128&&p<len(b);steps++ { x:=int(b[p]); if x==0{return p+1}; if x&0xc0==0xc0 { if p+1>=len(b){return -1}; return p+2 }; if x&0xc0!=0||p+1+x>len(b){return -1}; p+=1+x }; return -1
 }
+func ageDNSPacket(msg []byte, age time.Duration) {
+	if len(msg) < 12 { return }
+	seconds := uint32(age / time.Second)
+	qd := int(binary.BigEndian.Uint16(msg[4:6]))
+	counts := []int{
+		int(binary.BigEndian.Uint16(msg[6:8])),
+		int(binary.BigEndian.Uint16(msg[8:10])),
+		int(binary.BigEndian.Uint16(msg[10:12])),
+	}
+	p := 12
+	for i:=0; i<qd; i++ {
+		p=skipName(msg,p); if p<0||p+4>len(msg){return}; p+=4
+	}
+	for _, count := range counts {
+		for i:=0; i<count; i++ {
+			p=skipName(msg,p); if p<0||p+10>len(msg){return}
+			ttlOffset:=p+4
+			ttl:=binary.BigEndian.Uint32(msg[ttlOffset:ttlOffset+4])
+			if ttl>seconds { ttl-=seconds } else { ttl=0 }
+			binary.BigEndian.PutUint32(msg[ttlOffset:ttlOffset+4],ttl)
+			rdlen:=int(binary.BigEndian.Uint16(msg[p+8:p+10]))
+			p+=10; if p+rdlen>len(msg){return}; p+=rdlen
+		}
+	}
+}
+
 func minTTL(msg []byte) uint32 {
 	if len(msg)<12{return 0}; qd:=int(binary.BigEndian.Uint16(msg[4:6])); an:=int(binary.BigEndian.Uint16(msg[6:8])); ns:=int(binary.BigEndian.Uint16(msg[8:10])); ar:=int(binary.BigEndian.Uint16(msg[10:12])); p:=12
 	for i:=0;i<qd;i++ { p=skipName(msg,p); if p<0||p+4>len(msg){return 0}; p+=4 }
