@@ -60,6 +60,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -126,59 +128,95 @@ func (d *protectedDoH) resolver() *net.Resolver {
 }
 
 func newProtectedDoH(protector SocketProtector, nameservers []string) (*protectedDoH, error) {
-	known := map[string]struct{ host, endpoint string }{
-		"1.1.1.1": {"cloudflare-dns.com", "https://cloudflare-dns.com/dns-query"},
-		"8.8.8.8": {"dns.google", "https://dns.google/dns-query"},
+	if protector == nil {
+		return nil, errors.New("socket protector is required for DoH")
 	}
+	primary := strings.TrimSpace(os.Getenv("OPENRUNG_DOH_PRIMARY"))
+	secondary := strings.TrimSpace(os.Getenv("OPENRUNG_DOH_SECONDARY"))
+	if primary == "" { primary = "https://cloudflare-dns.com/dns-query" }
+	if secondary == "" { secondary = "https://dns.google/dns-query" }
+	if primary == secondary { return nil, errors.New("primary and secondary DoH URLs must differ") }
 	result := &protectedDoH{cache: make(map[string]dohCacheEntry)}
-	seen := make(map[string]bool)
-	for _, raw := range nameservers {
-		ip := net.ParseIP(strings.TrimSpace(raw))
-		if ip == nil {
-			return nil, fmt.Errorf("DoH bootstrap server must be an IP literal: %q", raw)
+	for _, raw := range []string{primary, secondary} {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Port() != "" {
+			return nil, fmt.Errorf("invalid HTTPS DoH URL %q", raw)
 		}
-		key := ip.String()
-		if seen[key] {
-			continue
+		host := strings.ToLower(u.Hostname())
+		if net.ParseIP(host) == nil {
+			if err := validateDoHHostname(host); err != nil { return nil, fmt.Errorf("invalid DoH hostname %q: %w", host, err) }
 		}
-		seen[key] = true
-		spec, ok := known[key]
-		if !ok {
-			return nil, fmt.Errorf("no authenticated DoH endpoint is pinned for DNS IP %q", key)
-		}
-		dialer := &net.Dialer{
-			Timeout:   dohQueryTimeout,
-			KeepAlive: 30 * time.Second,
-			Control:   SocketControl(protector),
-		}
+		path := u.EscapedPath()
+		if path == "" { path = "/dns-query" }
+		endpoint := "https://" + host + path
+		addresses, err := resolveDoHBootstrap(host, protector)
+		if err != nil { return nil, fmt.Errorf("bootstrap DoH endpoint %s: %w", host, err) }
+		if len(addresses) == 0 { return nil, fmt.Errorf("bootstrap DoH endpoint %s returned no IP addresses", host) }
+		dialer := &net.Dialer{Timeout:dohQueryTimeout, KeepAlive:30*time.Second, Control:SocketControl(protector)}
+		ips := append([]net.IP(nil), addresses...)
 		transport := &http.Transport{
-			Proxy: nil,
-			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-				return dialer.DialContext(ctx, "tcp", net.JoinHostPort(key, "443"))
+			Proxy:nil,
+			DialContext:func(ctx context.Context, network, _ string)(net.Conn,error) {
+				var last error
+				for _, ip := range ips {
+					conn, dialErr := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), "443"))
+					if dialErr == nil { return conn, nil }
+					last = dialErr
+				}
+				return nil, fmt.Errorf("protected DoH endpoint dial failed: %w", last)
 			},
-			TLSClientConfig: &tls.Config{
-				ServerName: spec.host,
-				MinVersion: tls.VersionTLS12,
-			},
-			ForceAttemptHTTP2: true,
-			MaxIdleConns: 4,
-			MaxIdleConnsPerHost: 2,
-			IdleConnTimeout: 30 * time.Second,
-			TLSHandshakeTimeout: dohQueryTimeout,
-			ResponseHeaderTimeout: dohQueryTimeout,
-			ExpectContinueTimeout: time.Second,
+			TLSClientConfig:&tls.Config{ServerName:host, MinVersion:tls.VersionTLS12},
+			ForceAttemptHTTP2:true, MaxIdleConns:4, MaxIdleConnsPerHost:2,
+			IdleConnTimeout:30*time.Second, TLSHandshakeTimeout:dohQueryTimeout,
+			ResponseHeaderTimeout:dohQueryTimeout, ExpectContinueTimeout:time.Second,
 		}
 		result.providers = append(result.providers, dohProvider{
-			ip: key, host: spec.host, endpoint: spec.endpoint,
-			client: &http.Client{Transport: transport, Timeout: dohQueryTimeout, CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			}},
+			ip:addresses[0].String(), host:host, endpoint:endpoint,
+			client:&http.Client{Transport:transport,Timeout:dohQueryTimeout,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}},
 		})
 	}
-	if len(result.providers) == 0 {
-		return nil, errors.New("no DoH bootstrap servers configured")
+	return result,nil
+}
+
+func validateDoHHostname(host string) error {
+	if len(host)>253 || !strings.Contains(host,".") || strings.HasPrefix(host,".") || strings.HasSuffix(host,".") { return errors.New("hostname must be a fully-qualified DNS name") }
+	for _, label := range strings.Split(host,".") {
+		if len(label)==0 || len(label)>63 || label[0]=='-' || label[len(label)-1]=='-' { return errors.New("invalid DNS label") }
+		for _, ch := range label { if !(ch>='a'&&ch<='z') && !(ch>='0'&&ch<='9') && ch!='-' { return errors.New("invalid DNS label character") } }
 	}
-	return result, nil
+	return nil
+}
+
+// Resolve custom DoH endpoint names only through a pinned HTTPS bootstrap.
+// The bootstrap request is itself protected by SO_MARK and verifies the
+// Cloudflare TLS hostname; it never invokes the system resolver.
+func resolveDoHBootstrap(host string, protector SocketProtector) ([]net.IP,error) {
+	if ip:=net.ParseIP(host); ip!=nil { return []net.IP{ip},nil }
+	var addresses []net.IP
+	for _, qtype := range []uint16{dns.TypeA,dns.TypeAAAA} {
+		query:=new(dns.Msg); query.SetQuestion(dns.Fqdn(host),qtype)
+		wire,err:=query.Pack(); if err!=nil{return nil,err}
+		ctx,cancel:=context.WithTimeout(context.Background(),dohQueryTimeout)
+		dialer:=&net.Dialer{Timeout:dohQueryTimeout,Control:SocketControl(protector)}
+		transport:=&http.Transport{Proxy:nil,
+			DialContext:func(ctx context.Context,network,_ string)(net.Conn,error){return dialer.DialContext(ctx,"tcp","1.1.1.1:443")},
+			TLSClientConfig:&tls.Config{ServerName:"cloudflare-dns.com",MinVersion:tls.VersionTLS12},
+			TLSHandshakeTimeout:dohQueryTimeout,ResponseHeaderTimeout:dohQueryTimeout}
+		client:=&http.Client{Transport:transport,Timeout:dohQueryTimeout}
+		req,err:=http.NewRequestWithContext(ctx,http.MethodPost,"https://cloudflare-dns.com/dns-query",bytes.NewReader(wire))
+		if err!=nil{cancel();transport.CloseIdleConnections();return nil,err}
+		req.Header.Set("Content-Type","application/dns-message");req.Header.Set("Accept","application/dns-message")
+		resp,err:=client.Do(req)
+		if err!=nil{cancel();transport.CloseIdleConnections();return nil,err}
+		body,readErr:=io.ReadAll(io.LimitReader(resp.Body,dohMaxResponse+1));closeErr:=resp.Body.Close()
+		cancel();transport.CloseIdleConnections()
+		if readErr!=nil{return nil,readErr};if closeErr!=nil{return nil,closeErr}
+		if resp.StatusCode!=http.StatusOK || len(body)==0 || len(body)>dohMaxResponse || !strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")),"application/dns-message") { return nil,errors.New("invalid HTTPS bootstrap DNS response") }
+		var answer dns.Msg;if err:=answer.Unpack(body);err!=nil{return nil,err}
+		if answer.Rcode!=dns.RcodeSuccess{return nil,fmt.Errorf("bootstrap DNS returned %s",dns.RcodeToString[answer.Rcode])}
+		for _,rr:=range answer.Answer { switch record:=rr.(type) { case *dns.A: addresses=append(addresses,record.A); case *dns.AAAA: addresses=append(addresses,record.AAAA) } }
+	}
+	return addresses,nil
 }
 
 func (d *protectedDoH) exchange(ctx context.Context, query []byte) ([]byte, error) {
