@@ -1,4 +1,5 @@
 name: OpenRung Universal generic x86_64 APKv3 family
+# The pinned SDK is a reproducible build toolchain, not an OpenWrt runtime-version allowlist.
 
 on:
   workflow_dispatch:
