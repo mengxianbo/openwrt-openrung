@@ -1,44 +1,53 @@
-# OpenRung 兼容性与构建审计
+# OpenRung Universal 9.9.9 兼容性与构建审计
 
-## 当前唯一支持目标
+## 目标范围（开发中，非正式支持承诺）
 
-| 项目 | 目标 |
+| 项目 | 设计 |
 |---|---|
-| 固件 | OpenWrt 24.10.8 r29233-443ec4032a |
-| LuCI | openwrt-24.10 / 25.250.61039~923f8d9 |
+| 固件家族 | 官方 OpenWrt |
+| OpenWrt target | x86/64 |
 | CPU | x86_64 / amd64 |
-| OpenWrt 目标 | x86/64 |
-| 包管理器 | opkg |
-| 包格式 | IPK |
+| 包管理器 | 自动识别 opkg 或 apk-tools v3 |
+| 包格式 | 原生 IPK 或原生 APKv3 |
 | 客户端包架构 | x86_64 |
-| LuCI 包架构 | all |
+| LuCI 包架构 | all / noarch |
+| 版本策略 | 不设固定 OpenWrt 小版本白名单；以包 ABI、依赖和运行验收为准 |
 
-主路由、旁路由、PVE LXC、x86_64 实体机共用同一组 IPK，不因部署角色拆分。
+主路由、旁路由、PVE LXC、虚拟机和 x86_64 实体机共用同一 CPU/包架构资产；部署角色不用于拆包。
 
-## 明确排除
+## 构建基线
 
-ARM、ARM64、ARMv7、APK、OpenWrt 其他版本，以及 ImmortalWrt、iStoreOS、LEDE、KWRT、X-WRT 均不属于当前构建、安装器或正式支持范围。历史 Release 中仍存在的旧资产仅供历史追溯，不构成当前兼容承诺。
+- 功能基线：OpenRung OpenWrt 24.10.8 x86_64 1.2.7+766。
+- 上游源代码固定提交：9240c6aa1224dc39f998dbcd45a8f7974b1973c1。
+- IPK：使用官方 OpenWrt 24.10.8 x86_64 SDK 原生构建。
+- APKv3：使用官方 OpenWrt 25.12.6 x86_64 SDK 原生构建。
+- 两种包分别构建、分别校验，不通过改扩展名或重打包冒充另一种格式。
 
-## 固定构建输入
+## 自动识别与安全边界
 
-- 官方 x86/64 rootfs：`openwrt-24.10.8-x86-64-rootfs.tar.gz`
-- rootfs SHA256：`6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d`
-- 唯一构建工作流：`.github/workflows/build.yml`
+1. 必须识别 DISTRIB_ID=OpenWrt、DISTRIB_TARGET=x86/64 和 x86_64/amd64 CPU。
+2. 通过包管理器能力识别 opkg/IPK 或 apk/APKv3，不按 OpenWrt 小版本号硬编码分支。
+3. 必须核对包管理器声明的架构、包元数据、依赖、ABI 和 SHA256。
+4. 同时检测到两个包管理器、架构未知、包格式不匹配或依赖不满足时 fail closed。
+5. 识别成功只代表选择了候选包族，不代表该固件版本已经获得正式支持。
+6. Debian、Ubuntu、generic Linux、ARM/ARM64/ARMv7 及第三方固件不属于当前范围。
 
-## 必须通过的自动化检查
+## 当前验证状态
 
-1. Go 单元测试。
-2. Linux VLESS TCP 实际 Socket `SO_MARK=0x4f52`。
-3. UDP 打洞实际 Socket `SO_MARK=0x4f52`。
-4. SO_MARK 设置失败时 Fail Closed。
-5. DNS 环境变量正确传递。
-6. IPK 结构、架构、SHA256 检查。
-7. 官方 OpenWrt 24.10.8 x86/64 rootfs 中安装和原位升级测试。
+- OpenWrt 24.10.8 x86_64 SDK 的 IPK 构建、原生包控制信息、包内容与 SHA256 检查已通过一次 CI。
+- 安装器 shell 语法、ShellCheck、兼容清单和生产行为静态契约检查已通过。
+- APKv3 采用 25.12.6 SDK；当前正在把原生 ADB 元数据和索引校验接入 CI，必须以最新提交的完整成功记录为准。
+- 以上构建和静态检查不等于 9.9.9 软件包已完成 VM 或实体机安装验收。
+- 用户已确认其 24.10.8 基线环境验收成功；这不替代新 9.9.9 包的安装、升级、卸载和回归验收。
 
-CI 容器测试不能替代主路由、旁路由、PVE LXC、实体机的真实设备验收。任何未实际验证的环境不得标记为实机通过。
+## 正式支持门槛
 
-## 发布策略
+每个候选固件/包管理器组合都必须分别在真实启动的 x86_64 虚拟机和至少一台 x86_64 实体设备上完成：
 
-只有 `Build OpenRung OpenWrt IPK` 工作流成功后，才可手动运行 `Publish OpenWrt 24.10.8 x86_64 IPK Release`。发布器只接受成功的 main 分支构建 Run，拒绝重复 tag/release，并只发布 x86_64 客户端 IPK、架构无关 LuCI IPK 和校验清单。
+- 首次安装、原位升级、卸载、重装、冷启动和重启。
+- procd 服务启动、SOCKS5 127.0.0.1:44025 监听及真实代理请求。
+- IPv4/IPv6、TCP/UDP SO_MARK=0x4f52、SO_MARK 失败时 fail-closed。
+- PassWall 回环防护、DNS 行为、UCI 配置保留。
+- 实体机额外检查物理网卡驱动、链路稳定、LAN/WAN 通信，以及网关、DHCP、防火墙、NAT、默认路由和 DNS 未被意外修改。
 
-安装器从 GitHub `/releases/latest` 读取最新正式 Release，并严格限制 tag 前缀为 `openrung-openwrt-24.10.8-x86_64-`。
+任何一项未通过都不得创建正式 Release 或把该目标加入安装器正式兼容清单。
