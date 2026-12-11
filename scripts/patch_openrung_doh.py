@@ -108,6 +108,12 @@ replace_once("cmd/client/headless.go",
 )''')
 
 replace_once("cmd/client/headless.go",
+'''configJSON, err := client.BuildSingBoxConfig(client.SingBoxConfigInput{Relay: selected, MTU: cfg.MTU})''',
+'''configJSON, err := client.BuildSingBoxConfig(client.SingBoxConfigInput{
+		Relay: selected, MTU: cfg.MTU, DNSServers: []string{"127.0.0.1:5353"},
+	})''')
+
+replace_once("cmd/client/headless.go",
 '''func fetchRelayList(ctx context.Context, brokerURL string, limit int) (brokerapi.RelayListResponse, error) {
 \tif strings.TrimSpace(brokerURL) != "" {
 \t\tbroker := client.BrokerClient{BaseURL: brokerURL}
