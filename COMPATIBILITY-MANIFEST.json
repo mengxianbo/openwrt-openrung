@@ -8,11 +8,27 @@
   "release_tag": "openrung-universal-v9.9.9",
   "status": "development-not-released",
   "scope": {
-    "cpu_architectures": ["x86_64", "amd64"],
-    "package_managers": ["opkg"],
-    "package_formats": ["ipk"],
+    "cpu_architectures": [
+      "x86_64",
+      "amd64"
+    ],
+    "package_managers": [
+      "opkg",
+      "apk"
+    ],
+    "package_formats": [
+      "ipk",
+      "apkv3"
+    ],
     "installer": "one-command-online-auto-detect",
-    "excluded": ["APK/APKv3", "Debian", "Ubuntu", "generic Linux", "ARM", "ARM64", "ARMv7"]
+    "excluded": [
+      "Debian",
+      "Ubuntu",
+      "generic Linux",
+      "ARM",
+      "ARM64",
+      "ARMv7"
+    ]
   },
   "target_matrix": [
     {
@@ -44,6 +60,17 @@
       "luci_package_arch": "all",
       "package_manager": "opkg",
       "status": "baseline-device-validated; universal-package-pending"
+    },
+    {
+      "firmware": "OpenWrt",
+      "version": "25.12.6",
+      "sdk_target": "x86",
+      "sdk_subtarget": "64",
+      "client_package_arch": "x86_64",
+      "luci_package_arch": "all",
+      "package_manager": "apk-tools-v3",
+      "package_format": "apkv3",
+      "status": "candidate-sdk-build-pending-runtime-validation"
     }
   ],
   "third_party_firmware": {
@@ -63,9 +90,9 @@
   },
   "package_assets": {
     "version": "9.9.9-r1",
-    "client_pattern": "openrung-client_9.9.9-r1_openwrt-{version}_x86_64.ipk",
-    "luci_pattern": "luci-app-openrung_9.9.9-r1_openwrt-{version}_all.ipk",
-    "checksum_pattern": "IPK-SHA256SUMS-openwrt-{version}"
+    "client_pattern": "openrung-client_9.9.9-r1_openwrt-{version}_x86_64.{format}",
+    "luci_pattern": "luci-app-openrung_9.9.9-r1_openwrt-{version}_all.{format}",
+    "checksum_pattern": "{IPK|APK}-SHA256SUMS-openwrt-{version}"
   },
   "release_policy": [
     "Build each firmware version with its matching official SDK.",
