@@ -115,6 +115,9 @@ replace_once("cmd/client/headless.go",
 
 replace_once("cmd/client/headless.go",
 '''func fetchRelayList(ctx context.Context, brokerURL string, limit int) (brokerapi.RelayListResponse, error) {
+	if strings.TrimSpace(brokerURL) == "" {
+		brokerURL = strings.TrimSpace(os.Getenv("OPENRUNG_BROKER_URL"))
+	}
 \tif strings.TrimSpace(brokerURL) != "" {
 \t\tbroker := client.BrokerClient{BaseURL: brokerURL}
 \t\treturn broker.ListRelays(ctx, limit, "", "")
