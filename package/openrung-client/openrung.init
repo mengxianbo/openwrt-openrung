@@ -29,6 +29,31 @@ start_service() {
     config_get doh_secondary main doh_secondary "https://dns.google/dns-query"
     validate_doh_url() {
         value="$1"
+        case "$value" in https://*/*) ;; *) return 1 ;; esac
+        case "$value" in *[!A-Za-z0-9._~:/%+-]*) return 1 ;; esac
+        authority="${value#https://}"
+        authority="${authority%%/*}"
+        case "$authority" in *:*|*@*|"") return 1 ;; esac
+        [ "${#authority}" -le 253 ] || return 1
+        case "$authority" in *.*) ;; *) return 1 ;; esac
+        return 0
+    }
+    validate_doh_url "$doh_primary" || {
+        logger -t openrung "Invalid primary HTTPS DoH URL; refusing to start"
+        return 1
+    }
+    validate_doh_url "$doh_secondary" || {
+        logger -t openrung "Invalid secondary HTTPS DoH URL; refusing to start"
+        return 1
+    }
+    [ "$doh_primary" != "$doh_secondary" ] || {
+        logger -t openrung "Primary and secondary DoH URLs must be different"
+        return 1
+    }
+    config_get doh_primary main doh_primary "https://cloudflare-dns.com/dns-query"
+    config_get doh_secondary main doh_secondary "https://dns.google/dns-query"
+    validate_doh_url() {
+        value="$1"
         case "$value" in
             https://*/*) ;;
             *) return 1 ;;
@@ -103,7 +128,7 @@ start_service() {
     fi
 
     procd_open_instance client
-    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_SERVERS="1.1.1.1 8.8.8.8" OPENRUNG_DOH_PRIMARY="$doh_primary" OPENRUNG_DOH_SECONDARY="$doh_secondary"
+    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_SERVERS="1.1.1.1 8.8.8.8" OPENRUNG_DOH_PRIMARY="$doh_primary" OPENRUNG_DOH_SECONDARY="$doh_secondary" OPENRUNG_DOH_PRIMARY="$doh_primary" OPENRUNG_DOH_SECONDARY="$doh_secondary"
     # Reconnect is a procd restart. Optional selectors use upstream-supported
     # flags; with no selector, the engine chooses its automatically ranked relay.
     if [ -n "$relay_id" ]; then
