@@ -57,45 +57,56 @@ replace_once("connectcore/client/singbox_config.go",
 ''')
 
 replace_once("connectcore/client/singbox_config.go",
+'''if input.DNSShape == DNSShapeDoHFailover {
+		if err := validateDoHDNSServers(dnsServers); err != nil {''',
+'''if input.DNSShape == DNSShapeDoHFailover && !(len(dnsServers) == 1 && dnsServers[0] == "127.0.0.1:5353") {
+		if err := validateDoHDNSServers(dnsServers); err != nil {''')
+
+replace_once("connectcore/client/singbox_config.go",
+'''if input.DNSShape != DNSShapeDoHFailover {
+		dns := map[string]any{''',
+'''if input.DNSShape != DNSShapeDoHFailover || (len(dnsServers) == 1 && dnsServers[0] == "127.0.0.1:5353") {
+		dns := map[string]any{''')
+
+replace_once("connectcore/client/singbox_config.go",
 '''func dnsServerObjects(servers []string) []any {
-\tout := make([]any, 0, len(servers))
-\tfor i, server := range servers {
-\t\tout = append(out, map[string]any{
-\t\t\t"tag":    fmt.Sprintf("dns-%d", i),
-\t\t\t"type":   "tcp",
-\t\t\t"server": server,
-\t\t\t"detour": "proxy",
-\t\t})
-\t}
-\treturn out
+	out := make([]any, 0, len(servers))
+	for i, server := range servers {
+		out = append(out, map[string]any{
+			"tag":    fmt.Sprintf("dns-%d", i),
+			"type":   "tcp",
+			"server": server,
+			"detour": "proxy",
+		})
+	}
+	return out
 }''',
 '''func dnsServerObjects(servers []string) []any {
-\tout := make([]any, 0, len(servers))
-\tfor i, server := range servers {
-\t\thost := server
-\t\tserverPort := 53
-\t\tif parsedHost, parsedPort, err := net.SplitHostPort(server); err == nil {
-\t\t\thost = parsedHost
-\t\t\tparsed, parseErr := strconv.Atoi(parsedPort)
-\t\t\tif parseErr != nil || parsed < 1 || parsed > 65535 {
-\t\t\t\tcontinue
-\t\t\t}
-\t\t\tserverPort = parsed
-\t\t}
-\t\tobject := map[string]any{
-\t\t\t"tag": "dns-" + strconv.Itoa(i),
-\t\t\t"type": "tcp",
-\t\t\t"server": host,
-\t\t\t"server_port": serverPort,
-\t\t}
-\t\t// Loopback is the protected local DoH forwarder; it must not be
-\t\t// detoured through the VLESS tunnel or DNS would recurse.
-\t\tif !net.ParseIP(host).IsLoopback() {
-\t\t\tobject["detour"] = "proxy"
-\t\t}
-\t\tout = append(out, object)
-\t}
-\treturn out
+	out := make([]any, 0, len(servers))
+	for i, server := range servers {
+		host, port, err := net.SplitHostPort(server)
+		if err != nil {
+			// Preserve the pinned upstream's legacy output for existing callers.
+			out = append(out, map[string]any{
+				"tag": fmt.Sprintf("dns-%d", i), "type": "tcp",
+				"server": server, "detour": "proxy",
+			})
+			continue
+		}
+		serverPort, parseErr := strconv.Atoi(port)
+		if parseErr != nil || serverPort < 1 || serverPort > 65535 {
+			continue
+		}
+		object := map[string]any{
+			"tag": fmt.Sprintf("dns-%d", i), "type": "tcp",
+			"server": host, "server_port": serverPort,
+		}
+		if !net.ParseIP(host).IsLoopback() {
+			object["detour"] = "proxy"
+		}
+		out = append(out, object)
+	}
+	return out
 }''')
 
 # check/config subcommands fetch before Engine.Start; give their Broker HTTP
