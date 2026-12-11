@@ -2,7 +2,8 @@
     "use strict";
 
     function init() {
-        var form = document.querySelector("#cbi-openrung form");
+        var map = document.querySelector("#cbi-openrung");
+        var form = map ? map.closest("form") : null;
         var domain = document.querySelector('[name="cbid.openrung.main.broker_domain"]');
         if (!form || !domain) return;
 
