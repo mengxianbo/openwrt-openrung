@@ -126,39 +126,39 @@ replace_once("cmd/client/headless.go",
 
 replace_once("cmd/client/headless.go",
 '''func fetchRelayList(ctx context.Context, brokerURL string, limit int) (brokerapi.RelayListResponse, error) {
+	if strings.TrimSpace(brokerURL) != "" {
+		broker := client.BrokerClient{BaseURL: brokerURL}
+		return broker.ListRelays(ctx, limit, "", "")
+	}
+	fetch, err := discovery.FirstReachable(ctx, brokerapi.BrokerCandidates(""), discovery.Options{
+		Limit:    limit,
+		Platform: connectcore.PlatformCLI,
+	})
+	if err != nil {
+		return brokerapi.RelayListResponse{}, err
+	}
+	return fetch.Response, nil
+}''',
+'''func fetchRelayList(ctx context.Context, brokerURL string, limit int) (brokerapi.RelayListResponse, error) {
 	if strings.TrimSpace(brokerURL) == "" {
 		brokerURL = strings.TrimSpace(os.Getenv("OPENRUNG_BROKER_URL"))
 	}
-\tif strings.TrimSpace(brokerURL) != "" {
-\t\tbroker := client.BrokerClient{BaseURL: brokerURL}
-\t\treturn broker.ListRelays(ctx, limit, "", "")
-\t}
-\tfetch, err := discovery.FirstReachable(ctx, brokerapi.BrokerCandidates(""), discovery.Options{
-\t\tLimit:    limit,
-\t\tPlatform: connectcore.PlatformCLI,
-\t})
-\tif err != nil {
-\t\treturn brokerapi.RelayListResponse{}, err
-\t}
-\treturn fetch.Response, nil
-}''',
-'''func fetchRelayList(ctx context.Context, brokerURL string, limit int) (brokerapi.RelayListResponse, error) {
-\tprotector := linuxSocketProtector{}
-\tdnsServers := []string{"127.0.0.1:5353"}
-\thttpClient := brokerapi.NewHTTPClientWithDialControl(
-\t\t0,
-\t\twsscore.SocketControl(protector),
-\t\twsscore.ProtectedResolver(protector, dnsServers),
-\t)
-\toptions := discovery.Options{
-\t\tLimit: limit, Platform: connectcore.PlatformCLI, HTTPClient: httpClient,
-\t}
-\tif strings.TrimSpace(brokerURL) != "" {
-\t\treturn discovery.ListRelays(ctx, brokerURL, options)
-\t}
-\tfetch, err := discovery.FirstReachable(ctx, brokerapi.BrokerCandidates(""), options)
-\tif err != nil {
-\t\treturn brokerapi.RelayListResponse{}, err
-\t}
-\treturn fetch.Response, nil
+	protector := linuxSocketProtector{}
+	dnsServers := []string{"127.0.0.1:5353"}
+	httpClient := brokerapi.NewHTTPClientWithDialControl(
+		0,
+		wsscore.SocketControl(protector),
+		wsscore.ProtectedResolver(protector, dnsServers),
+	)
+	options := discovery.Options{
+		Limit: limit, Platform: connectcore.PlatformCLI, HTTPClient: httpClient,
+	}
+	if strings.TrimSpace(brokerURL) != "" {
+		return discovery.ListRelays(ctx, brokerURL, options)
+	}
+	fetch, err := discovery.FirstReachable(ctx, brokerapi.BrokerCandidates(""), options)
+	if err != nil {
+		return brokerapi.RelayListResponse{}, err
+	}
+	return fetch.Response, nil
 }''')
