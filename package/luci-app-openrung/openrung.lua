@@ -14,8 +14,7 @@ local function validate_doh_url(value)
     if not value or value == "" or #value > 2048 then
         return nil, translate("请输入完整的 HTTPS DoH URL。")
     end
-    local parsed = require("luci.http").url
-    if value:match("^https://[^/]+/[^%s]*$") == nil then
+    if value:match("^https://[^/]+/[^%s?#]*$") == nil then
         return nil, translate("DoH 地址必须使用 https://，并且不能包含空格。")
     end
     local authority = value:match("^https://([^/]+)")
