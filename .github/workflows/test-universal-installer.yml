@@ -28,5 +28,8 @@ jobs:
         run: |
           set -euxo pipefail
           sh -n install.sh
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck -s sh -S error install.sh scripts/test_universal_installer_contract.sh
           sh scripts/test_universal_installer_contract.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
