@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: OpenWrt ${{ matrix.version }} x86_64 SDK
+    name: Generic x86_64 IPK build (OpenWrt ${{ matrix.version }} SDK bootstrap)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
