@@ -83,8 +83,8 @@ jobs:
           make package/luci-app-openrung/compile V=s -j2
           find bin/packages -type f -name '*.apk' -print
           mkdir -p ../out
-          find bin/packages -type f -name 'openrung-client-*.apk' -exec cp -v {} ../out/ \;
-          find bin/packages -type f -name 'luci-app-openrung-*.apk' -exec cp -v {} ../out/ \;
+          find bin/packages -type f -name 'openrung-client-*.apk' -exec cp -v {} ../out/ \\;
+          find bin/packages -type f -name 'luci-app-openrung-*.apk' -exec cp -v {} ../out/ \\;
           test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
           cd ../out
@@ -95,19 +95,21 @@ jobs:
           file "$CLIENT" "$LUCI"
           test -s "$CLIENT"
           test -s "$LUCI"
-          # APKv3 packages are gzip-compressed tar archives with .PKGINFO metadata.
-          for pkg in "$CLIENT" "$LUCI"; do
-            gzip -t "$pkg"
-            tar -tzf "$pkg" | grep -Fx '.PKGINFO'
-          done
-          tar -xOzf "$CLIENT" .PKGINFO > client.PKGINFO
-          tar -xOzf "$LUCI" .PKGINFO > luci.PKGINFO
-          grep -Fx 'pkgname = openrung-client' client.PKGINFO
-          grep -Fx 'pkgver = 9.9.9-r1' client.PKGINFO
-          grep -Fx 'arch = x86_64' client.PKGINFO
-          grep -Fx 'pkgname = luci-app-openrung' luci.PKGINFO
-          grep -Fx 'pkgver = 9.9.9-r1' luci.PKGINFO
-          grep -E '^arch = (noarch|all)
+          # APKv3 is an ADB container, not a gzip/tar archive. Inspect it with SDK-matched apk-tools.
+          APK_TOOL="sdk/staging_dir/host/bin/apk"
+          test -x "$APK_TOOL"
+          "$APK_TOOL" --allow-untrusted adbdump "$CLIENT" > client.meta
+          "$APK_TOOL" --allow-untrusted adbdump "$LUCI" > luci.meta
+          grep -E '^[[:space:]]*name: openrung-client$' client.meta
+          grep -E '^[[:space:]]*version: 9.9.9-r1$' client.meta
+          grep -E '^[[:space:]]*arch: x86_64$' client.meta
+          grep -E '^[[:space:]]*name: luci-app-openrung$' luci.meta
+          grep -E '^[[:space:]]*version: 9.9.9-r1$' luci.meta
+          grep -E '^[[:space:]]*arch: noarch$' luci.meta
+          grep -E '^[[:space:]]*-[[:space:]]+openrung-client([=[:space:]]|$)' luci.meta
+          sha256sum "$CLIENT" "$LUCI" > APK-SHA256SUMS-x86_64
+          cat APK-SHA256SUMS-x86_64
+
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
         with:
