@@ -57,6 +57,7 @@ TARGET="$(read_value /etc/openwrt_release DISTRIB_TARGET)"
 ARCH="$(uname -m 2>/dev/null || echo unknown)"
 
 [ "$ID" = "OpenWrt" ] || die "当前仅开放官方 OpenWrt 自动安装；检测到 DISTRIB_ID=${ID:-未知}。第三方固件须单独验收。"
+[ "$TARGET" = "x86/64" ] || die "当前仅支持 OpenWrt x86/64 target；检测到 DISTRIB_TARGET=${TARGET:-未知}。"
 case "$RELEASE" in
   22.03.7|23.05.5|24.10.8) ;;
   *) die "暂未列入 Universal 9.9.9 验收矩阵：OpenWrt ${RELEASE:-未知}。不会猜测兼容性。" ;;
