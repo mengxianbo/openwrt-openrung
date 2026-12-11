@@ -22,17 +22,9 @@ start_service() {
     [ "$enabled" -eq 1 ] || { logger -t openrung "Service disabled"; return 0; }
     config_get mode main mode proxy
     [ "$mode" = proxy ] || { logger -t openrung "Unsupported client mode: $mode"; return 1; }
-    config_get doh_url main doh_url "https://cloudflare-dns.com/dns-query"
     config_get relay_id main relay_id ""
     config_get relay_label main relay_label ""
     config_get relay_country main relay_country ""
-    case "$doh_url" in
-        https://*/*) ;;
-        *) logger -t openrung "Invalid DoH URL: HTTPS URL required"; return 1 ;;
-    esac
-    case "$doh_url" in
-        *[[:space:]]*|*\#*|*@*) logger -t openrung "Invalid DoH URL syntax"; return 1 ;;
-    esac
     [ -x "$PROG" ] || { logger -t openrung "Client binary missing: $PROG"; return 1; }
     [ -x "$WRAPPER" ] || { logger -t openrung "Client wrapper missing: $WRAPPER"; return 1; }
 
@@ -76,7 +68,7 @@ start_service() {
     fi
 
     procd_open_instance client
-    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DOH_URL="$doh_url" OPENRUNG_DNS_SERVERS="1.1.1.1 8.8.8.8"
+    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DNS_SERVERS="1.1.1.1 8.8.8.8"
     # Reconnect is a procd restart. Optional selectors use upstream-supported
     # flags; with no selector, the engine chooses its automatically ranked relay.
     if [ -n "$relay_id" ]; then
