@@ -53,7 +53,12 @@ jobs:
       - name: Download and verify matching OpenWrt SDK
         run: |
           set -euxo pipefail
-          curl -fL --retry 3 "${{ matrix.sdk_url }}" -o sdk.${{ matrix.archive }}
+          if ! curl -fL --retry 3 --retry-all-errors "${{ matrix.sdk_url }}" -o sdk.${{ matrix.archive }}; then
+            case "${{ matrix.version }}" in
+              22.03.7) curl -fL --retry 3 --retry-all-errors "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-sdk-22.03.7-x86-64_gcc-11.2.0_musl.Linux-x86_64.tar.xz" -o sdk.${{ matrix.archive }} ;;
+              *) exit 1 ;;
+            esac
+          fi
           echo "${{ matrix.sdk_sha256 }}  sdk.${{ matrix.archive }}" | sha256sum -c -
           mkdir sdk
           tar -xf sdk.${{ matrix.archive }} -C sdk --strip-components=1
