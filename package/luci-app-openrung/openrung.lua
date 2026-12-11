@@ -2,6 +2,7 @@ local sys = require "luci.sys"
 
 local m = Map("openrung", translate("OpenRung"),
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
+m.template = "openrung/map"
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
 
@@ -9,6 +10,36 @@ local enabled = s:option(Flag, "enabled", translate("启用服务"))
 enabled.rmempty = false
 enabled.default = "1"
 enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
+
+local broker_domain = s:option(Value, "broker_domain", translate("官方服务域名"))
+broker_domain.rmempty = false
+broker_domain.default = "broker.openrung.org"
+broker_domain.placeholder = "broker.openrung.org"
+broker_domain.description = translate("仅填写域名，不含 https://、端口或路径。域名发生变化时，保存前必须重新验证 root 密码；保存后重启服务生效，无需重新编译。")
+function broker_domain.validate(self, value)
+    if type(value) ~= "string" or #value > 253 or value == "" then
+        return nil, translate("请输入有效的官方服务域名。")
+    end
+    local host = value:lower()
+    if not host:find("%.") or host:sub(1, 1) == "." or host:sub(-1) == "." or host:find("..", 1, true)
+        or host:find("[^a-z0-9.-]") then
+        return nil, translate("只允许填写 DNS 主机名，不能包含协议、端口、路径或特殊字符。")
+    end
+    for label in host:gmatch("[^.]+") do
+        if #label == 0 or #label > 63
+            or (not label:match("^[a-z0-9][a-z0-9%-]*[a-z0-9]$") and not label:match("^[a-z0-9]$")) then
+            return nil, translate("官方服务域名格式无效。")
+        end
+    end
+    local current = m.uci:get("openrung", "main", "broker_domain") or "broker.openrung.org"
+    if host ~= current then
+        local password = m:formvalue("cbid.openrung.main._broker_domain_password")
+        if type(password) ~= "string" or password == "" or not sys.user.checkpasswd("root", password) then
+            return nil, translate("官方服务域名已更改或 root 密码错误，未保存任何更改。")
+        end
+    end
+    return host
+end
 
 local function validate_doh_url(value)
     if not value or value == "" or #value > 2048 then
