@@ -24,6 +24,7 @@ endef
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
 	$(CP) ./controller.lua ./openrung.lua $(PKG_BUILD_DIR)/
+	$(CP) -r ./htdocs ./luasrc $(PKG_BUILD_DIR)/
 	$(CP) ../openrung-client/files/LICENSE $(PKG_BUILD_DIR)/LICENSE
 endef
 
@@ -35,6 +36,10 @@ define Package/luci-app-openrung/install
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/model/cbi/openrung
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/controller.lua $(1)/usr/lib/lua/luci/controller/openrung.lua
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/openrung.lua $(1)/usr/lib/lua/luci/model/cbi/openrung/main.lua
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view/openrung
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/openrung
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/luasrc/view/openrung/map.htm $(1)/usr/lib/lua/luci/view/openrung/map.htm
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/htdocs/luci-static/resources/openrung/domain-auth.js $(1)/www/luci-static/resources/openrung/domain-auth.js
 	$(INSTALL_DIR) $(1)/usr/share/licenses/luci-app-openrung
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/LICENSE $(1)/usr/share/licenses/luci-app-openrung/LICENSE
 endef
