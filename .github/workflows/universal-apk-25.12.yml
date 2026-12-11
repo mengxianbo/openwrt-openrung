@@ -90,8 +90,8 @@ jobs:
           mv openrung-client-*.apk openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
           mv luci-app-openrung-*.apk luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
           file ./*.apk
-          test -s openrung-client_9.9.9-r1_openwrt-25.12.6_x86_64.apk
-          test -s luci-app-openrung_9.9.9-r1_openwrt-25.12.6_all.apk
+          test -s openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
+          test -s luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
           sha256sum ./*.apk > APK-SHA256SUMS-x86_64
           cat APK-SHA256SUMS-x86_64
       - name: Upload APKv3 build artifacts (not a public Release)
