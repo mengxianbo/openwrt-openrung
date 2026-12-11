@@ -1,4 +1,4 @@
-name: OpenRung Universal OpenWrt 25.12 APKv3 build
+name: OpenRung Universal generic x86_64 APKv3 family
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
         with:
           go-version: "1.25.5"
           cache: false
-      - name: Download and verify OpenWrt 25.12.6 x86_64 SDK
+      - name: Download and verify OpenWrt APKv3 x86_64 SDK bootstrap
         run: |
           set -euxo pipefail
           URL="https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
@@ -87,17 +87,17 @@ jobs:
           test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
           cd ../out
-          mv openrung-client-*.apk openrung-client_9.9.9-r1_openwrt-25.12.6_x86_64.apk
-          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9-r1_openwrt-25.12.6_all.apk
+          mv openrung-client-*.apk openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
+          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
           file ./*.apk
           test -s openrung-client_9.9.9-r1_openwrt-25.12.6_x86_64.apk
           test -s luci-app-openrung_9.9.9-r1_openwrt-25.12.6_all.apk
-          sha256sum ./*.apk > APK-SHA256SUMS-openwrt-25.12.6
+          sha256sum ./*.apk > APK-SHA256SUMS-x86_64
           cat APK-SHA256SUMS-openwrt-25.12.6
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-universal-9.9.9-openwrt-25.12.6-x86_64-apkv3
+          name: openrung-universal-9.9.9-apkv3-x86_64
           path: out/*
           if-no-files-found: error
           retention-days: 30
