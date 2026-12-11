@@ -6,6 +6,7 @@ on:
     branches: ["universal/9.9.9-clean-start"]
     paths:
       - "package/**"
+      - "install.sh"
       - "scripts/patch_openrung_*.py"
       - "scripts/sync_openrung_singbox_goldens.py"
       - ".github/workflows/universal-apk-25.12.yml"
@@ -89,10 +90,34 @@ jobs:
           cd ../out
           mv openrung-client-*.apk openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
           mv luci-app-openrung-*.apk luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
-          file ./*.apk
-          test -s openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
-          test -s luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
-          sha256sum ./*.apk > APK-SHA256SUMS-x86_64
+          CLIENT="openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk"
+          LUCI="luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk"
+          file "$CLIENT" "$LUCI"
+          test -s "$CLIENT"
+          test -s "$LUCI"
+          # APKv3 packages are gzip-compressed tar archives with .PKGINFO metadata.
+          for pkg in "$CLIENT" "$LUCI"; do
+            gzip -t "$pkg"
+            tar -tzf "$pkg" | grep -Fx '.PKGINFO'
+          done
+          tar -xOzf "$CLIENT" .PKGINFO > client.PKGINFO
+          tar -xOzf "$LUCI" .PKGINFO > luci.PKGINFO
+          grep -Fx 'pkgname = openrung-client' client.PKGINFO
+          grep -Fx 'pkgver = 9.9.9-r1' client.PKGINFO
+          grep -Fx 'arch = x86_64' client.PKGINFO
+          grep -Fx 'pkgname = luci-app-openrung' luci.PKGINFO
+          grep -Fx 'pkgver = 9.9.9-r1' luci.PKGINFO
+          grep -E '^arch = (noarch|all)
+      - name: Upload APKv3 build artifacts (not a public Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrung-universal-9.9.9-apkv3-x86_64
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+ luci.PKGINFO
+          grep -E '^depend = (openrung-client|openrung-client=)' luci.PKGINFO
+          sha256sum "$CLIENT" "$LUCI" > APK-SHA256SUMS-x86_64
           cat APK-SHA256SUMS-x86_64
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
