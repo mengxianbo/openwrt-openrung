@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: openrung-universal-sdk-${{ github.ref }}-${{ matrix.version }}
-  cancel-in-progress: false
-
 jobs:
   build:
     name: OpenWrt ${{ matrix.version }} x86_64 SDK
