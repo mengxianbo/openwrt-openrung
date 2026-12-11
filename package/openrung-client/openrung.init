@@ -76,7 +76,7 @@ start_service() {
     fi
 
     procd_open_instance client
-    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DOH_URL="$doh_url"
+    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT" OPENRUNG_DOH_URL="$doh_url" OPENRUNG_DNS_SERVERS="1.1.1.1 8.8.8.8"
     # Reconnect is a procd restart. Optional selectors use upstream-supported
     # flags; with no selector, the engine chooses its automatically ranked relay.
     if [ -n "$relay_id" ]; then
