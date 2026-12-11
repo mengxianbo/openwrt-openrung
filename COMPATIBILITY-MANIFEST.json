@@ -70,8 +70,8 @@
   },
   "package_assets": {
     "version": "9.9.9-r1",
-    "opkg_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
-    "opkg_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
+    "opkg_client": "openrung-client_9.9.9-1_openwrt-opkg_x86_64.ipk",
+    "opkg_luci": "luci-app-openrung_9.9.9-1_openwrt-opkg_all.ipk",
     "opkg_checksums": "IPK-SHA256SUMS-x86_64",
     "apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
     "apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
