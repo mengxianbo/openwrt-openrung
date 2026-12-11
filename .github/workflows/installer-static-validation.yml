@@ -81,7 +81,7 @@ jobs:
           grep -Fq "option broker_domain 'broker.openrung.org'" package/openrung-client/openrung.config
           grep -Fq 'config_get broker_domain main broker_domain "broker.openrung.org"' package/openrung-client/openrung.init
           grep -Fq 'validate_broker_domain "$broker_domain"' package/openrung-client/openrung.init
-          grep -Fq '-broker "$broker_url"' package/openrung-client/openrung.init
+          grep -Fq -- '-broker "$broker_url"' package/openrung-client/openrung.init
           grep -Fq 'broker_domain = s:option(Value' package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
           grep -Fq 'cbid.openrung.main._broker_domain_password' package/luci-app-openrung/openrung.lua
