@@ -28,49 +28,29 @@
       "ARM",
       "ARM64",
       "ARMv7"
-    ]
+    ],
+    "version_policy": "No hard-coded OpenWrt release-version allowlist. Detect official OpenWrt x86/64 and package manager/architecture at runtime. Runtime support is gated by package ABI compatibility and VM+physical-device acceptance.",
+    "package_families": {
+      "opkg_ipk": "one x86_64 family artifact, subject to ABI/dependency tests",
+      "apk_tools_v3": "one x86_64 family artifact, subject to APK ABI/dependency tests"
+    }
   },
   "target_matrix": [
     {
-      "firmware": "OpenWrt",
-      "version": "22.03.7",
-      "sdk_target": "x86",
-      "sdk_subtarget": "64",
-      "client_package_arch": "x86_64",
-      "luci_package_arch": "all",
+      "firmware": "Official OpenWrt x86/64",
+      "versions": "not version-pinned; detected at runtime",
       "package_manager": "opkg",
-      "status": "candidate-not-runtime-validated"
+      "package_format": "ipk",
+      "asset_family": "openwrt-opkg",
+      "status": "family-build-and-cross-version-runtime-validation-pending"
     },
     {
-      "firmware": "OpenWrt",
-      "version": "23.05.5",
-      "sdk_target": "x86",
-      "sdk_subtarget": "64",
-      "client_package_arch": "x86_64",
-      "luci_package_arch": "all",
-      "package_manager": "opkg",
-      "status": "candidate-not-runtime-validated"
-    },
-    {
-      "firmware": "OpenWrt",
-      "version": "24.10.8",
-      "sdk_target": "x86",
-      "sdk_subtarget": "64",
-      "client_package_arch": "x86_64",
-      "luci_package_arch": "all",
-      "package_manager": "opkg",
-      "status": "baseline-device-validated; universal-package-pending"
-    },
-    {
-      "firmware": "OpenWrt",
-      "version": "25.12.6",
-      "sdk_target": "x86",
-      "sdk_subtarget": "64",
-      "client_package_arch": "x86_64",
-      "luci_package_arch": "all",
+      "firmware": "Official OpenWrt x86/64",
+      "versions": "not version-pinned; detected at runtime",
       "package_manager": "apk-tools-v3",
       "package_format": "apkv3",
-      "status": "candidate-sdk-build-pending-runtime-validation"
+      "asset_family": "openwrt-apkv3",
+      "status": "family-build-and-cross-version-runtime-validation-pending"
     }
   ],
   "third_party_firmware": {
@@ -90,17 +70,20 @@
   },
   "package_assets": {
     "version": "9.9.9-r1",
-    "client_pattern": "openrung-client_9.9.9-r1_openwrt-{version}_x86_64.{format}",
-    "luci_pattern": "luci-app-openrung_9.9.9-r1_openwrt-{version}_all.{format}",
-    "checksum_pattern": "{IPK|APK}-SHA256SUMS-openwrt-{version}"
+    "opkg_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
+    "opkg_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
+    "opkg_checksums": "IPK-SHA256SUMS-x86_64",
+    "apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
+    "apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
+    "apk_checksums": "APK-SHA256SUMS-x86_64"
   },
   "release_policy": [
-    "Build each firmware version with its matching official SDK.",
-    "Never rename IPK to APK or reuse an IPK across package-manager families.",
-    "For every target, require complete acceptance on both a virtual machine and at least one physical x86_64 device; VM-only success is insufficient.",
-    "Physical-device acceptance must include boot/reboot, NIC/link, real network traffic, proxy, dual-stack, socket marks, PassWall isolation, upgrade, uninstall and reinstall checks.",
-    "Do not publish or enable one-command installation until SDK metadata and both environment classes pass all required runtime tests.",
-    "Only exact tested firmware/version/target/architecture/package-manager tuples may be added to the production allowlist."
+    "Do not use a hard-coded OpenWrt release-version allowlist in the installer.",
+    "Detect official OpenWrt x86/64 and choose native package manager by capability: opkg/IPK or apk-tools-v3/APKv3.",
+    "Build one x86_64 artifact family per package ecosystem; never rename or cross-install IPK and APKv3.",
+    "A new OpenWrt release is not automatically declared compatible merely because the installer recognizes its package manager; verify package ABI, dependencies and runtime behavior.",
+    "Every supported release line and package ecosystem must pass complete VM and physical x86_64 acceptance before support is declared.",
+    "Never modify user gateway, DHCP, firewall, NAT, default route, DNS behavior or production proxy isolation."
   ],
   "acceptance_policy": {
     "required_environment_classes": [
