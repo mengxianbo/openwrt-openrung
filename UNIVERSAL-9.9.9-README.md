@@ -13,7 +13,7 @@
 ## 目标
 
 - 单条命令在线安装，自动识别固件、版本、CPU 架构、包管理器和包架构。
-- 当前开发范围：x86_64/amd64、OpenWrt、opkg/IPK。
+- 当前开发范围：x86_64/amd64、官方 OpenWrt；22.03/23.05/24.10 使用 opkg/IPK，25.12.6 单独使用 apk-tools v3/APKv3。
 - 每个 OpenWrt 版本使用匹配的官方 SDK 构建客户端和 LuCI IPK。
 - 目标版本矩阵：22.03.7、23.05.5、24.10.8。
 - 25.12 APK/APKv3 不在本版范围；Debian、Ubuntu、generic Linux、ARM/ARM64/ARMv7 不在本版范围。
@@ -46,7 +46,7 @@ Universal Release 使用独立固定标签 `openrung-universal-v9.9.9`，不读�
 本分支当前为开发状态，**没有可供一键安装的 Universal Release**。CI 的 SDK 编译和 IPK 元数据检查不代表系统兼容验收。
 
 每个版本必须完成：
-- SDK 原生构建与 IPK control 元数据检查；
+- 匹配 SDK 原生构建与 IPK/APKv3 格式、元数据检查；
 - 对应版本真实 OpenWrt x86_64 rootfs/虚拟机安装、原位升级、卸载和重装；
 - procd 服务启动、固定 SOCKS5 监听和实际代理访问；
 - IPv4/IPv6、TCP/UDP SO_MARK、PassWall 隔离、DNS 与配置保留回归。
