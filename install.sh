@@ -3,12 +3,13 @@
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
-API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+RELEASE_TAG="openrung-universal-v5.6.5"
+API_URL="https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}"
 WORK="/tmp/openrung-install"
 PORT="44025"
-CLIENT="openrung-client_x86_64.ipk"
-LUCI="luci-app-openrung_all.ipk"
-CHECKSUMS="IPK-SHA256SUMS"
+CLIENT="openrung-client_5.6.5-r1_openwrt-24.10.8_x86_64.ipk"
+LUCI="luci-app-openrung_5.6.5-r1_openwrt-24.10.8_all.ipk"
+CHECKSUMS="SHA256SUMS"
 
 say() { printf "%s\n" "[OpenRung] $*"; }
 die() { printf "%s\n" "[OpenRung] 错误：$*" >&2; exit 1; }
@@ -67,23 +68,21 @@ download "$API_URL" /tmp/openrung-release-info.json
 RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-case "$RELEASE_TAG" in openrung-openwrt-24.10.8-x86_64-*) ;; *) die "latest Release 不是 OpenWrt 24.10.8 x86_64 专用版本：${RELEASE_TAG:-未知}" ;; esac
+case "$RELEASE_TAG" in openrung-universal-v5.6.5) ;; *) die "Release 标签不匹配：${RELEASE_TAG:-未知}" ;; esac
 [ "$PRERELEASE" = "false" ] || die "latest Release 是预发布版或状态不明。"
 [ "$DRAFT" = "false" ] || die "latest Release 是草稿或状态不明。"
 case "$RELEASE_TAG" in */*|*..*) die "Release 标签不安全。" ;; esac
 rm -f /tmp/openrung-release-info.json
 BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-say "选择最新正式版：$RELEASE_TAG"
+say "选择默认正式版：$RELEASE_TAG"
 
 for file in "$CHECKSUMS" "$CLIENT" "$LUCI"; do
   say "下载：$file"
   download "$BASE/$file" "$file"
 done
-awk -v a="$CLIENT" -v b="$LUCI" '
-  { n=$2; sub(/^\*/, "", n); sub(/^\.\//, "", n); if(n==a || n==b){print; found[n]=1} }
-  END { if(!found[a] || !found[b]) exit 2 }
-' "$CHECKSUMS" > selected.sha256 || die "IPK-SHA256SUMS 缺少客户端或 LuCI 包记录。"
-sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
+grep -Fq "  $CLIENT" "$CHECKSUMS" || die "SHA256SUMS 缺少客户端包记录。"
+grep -Fq "  $LUCI" "$CHECKSUMS" || die "SHA256SUMS 缺少 LuCI 包记录。"
+sha256sum -c "$CHECKSUMS" || die "SHA256 校验失败，停止安装。"
 
 say "开始安装两个 IPK"
 # Some third-party/optional feeds may be unavailable. Require the core official
