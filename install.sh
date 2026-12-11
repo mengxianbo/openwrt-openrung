@@ -73,7 +73,7 @@ if command -v apk >/dev/null 2>&1; then
 elif command -v opkg >/dev/null 2>&1; then
   PACKAGE_FORMAT="ipk"
   OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
-  printf '%s\\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux") {ok=1} END {exit !ok}' ||
+  printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux") {ok=1} END {exit !ok}' ||
     die "opkg 未声明受支持的 x86_64 包架构；当前包 ABI 无法确认。"
   ASSET_FAMILY="opkg"
   CLIENT="openrung-client_${PACKAGE_VERSION}_openwrt-opkg_x86_64.ipk"
