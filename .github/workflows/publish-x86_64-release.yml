@@ -1,4 +1,4 @@
-name: Publish OpenWrt 24.10.3 x86_64 IPK Release
+name: Publish OpenWrt 24.10.8 x86_64 IPK Release
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: openrung-24.10.3-release
+  group: openrung-24.10.8-release
   cancel-in-progress: false
 
 jobs:
@@ -72,7 +72,7 @@ jobs:
           test -n "$VERSIONED_CLIENT"
           VERSION=$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
-          TAG="openrung-openwrt-24.10.3-x86_64-v${VERSION}"
+          TAG="openrung-openwrt-24.10.8-x86_64-v${VERSION}"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Release tag: $TAG"
@@ -104,4 +104,4 @@ jobs:
           else
             echo "No source archive attached; publishing verified IPKs and checksum manifest."
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.3 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.3 r28872-daca7c049b, x86_64/amd64, opkg/IPK. One client IPK and one architecture-independent LuCI IPK are used on main router, bypass router, PVE LXC and x86_64 bare metal. ARM, APK and other firmware releases are not supported. SHA256 manifest included. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 r28872-daca7c049b, x86_64/amd64, opkg/IPK. One client IPK and one architecture-independent LuCI IPK are used on main router, bypass router, PVE LXC and x86_64 bare metal. ARM, APK and other firmware releases are not supported. SHA256 manifest included. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
