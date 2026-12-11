@@ -1,6 +1,6 @@
-# OpenWrt 24.10.3 x86_64 安装与使用说明
+# OpenWrt 24.10.8 x86_64 安装与使用说明
 
-本说明只适用于官方 OpenWrt 24.10.3 r28872-daca7c049b、x86_64/amd64、opkg/IPK。
+本说明只适用于官方 OpenWrt 24.10.8 r29233-443ec4032a、x86_64/amd64、opkg/IPK。
 
 ## 1. 安装前确认（可选）
 
@@ -11,7 +11,7 @@ opkg print-architecture
 command -v opkg
 ```
 
-必须满足：`DISTRIB_ID=OpenWrt`、`DISTRIB_RELEASE=24.10.3`、CPU `x86_64`、opkg 声明 `x86_64`。不符合时安装器会拒绝安装。
+必须满足：`DISTRIB_ID=OpenWrt`、`DISTRIB_RELEASE=24.10.8`、CPU `x86_64`、opkg 声明 `x86_64`。不符合时安装器会拒绝安装。
 
 ## 2. 一键安装
 
@@ -71,4 +71,4 @@ ARM、ARM64、ARMv7、APK、OpenWrt 23.05、24.10 其他补丁版本、25.12，�
 
 ## 9. 验收边界
 
-CI 负责验证 Go 单元测试、TCP/UDP Socket SO_MARK、Fail Closed、IPK 结构与校验、24.10.3 rootfs 安装和升级。CI 通过仍不等于四种真实部署环境均已实机验收；需要逐台验证服务、端口和实际网络访问。
+CI 负责验证 Go 单元测试、TCP/UDP Socket SO_MARK、Fail Closed、IPK 结构与校验、24.10.8 rootfs 安装和升级。CI 通过仍不等于四种真实部署环境均已实机验收；需要逐台验证服务、端口和实际网络访问。
