@@ -1,4 +1,5 @@
 name: OpenRung Universal x86_64 generic opkg/IPK family
+# The pinned SDK is a reproducible build toolchain, not an OpenWrt runtime-version allowlist.
 
 on:
   workflow_dispatch:
