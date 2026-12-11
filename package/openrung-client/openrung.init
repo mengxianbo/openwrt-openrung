@@ -46,12 +46,22 @@ start_service() {
         *[!A-Za-z0-9.-]*|'') broker_domain="broker.openrung.org" ;;
     esac
     case "$broker_domain" in
-        .*|*.|-*|*-*) broker_domain="broker.openrung.org" ;;
+        .*|*.) broker_domain="broker.openrung.org" ;;
     esac
-    case "$broker_domain" in
-        *.*) ;;
-        *) broker_domain="broker.openrung.org" ;;
-    esac
+    if ! printf '%s\\n' "$broker_domain" | awk '
+        length($0) <= 253 {
+            count = split($0, labels, ".")
+            if (count < 2) exit 1
+            for (i = 1; i <= count; i++) {
+                if (length(labels[i]) < 1 || length(labels[i]) > 63 ||
+                    labels[i] !~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/) exit 1
+            }
+            exit 0
+        }
+        { exit 1 }
+    '; then
+        broker_domain="broker.openrung.org"
+    fi
     broker_url="https://$broker_domain/"
 
     [ -x "$PROG" ] || { logger -t openrung "Client binary missing: $PROG"; return 1; }
