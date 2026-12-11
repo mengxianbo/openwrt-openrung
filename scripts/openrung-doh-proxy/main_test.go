@@ -31,8 +31,11 @@ func TestDoHWireQueryAndQuestionKey(t *testing.T) {
 	q := makeQuery("Example.COM", 1)
 	if len(q) < 17 { t.Fatal("DNS wire query is too short") }
 	if got := binary.BigEndian.Uint16(q[4:6]); got != 1 { t.Fatalf("QDCOUNT=%d", got) }
-	if got := questionKey(q); got != questionKey(makeQuery("example.com", 1)) {
-		t.Fatalf("case-insensitive cache key mismatch: %q", got)
+	if got := questionKey(q); got != questionKey(makeQuery("Example.COM", 1)) {
+		t.Fatalf("transaction ID should not affect cache key: %q", got)
+	}
+	if got := questionKey(q); got == questionKey(makeQuery("example.com", 1)) {
+		t.Fatalf("cache key must preserve exact QNAME casing for DNS 0x20 checks")
 	}
 }
 
