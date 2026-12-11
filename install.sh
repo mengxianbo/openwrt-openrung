@@ -8,7 +8,7 @@ BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
 WORK="/tmp/openrung-universal-install"
 PORT="44025"
 APK_PACKAGE_VERSION="9.9.9-r1"
-IPK_PACKAGE_VERSION="9.9.9-1"
+IPK_PACKAGE_VERSION="9.9.9-r1"
 
 say() { printf '%s\n' "[OpenRung] $*"; }
 die() { printf '%s\n' "[OpenRung] 错误：$*" >&2; exit 1; }
