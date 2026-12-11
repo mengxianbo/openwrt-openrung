@@ -131,6 +131,18 @@ func newProtectedDoH(protector SocketProtector, nameservers []string) (*protecte
 	if protector == nil {
 		return nil, errors.New("socket protector is required for DoH")
 	}
+	// The only permitted bootstrap resolvers are the fixed, authenticated
+	// HTTPS bootstrap endpoints used below. Reject arbitrary DNS IPs instead
+	// of silently accepting a caller-supplied plaintext resolver.
+	if len(nameservers) == 0 {
+		return nil, errors.New("no authenticated DoH endpoint: bootstrap resolver list is empty")
+	}
+	for _, server := range nameservers {
+		ip := net.ParseIP(strings.TrimSpace(server))
+		if ip == nil || (!ip.Equal(net.ParseIP("1.1.1.1")) && !ip.Equal(net.ParseIP("8.8.8.8"))) {
+			return nil, fmt.Errorf("no authenticated DoH endpoint: untrusted bootstrap IP %q", server)
+		}
+	}
 	primary := strings.TrimSpace(os.Getenv("OPENRUNG_DOH_PRIMARY"))
 	secondary := strings.TrimSpace(os.Getenv("OPENRUNG_DOH_SECONDARY"))
 	if primary == "" { primary = "https://cloudflare-dns.com/dns-query" }
