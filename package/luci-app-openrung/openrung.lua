@@ -10,6 +10,45 @@ enabled.rmempty = false
 enabled.default = "1"
 enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
+local function validate_doh_url(value)
+    if not value or value == "" or #value > 2048 then
+        return nil, translate("请输入完整的 HTTPS DoH URL。")
+    end
+    local parsed = require("luci.http").url
+    if value:match("^https://[^/]+/[^%s]*$") == nil then
+        return nil, translate("DoH 地址必须使用 https://，并且不能包含空格。")
+    end
+    local authority = value:match("^https://([^/]+)")
+    if not authority or authority:find("@", 1, true) or authority:find("#", 1, true)
+        or authority:find("?", 1, true) or authority:find(":", 1, true) then
+        return nil, translate("DoH 地址不能包含用户信息、端口、查询参数或片段。")
+    end
+    local host = authority:lower()
+    if #host > 253 or not host:find("%.") or host:sub(1,1) == "." or host:sub(-1) == "." then
+        return nil, translate("DoH 主机名无效。")
+    end
+    for label in host:gmatch("[^.]+") do
+        if #label > 63 or not label:match("^[a-z0-9][a-z0-9%-]*[a-z0-9]$") and not label:match("^[a-z0-9]$") then
+            return nil, translate("DoH 主机名格式无效。")
+        end
+    end
+    return value
+end
+
+local doh_primary = s:option(Value, "doh_primary", translate("主 DoH 地址"))
+doh_primary.rmempty = false
+doh_primary.default = "https://cloudflare-dns.com/dns-query"
+doh_primary:value("https://cloudflare-dns.com/dns-query", "Cloudflare")
+doh_primary.description = translate("填写完整 HTTPS DoH URL；保存后重启服务生效，无需重新编译插件。")
+function doh_primary.validate(self, value) return validate_doh_url(value) end
+
+local doh_secondary = s:option(Value, "doh_secondary", translate("备用 DoH 地址"))
+doh_secondary.rmempty = false
+doh_secondary.default = "https://dns.google/dns-query"
+doh_secondary:value("https://dns.google/dns-query", "Google")
+doh_secondary.description = translate("主 DoH 失败时自动切换到备用地址；不得填写普通 DNS 地址。")
+function doh_secondary.validate(self, value) return validate_doh_url(value) end
+
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
 function relay_country.validate(self, value)
