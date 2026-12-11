@@ -72,6 +72,15 @@ jobs:
           set -euo pipefail
           grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
           grep -Fq 'OPENRUNG_DNS_SERVERS="1.1.1.1 8.8.8.8"' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_DOH_PRIMARY="$doh_primary"' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_DOH_SECONDARY="$doh_secondary"' package/openrung-client/openrung.init
+          grep -Fq 'option doh_primary' package/openrung-client/openrung.config
+          grep -Fq 'option doh_secondary' package/openrung-client/openrung.config
+          grep -Fq 'doh_primary = s:option(Value' package/luci-app-openrung/openrung.lua
+          grep -Fq 'doh_secondary = s:option(Value' package/luci-app-openrung/openrung.lua
+          grep -Fq 'OPENRUNG_DOH_PRIMARY' scripts/patch_openrung_encrypted_doh.py
+          grep -Fq 'resolveDoHBootstrap' scripts/patch_openrung_encrypted_doh.py
+          grep -Fq 'SocketControl(protector)' scripts/patch_openrung_encrypted_doh.py
           ! grep -Eq 'doh_url|OPENRUNG_DOH_URL' package/luci-app-openrung/openrung.lua package/openrung-client/openrung.config package/openrung-client/openrung.init
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
