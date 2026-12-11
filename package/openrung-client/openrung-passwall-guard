@@ -5,6 +5,7 @@
 set -u
 MARK="0x4f52"
 COMMENT="openrung-passwall-guard"
+CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"
 NFT="$(command -v nft 2>/dev/null || true)"
 IPTABLES="$(command -v iptables 2>/dev/null || true)"
 IP6TABLES="$(command -v ip6tables 2>/dev/null || true)"
@@ -14,7 +15,7 @@ nft_table_exists() { [ -n "$NFT" ] && "$NFT" list table "$1" passwall >/dev/null
 nft_chain_exists() { [ -n "$NFT" ] && "$NFT" list chain "$1" passwall "$2" >/dev/null 2>&1; }
 nft_backend_active() {
     for family in inet ip ip6; do
-        for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT; do
+        for chain in $CHAINS; do
             nft_chain_exists "$family" "$chain" && return 0
         done
     done
