@@ -142,12 +142,12 @@ jobs:
           mkdir control/client control/luci
           tar -xzf control/client-control.tar.gz -C control/client
           tar -xzf control/luci-control.tar.gz -C control/luci
-          grep -Fx 'Version: 9.9.9-1' control/client/control
+          grep -Fx 'Version: 9.9.9-r1' control/client/control
           grep -Fx 'Architecture: x86_64' control/client/control
-          grep -Fx 'Version: 9.9.9-1' control/luci/control
+          grep -Fx 'Version: 9.9.9-r1' control/luci/control
           grep -Fx 'Architecture: all' control/luci/control
-          mv "$CLIENT" "out/openrung-client_9.9.9-1_openwrt-opkg_x86_64.ipk"
-          mv "$LUCI" "out/luci-app-openrung_9.9.9-1_openwrt-opkg_all.ipk"
+          mv "$CLIENT" "out/openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk"
+          mv "$LUCI" "out/luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk"
           (cd out && sha256sum ./*.ipk > "IPK-SHA256SUMS-x86_64")
           cat out/IPK-SHA256SUMS-x86_64
 
