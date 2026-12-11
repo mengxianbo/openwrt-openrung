@@ -1,36 +1,41 @@
-# OpenRung OpenWrt 24.10.8 x86_64
+# OpenRung Universal 5.6.5
 
-OpenRung 客户端与 LuCI 管理插件，当前正式发布目标为 **官方 OpenWrt 24.10.8 r29233-443ec4032a / x86_64 / opkg-IPK**。
+**当前默认安装版本：OpenRung Universal 5.6.5**，正式版已发布。
 
 - **默认安装仓库：** `mengxianbo/openwrt-openrung`（`main` 分支）。
-- **最新正式版：** [GitHub Releases](https://github.com/mengxianbo/openwrt-openrung/releases)。
-- **安装、升级、检查与卸载说明：** [OpenWrt 24.10.8 x86_64 安装使用说明](./OpenWrt-24.10.8-x86_64-安装使用说明.md)。
-- **一键安装命令：** 以 root 登录设备后执行：
+- **默认正式 Release：** [OpenRung Universal 5.6.5](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v5.6.5)。
+- **安装器：** [install.sh](./install.sh)，固定从上述 Release 下载对应 IPK 和 `SHA256SUMS`，校验通过后安装。
+- **完整安装说明：** [OpenWrt 24.10.8 x86_64 安装使用说明](./OpenWrt-24.10.8-x86_64-安装使用说明.md)。
+- **版本详细说明：** [OpenRung Universal 5.6.5 发布与安装说明](./OpenRung-Universal-5.6.5-发布与安装说明.md)。
+
+## 一键安装 / 升级
+
+在目标设备 SSH 中以 root 执行：
 
 ```sh
 rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
-安装器固定从上述仓库的 `/releases/latest` 获取最新正式版，下载客户端和 LuCI IPK，并先校验 `IPK-SHA256SUMS` 再安装。仅支持官方 OpenWrt 24.10.8 x86_64 / opkg-IPK。
+该命令从本仓库 main 分支获取安装器。安装器严格检查官方 OpenWrt 24.10.8、x86_64、opkg/IPK 与 x86_64 包架构，然后从固定的 5.6.5 Release 下载两个包和校验文件。校验失败或系统不匹配时会停止，不会强制安装。
 
-主路由、旁路由、PVE LXC、x86_64 实体机共用同一组 IPK。SOCKS5 固定为 `127.0.0.1:44025`。
+## 适配范围
 
-## 生产边界
+- 官方 OpenWrt 24.10.8 x86_64 / amd64，opkg / IPK。
+- 主路由、旁路由、PVE LXC、x86_64 实体机在满足上述系统和 ABI 条件时共用相同软件包。
+- 不支持 ARM/ARM64/ARMv7、OpenWrt 其他版本、APK、ImmortalWrt、iStoreOS、LEDE、KWRT、X-WRT 等衍生系统。
 
-- 保留 IPv4 / IPv6 双栈连接能力。
-- 保留独立 DNS 与 DNS 缓存（默认开启，最多 4096 条，按 TTL 过期）；OpenWrt 自定义主/备用 DNS 会进入客户端实际运行配置，并通过代理 TCP DNS 链路使用。
-- 保留 PassWall 流量隔离和 SO_MARK 保护。
-- 不修改系统 DNS/dnsmasq、DHCP、NAT、默认路由或用户网络拓扑。
-- 不改变现有 LuCI 页面布局；Broker 官方域名可修改，修改时要求 root 密码验证。
-- Mux 采用安全自适应：仅在 Broker 签名 relay descriptor 明确声明支持时启用；未知或旧 Broker 自动使用普通连接。
+## 固定生产参数
 
-CI 构建、rootfs 安装升级测试不等于实体机验收。安装后请检查服务状态、固定 SOCKS5 监听及实际代理访问。
+- SOCKS5：`127.0.0.1:44025`。
+- SO_MARK：`0x4f52`（20306），保护失败时 fail-closed。
+- 保留 PassWall 流量隔离及独立 DNS 处理。
+- 不主动修改用户网关、DHCP、NAT 或默认路由。
+- 生产源码基线：官方 OpenRung v1.2.6+515，提交 `9240c6aa1224dc39f998dbcd45a8f7974b1973c1`。
 
-## 发布与校验
+## 发布资产
 
-- [正式 Release 下载页](https://github.com/mengxianbo/openwrt-openrung/releases)
-- [安装脚本](./install.sh)
-- [完整安装说明](./OpenWrt-24.10.8-x86_64-安装使用说明.md)
-- [发布说明](./RELEASE-NOTES.md)
+- `openrung-client_5.6.5-r1_openwrt-24.10.8_x86_64.ipk`
+- `luci-app-openrung_5.6.5-r1_openwrt-24.10.8_all.ipk`
+- `SHA256SUMS`
 
 许可证：GPL-3.0-or-later。
