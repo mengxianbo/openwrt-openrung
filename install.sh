@@ -56,39 +56,37 @@ REVISION="$(read_value /etc/openwrt_release DISTRIB_REVISION)"
 TARGET="$(read_value /etc/openwrt_release DISTRIB_TARGET)"
 ARCH="$(uname -m 2>/dev/null || echo unknown)"
 
-[ "$ID" = "OpenWrt" ] || die "当前仅开放官方 OpenWrt 自动安装；检测到 DISTRIB_ID=${ID:-未知}。第三方固件须单独验收。"
-[ "$TARGET" = "x86/64" ] || die "当前仅支持 OpenWrt x86/64 target；检测到 DISTRIB_TARGET=${TARGET:-未知}。"
+[ "$ID" = "OpenWrt" ] || die "当前仅开放官方 OpenWrt；检测到 DISTRIB_ID=${ID:-未知}。第三方固件需独立适配验收。"
+[ "$TARGET" = "x86/64" ] || die "当前仅支持 x86/64 target；检测到 DISTRIB_TARGET=${TARGET:-未知}。"
 case "$ARCH" in x86_64|amd64) ;; *) die "当前仅支持 x86_64/amd64 CPU；检测到 ${ARCH:-未知}。" ;; esac
-case "$RELEASE" in
-  22.03.7|23.05.5|24.10.8)
-    PACKAGE_FORMAT="ipk"
-    command -v opkg >/dev/null 2>&1 || die "该版本必须使用 opkg；未检测到 opkg。"
-    if command -v apk >/dev/null 2>&1; then die "检测到 apk 包管理器，与当前 IPK 固件目标不符。"; fi
-    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
-    printf '%s\\n' "$OPKG_ARCHES" | awk '$1=="arch" && $2=="x86_64" {ok=1} END {exit !ok}' ||
-      die "opkg 未声明 x86_64 包架构；当前包 ABI 无法确认。"
-    TARGET_KEY="openwrt-$RELEASE"
-    CLIENT="openrung-client_${PACKAGE_VERSION}_${TARGET_KEY}_x86_64.ipk"
-    LUCI="luci-app-openrung_${PACKAGE_VERSION}_${TARGET_KEY}_all.ipk"
-    CHECKSUMS="IPK-SHA256SUMS-${TARGET_KEY}"
-    ;;
-  25.12.6)
-    PACKAGE_FORMAT="apk"
-    command -v apk >/dev/null 2>&1 || die "OpenWrt 25.12.6 必须使用 apk-tools v3；未检测到 apk。"
-    command -v opkg >/dev/null 2>&1 && die "检测到 opkg；当前 25.12.6 目标要求原生 APKv3，拒绝混装。"
-    APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
-    [ "$APK_ARCH" = "x86_64" ] || die "apk 架构不是 x86_64：${APK_ARCH:-未知}。"
-    TARGET_KEY="openwrt-25.12.6"
-    CLIENT="openrung-client_${PACKAGE_VERSION}_${TARGET_KEY}_x86_64.apk"
-    LUCI="luci-app-openrung_${PACKAGE_VERSION}_${TARGET_KEY}_all.apk"
-    CHECKSUMS="APK-SHA256SUMS-${TARGET_KEY}"
-    ;;
-  *) die "暂未列入 Universal 9.9.9 验收矩阵：OpenWrt ${RELEASE:-未知}。不会猜测兼容性。" ;;
-esac
+
+# Detect package ecosystem by executable capability, not by release number.
+if command -v apk >/dev/null 2>&1; then
+  PACKAGE_FORMAT="apk"
+  command -v opkg >/dev/null 2>&1 && die "同时检测到 apk 和 opkg，包管理环境不明确，拒绝安装。"
+  APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
+  case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不受支持：${APK_ARCH:-未知}。" ;; esac
+  ASSET_FAMILY="apkv3"
+  CLIENT="openrung-client_${PACKAGE_VERSION}_openwrt-apkv3_x86_64.apk"
+  LUCI="luci-app-openrung_${PACKAGE_VERSION}_openwrt-apkv3_all.apk"
+  CHECKSUMS="APK-SHA256SUMS-x86_64"
+elif command -v opkg >/dev/null 2>&1; then
+  PACKAGE_FORMAT="ipk"
+  OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+  printf '%s\\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux") {ok=1} END {exit !ok}' ||
+    die "opkg 未声明受支持的 x86_64 包架构；当前包 ABI 无法确认。"
+  ASSET_FAMILY="opkg"
+  CLIENT="openrung-client_${PACKAGE_VERSION}_openwrt-opkg_x86_64.ipk"
+  LUCI="luci-app-openrung_${PACKAGE_VERSION}_openwrt-opkg_all.ipk"
+  CHECKSUMS="IPK-SHA256SUMS-x86_64"
+else
+  die "未检测到受支持的原生包管理器（opkg 或 apk-tools v3）。"
+fi
+
 command -v sha256sum >/dev/null 2>&1 || die "缺少 sha256sum，无法安全校验安装包。"
 
-say "自动识别完成：${ID} ${RELEASE} (${REVISION:-revision unknown}) / ${TARGET:-unknown} / ${ARCH} / opkg"
-say "已匹配固件专用资产：${TARGET_KEY}（${PACKAGE_FORMAT}）"
+say "自动识别完成：${ID} ${RELEASE:-rolling} (${REVISION:-revision unknown}) / ${TARGET:-unknown} / ${ARCH} / ${PACKAGE_FORMAT}"
+say "已匹配包管理器通用资产：${ASSET_FAMILY}（${PACKAGE_FORMAT}）"
 
 mkdir -p "$WORK"
 cd "$WORK"
