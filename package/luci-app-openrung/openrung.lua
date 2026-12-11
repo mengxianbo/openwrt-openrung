@@ -10,20 +10,6 @@ enabled.rmempty = false
 enabled.default = "1"
 enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
-local doh_url = s:option(Value, "doh_url", translate("OpenRung 加密 DNS（DoH）地址"))
-doh_url.rmempty = false
-doh_url.default = "https://cloudflare-dns.com/dns-query"
-doh_url.placeholder = "https://cloudflare-dns.com/dns-query"
-function doh_url.validate(self, value)
-    if type(value) == "string" and #value <= 2048 and
-       value:match("^https://[%w%.%-]+(:%d+)?/[^%s]*$") and
-       not value:find("@", 1, true) and not value:find("#", 1, true) then
-        return value
-    end
-    return nil, translate("请输入完整的 HTTPS DoH 地址，例如 https://cloudflare-dns.com/dns-query。")
-end
-doh_url.description = translate("OpenRung 的 DNS 查询统一通过此 HTTPS 地址发送；不配置普通 DNS 主/备用服务器。TLS 证书验证始终开启。仅供 OpenRung 自身使用，不修改系统 DNS、DHCP 或 PassWall。")
-
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
 function relay_country.validate(self, value)
