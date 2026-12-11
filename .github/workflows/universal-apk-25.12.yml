@@ -95,18 +95,29 @@ jobs:
           file "$CLIENT" "$LUCI"
           test -s "$CLIENT"
           test -s "$LUCI"
-          # APKv3 is an ADB container, not a gzip/tar archive. Inspect it with SDK-matched apk-tools.
+          # APKv3 is an ADB container. Re-index it with the matching SDK tool and inspect parsed metadata.
           APK_TOOL="../sdk/staging_dir/host/bin/apk"
           test -x "$APK_TOOL"
-          "$APK_TOOL" --allow-untrusted adbdump "$CLIENT" > client.meta
-          "$APK_TOOL" --allow-untrusted adbdump "$LUCI" > luci.meta
-          grep -E '^[[:space:]]*name: openrung-client$' client.meta
-          grep -E '^[[:space:]]*version: 9.9.9-r1$' client.meta
-          grep -E '^[[:space:]]*arch: x86_64$' client.meta
-          grep -E '^[[:space:]]*name: luci-app-openrung$' luci.meta
-          grep -E '^[[:space:]]*version: 9.9.9-r1$' luci.meta
-          grep -E '^[[:space:]]*arch: noarch$' luci.meta
-          grep -E '^[[:space:]]*-[[:space:]]+openrung-client([=[:space:]]|$)' luci.meta
+          "$APK_TOOL" --allow-untrusted mkndx --output validation.adb "$CLIENT" "$LUCI"
+          "$APK_TOOL" adbdump --format json validation.adb > package-index.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          raw = json.loads(Path("package-index.json").read_text())
+          packages = raw.get("packages", raw) if isinstance(raw, dict) else raw
+          if isinstance(packages, dict):
+              packages = list(packages.values())
+          by_name = {item["name"]: item for item in packages}
+          expected = {
+              "openrung-client": ("9.9.9-r1", "x86_64"),
+              "luci-app-openrung": ("9.9.9-r1", "noarch"),
+          }
+          for name, (version, arch) in expected.items():
+              item = by_name.get(name)
+              assert item is not None, f"missing APKv3 package: {name}"
+              assert item.get("version") == version, (name, item.get("version"))
+              assert item.get("arch") == arch, (name, item.get("arch"))
+          PY
           sha256sum "$CLIENT" "$LUCI" > APK-SHA256SUMS-x86_64
           cat APK-SHA256SUMS-x86_64
 
