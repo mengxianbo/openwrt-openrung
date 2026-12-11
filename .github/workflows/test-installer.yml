@@ -1,4 +1,4 @@
-name: Test OpenWrt 24.10.3 x86_64 installer contract
+name: Test OpenWrt 24.10.8 x86_64 installer contract
 
 on:
   push:
@@ -24,9 +24,9 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq '[ "$ID" = "OpenWrt" ]' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
           grep -Fq 'x86_64|amd64' install.sh
           grep -Fq 'releases/latest' install.sh
-          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' install.sh
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-' install.sh
           grep -Fq 'openrung-client_x86_64.ipk' install.sh
           grep -Fq 'luci-app-openrung_all.ipk' install.sh
