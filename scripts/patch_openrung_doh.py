@@ -15,6 +15,21 @@ def replace_once(path, old, new):
 
 # The sing-box resolver and the Go resolver both use the exact same local
 # DoH forwarder. A host:port nameserver is split into sing-box's native fields.
+# Permit exactly the local loopback DoH socket as the engine's configured
+# resolver. All other loopback and non-IP entries remain rejected.
+replace_once("cmd/client/socket_protection_linux.go",
+'''\t\tip := net.ParseIP(strings.TrimSpace(field))
+\t\tif ip == nil || ip.IsUnspecified() || ip.IsLoopback() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {''',
+'''\t\tif strings.TrimSpace(field) == "127.0.0.1:5353" {
+\t\t\tif !seen[field] {
+\t\t\t\tseen[field] = true
+\t\t\t\tservers = append(servers, field)
+\t\t\t}
+\t\t\tcontinue
+\t\t}
+\t\tip := net.ParseIP(strings.TrimSpace(field))
+\t\tif ip == nil || ip.IsUnspecified() || ip.IsLoopback() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {''')
+
 replace_once("connectcore/engine.go",
 '''input := client.SingBoxConfigInput{Relay: cand, Mode: mode.inboundMode()}''',
 '''input := client.SingBoxConfigInput{
