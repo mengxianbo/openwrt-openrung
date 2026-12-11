@@ -88,7 +88,9 @@ jobs:
           grep -Fq 'openrung/map' package/luci-app-openrung/openrung.lua
           grep -Fq 'domain-auth.js' package/luci-app-openrung/Makefile
           grep -Fq 'dialog.showModal()' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js
-          grep -Fq 'password.type' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js || grep -Fq 'type = "password"' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js
+          grep -Fq 'type="password"' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js
+          grep -Fq 'openrung-domain-original' package/luci-app-openrung/openrung.lua
+          grep -Fq 'original.value' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js
           sh -n package/openrung-client/openrung.init
           grep -Fq 'doh_primary = s:option(Value' package/luci-app-openrung/openrung.lua
           grep -Fq 'doh_secondary = s:option(Value' package/luci-app-openrung/openrung.lua
