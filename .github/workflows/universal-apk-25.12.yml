@@ -93,7 +93,7 @@ jobs:
           test -s openrung-client_9.9.9-r1_openwrt-25.12.6_x86_64.apk
           test -s luci-app-openrung_9.9.9-r1_openwrt-25.12.6_all.apk
           sha256sum ./*.apk > APK-SHA256SUMS-x86_64
-          cat APK-SHA256SUMS-openwrt-25.12.6
+          cat APK-SHA256SUMS-x86_64
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
         with:
