@@ -83,7 +83,7 @@ CLIENT="openrung-client_${PACKAGE_VERSION}_${TARGET_KEY}_x86_64.ipk"
 LUCI="luci-app-openrung_${PACKAGE_VERSION}_${TARGET_KEY}_all.ipk"
 CHECKSUMS="IPK-SHA256SUMS-${TARGET_KEY}"
 
-say "自动识别完成：${ID} ${RELEASE} (${REVISION:-revision unknown}) / ${TARGET:-target unknown) / ${ARCH} / opkg"
+say "自动识别完成：${ID} ${RELEASE} (${REVISION:-revision unknown}) / ${TARGET:-unknown} / ${ARCH} / opkg"
 say "已匹配固件专用资产：${TARGET_KEY}"
 
 mkdir -p "$WORK"
