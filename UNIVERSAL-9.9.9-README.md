@@ -13,22 +13,21 @@
 ## 目标
 
 - 单条命令在线安装，自动识别固件、版本、CPU 架构、包管理器和包架构。
-- 当前开发范围：x86_64/amd64、官方 OpenWrt；22.03/23.05/24.10 使用 opkg/IPK，25.12.6 单独使用 apk-tools v3/APKv3。
-- 每个 OpenWrt 版本使用匹配的官方 SDK 构建客户端和 LuCI 原生软件包（IPK 或 APKv3）。
-- 目标版本矩阵：22.03.7、23.05.5、24.10.8。
-- 25.12 APK/APKv3 不在本版范围；Debian、Ubuntu、generic Linux、ARM/ARM64/ARMv7 不在本版范围。
+- 不再固定 OpenWrt 版本白名单；运行时自动识别官方 OpenWrt x86/64、CPU 架构与原生包管理器。
+- opkg 固件使用统一 x86_64 IPK 包族；apk-tools v3 固件使用独立 APKv3 包族；两种格式绝不混装。
+- 新版本识别成功不等于自动宣称兼容；必须验证包 ABI、依赖、安装升级卸载和运行行为。
+- Debian、Ubuntu、generic Linux、ARM/ARM64/ARMv7 不在本版范围。
 - ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件需要各自 SDK 与真实 rootfs 验收，完成前不自动放行。
 
 ## 自动识别与安装安全
 
 安装器必须同时验证：
-
-1. 固件 ID 与精确版本。
+1. 系统身份为官方 OpenWrt，target 为 x86/64。
 2. CPU 架构为 x86_64/amd64。
-3. 包管理器为 opkg，且未检测到 apk。
-4. opkg 已声明 x86_64 包架构。
-5. 选择与当前固件版本匹配的 IPK 和 SHA256 清单。
-6. 校验两个 IPK 后再安装；任何未知或不匹配目标均停止，不猜测兼容性。
+3. 通过可执行能力检测选择 opkg/IPK 或 apk-tools v3/APKv3，不依据固定版本号分支。
+4. 包管理器声明的架构必须匹配 x86_64。
+5. 下载对应包管理器家族的软件包与 SHA256 清单并校验。
+6. 未识别的包管理器、架构冲突、ABI/依赖不满足时立即停止，不猜测兼容性。
 
 Universal Release 使用独立固定标签 `openrung-universal-v9.9.9`，不读取历史正式版 `releases/latest`。
 
