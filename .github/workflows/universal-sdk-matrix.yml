@@ -117,7 +117,6 @@ jobs:
           cp -a packaging/package/openrung-client sdk/package/
           cp -a packaging/package/luci-app-openrung sdk/package/
           sed -i 's/^PKG_VERSION:=1\.2\.7$/PKG_VERSION:=9.9.9/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
-          sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=r1/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
           install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
           cd sdk
           make defconfig
@@ -146,9 +145,9 @@ jobs:
           mkdir control/client control/luci
           tar -xzf control/client-control.tar.gz -C control/client
           tar -xzf control/luci-control.tar.gz -C control/luci
-          grep -Fx 'Version: 9.9.9-1' control/client/control
+          grep -Fx 'Version: 9.9.9-r1' control/client/control
           grep -Fx 'Architecture: x86_64' control/client/control
-          grep -Fx 'Version: 9.9.9-1' control/luci/control
+          grep -Fx 'Version: 9.9.9-r1' control/luci/control
           grep -Fx 'Architecture: all' control/luci/control
           mv "$CLIENT" "out/openrung-client_9.9.9-r1_openwrt-${{ matrix.version }}_x86_64.ipk"
           mv "$LUCI" "out/luci-app-openrung_9.9.9-r1_openwrt-${{ matrix.version }}_all.ipk"
