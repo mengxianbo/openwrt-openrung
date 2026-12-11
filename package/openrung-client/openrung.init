@@ -48,7 +48,7 @@ start_service() {
     case "$broker_domain" in
         .*|*.) broker_domain="broker.openrung.org" ;;
     esac
-    if ! printf '%s\\n' "$broker_domain" | awk '
+    if ! printf '%s\n' "$broker_domain" | awk '
         length($0) <= 253 {
             count = split($0, labels, ".")
             if (count < 2) exit 1
