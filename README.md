@@ -14,7 +14,7 @@ OpenRung OpenWrt 客户端与 LuCI 管理插件。
 
 独立开发分支：`universal/9.9.9-clean-start`
 
-目标是以 1.2.7+766 的生产逻辑制作 x86_64 OpenWrt 通用版，提供一条命令在线安装和自动识别。当前开发目标为 OpenWrt 22.03.7、23.05.5、24.10.8、25.12.6，按版本分别构建原生 IPK/APKv3。
+目标是以 1.2.7+766 的生产逻辑制作 x86_64 OpenWrt 通用版，提供一条命令在线安装和自动识别。不设置固定 OpenWrt 版本白名单；安装器按 CPU 架构与原生包管理器自动选择 x86_64 IPK 或 APKv3 包族。新版本仍须通过 ABI/依赖和 VM+实体机验收。
 
 - [Universal 9.9.9 开发说明](./UNIVERSAL-9.9.9-README.md)
 - [自动识别安装器](./install.sh)
