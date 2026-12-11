@@ -26,7 +26,9 @@ jobs:
           grep -Fq '[ "$ID" = "OpenWrt" ]' install.sh
           grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
           grep -Fq 'x86_64|amd64' install.sh
-          grep -Fq 'releases/latest' install.sh
-          grep -Fq 'openrung-openwrt-24.10.8-x86_64-' install.sh
-          grep -Fq 'openrung-client_x86_64.ipk' install.sh
-          grep -Fq 'luci-app-openrung_all.ipk' install.sh
+          grep -Fq 'openrung-universal-v5.6.5' install.sh
+          grep -Fq 'releases/tags/' install.sh
+          grep -Fq 'openrung-client_5.6.5-r1_openwrt-24.10.8_x86_64.ipk' install.sh
+          grep -Fq 'luci-app-openrung_5.6.5-r1_openwrt-24.10.8_all.ipk' install.sh
+          grep -Fq 'SHA256SUMS' install.sh
+          grep -Fq 'sha256sum -c "$CHECKSUMS"' install.sh
