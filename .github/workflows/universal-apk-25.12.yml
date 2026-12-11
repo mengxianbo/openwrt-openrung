@@ -83,8 +83,8 @@ jobs:
           make package/luci-app-openrung/compile V=s -j2
           find bin/packages -type f -name '*.apk' -print
           mkdir -p ../out
-          find bin/packages -type f -name 'openrung-client-*.apk' -exec cp -v {} ../out/ \\;
-          find bin/packages -type f -name 'luci-app-openrung-*.apk' -exec cp -v {} ../out/ \\;
+          find bin/packages -type f -name 'openrung-client-*.apk' -exec cp -v {} ../out/ \;
+          find bin/packages -type f -name 'luci-app-openrung-*.apk' -exec cp -v {} ../out/ \;
           test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
           cd ../out
@@ -110,17 +110,6 @@ jobs:
           sha256sum "$CLIENT" "$LUCI" > APK-SHA256SUMS-x86_64
           cat APK-SHA256SUMS-x86_64
 
-      - name: Upload APKv3 build artifacts (not a public Release)
-        uses: actions/upload-artifact@v4
-        with:
-          name: openrung-universal-9.9.9-apkv3-x86_64
-          path: out/*
-          if-no-files-found: error
-          retention-days: 30
- luci.PKGINFO
-          grep -E '^depend = (openrung-client|openrung-client=)' luci.PKGINFO
-          sha256sum "$CLIENT" "$LUCI" > APK-SHA256SUMS-x86_64
-          cat APK-SHA256SUMS-x86_64
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
         with:
