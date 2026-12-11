@@ -74,6 +74,7 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_broker_env.py upstream
+          python3 scripts/patch_openrung_doh.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
