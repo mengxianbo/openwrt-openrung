@@ -109,6 +109,29 @@ replace_once("connectcore/client/singbox_config.go",
 	return out
 }''')
 
+replace_once("connectcore/client/singbox_config_test.go",
+'''func TestBuildSingBoxConfigExcludesIPv6RelayFromTUNRoute(t *testing.T) {''',
+'''func TestOpenWrtDNSUsesOnlyTheLoopbackDoHForwarder(t *testing.T) {
+	now := time.Date(2026, 6, 11, 12, 0, 0, 0, time.UTC)
+	for _, shape := range []DNSShape{DNSShapeTCPProxied, DNSShapeDoHFailover} {
+		cfg, err := BuildSingBoxConfig(SingBoxConfigInput{
+			Relay: validRelay(now), DNSServers: []string{"127.0.0.1:5353"}, DNSShape: shape,
+		})
+		if err != nil { t.Fatalf("build DoH-only config for shape %v: %v", shape, err) }
+		var decoded map[string]any
+		if err := json.Unmarshal(cfg, &decoded); err != nil { t.Fatal(err) }
+		servers := decoded["dns"].(map[string]any)["servers"].([]any)
+		if len(servers) != 1 { t.Fatalf("shape %v emitted non-DoH DNS alternatives: %+v", shape, servers) }
+		server := servers[0].(map[string]any)
+		if server["type"] != "tcp" || server["server"] != "127.0.0.1" || server["server_port"] != float64(5353) {
+			t.Fatalf("shape %v does not use the local DoH forwarder: %+v", shape, server)
+		}
+		if _, ok := server["detour"]; ok { t.Fatalf("shape %v loops local DNS through the proxy: %+v", shape, server) }
+	}
+}
+
+func TestBuildSingBoxConfigExcludesIPv6RelayFromTUNRoute(t *testing.T) {''')
+
 # check/config subcommands fetch before Engine.Start; give their Broker HTTP
 # client the same marked, loopback-DoH resolver as the connection engine.
 replace_once("cmd/client/headless.go",
