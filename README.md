@@ -1,36 +1,35 @@
-# OpenRung OpenWrt 24.10.8 x86_64
+# OpenRung
 
-OpenRung 客户端与 LuCI 管理插件，当前正式发布目标为 **官方 OpenWrt 24.10.8 r29233-443ec4032a / x86_64 / opkg-IPK**。
+OpenRung OpenWrt 客户端与 LuCI 管理插件。
 
-- 当前正式安装仓库：本仓库 `mengxianbo/openwrt-openrung` 的 `main` 分支。
-- 最新正式版：请查看 [GitHub Releases](https://github.com/mengxianbo/openwrt-openrung/releases)。
-- 一键安装、升级、检查与卸载：见 [OpenWrt 24.10.8 x86_64 安装使用说明](./OpenWrt-24.10.8-x86_64-安装使用说明.md)。
-- 快速安装：以 root 登录设备，执行：
+## 当前正式生产基线
 
-```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
-```
+**OpenRung OpenWrt 24.10.8 x86_64 1.2.7+766**
 
-安装器会检查固件版本、CPU 架构与 opkg ABI，从 GitHub 最新正式 Release 下载客户端和 LuCI IPK，并校验 `IPK-SHA256SUMS` 后安装。仅支持官方 OpenWrt 24.10.8 x86_64；ARM、APK、其他固件发行版和其他 OpenWrt 小版本不在当前支持范围。
+- [正式版 Release](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-openwrt-24.10.8-x86_64-v1.2.7%2B766)
+- 生产基线提交：`24670e7f98d880b7e580b21d2c9f246e67b0213f)
+- 原有正式安装方式和正式 Release 不因 Universal 开发分支而改变。
 
-主路由、旁路由、PVE LXC、x86_64 实体机共用同一组 IPK。SOCKS5 固定为 `127.0.0.1:44025`。
+## OpenRung Universal 9.9.9
 
-## 生产边界
+独立开发分支：`universal/9.9.9-clean-start`
 
-- 保留现有 IPv4 / IPv6 双栈连接能力。
-- 保留独立 DNS 与 DNS 缓存（默认开启，最多 4096 条，按 TTL 过期）。
-- 保留 PassWall 流量隔离和 SO_MARK 保护。
-- 不修改系统 DNS/dnsmasq、DHCP、NAT、默认路由或用户网络拓扑。
-- 不改变现有 LuCI 页面布局；Broker 官方域名可修改，修改时要求 root 密码验证。
-- Mux 采用安全自适应：仅在 Broker 签名 relay descriptor 明确声明支持时启用；未知或旧 Broker 自动使用普通连接。
+目标是以 1.2.7+766 的生产逻辑制作 x86_64 OpenWrt 通用版，提供一条命令在线安装和自动识别。当前开发范围为 OpenWrt 22.03.7、23.05.5、24.10.8，使用各自匹配的官方 SDK 构建原生 IPK。
 
-CI 构建、rootfs 安装升级测试不等于实体机验收。安装后请检查服务状态、固定 SOCKS5 监听及实际代理访问。
+- [Universal 9.9.9 开发说明](./UNIVERSAL-9.9.9-README.md)
+- [自动识别安装器](./install.sh)
+- [兼容矩阵](./COMPATIBILITY-MANIFEST.json)
+- [SDK 构建矩阵](./.github/workflows/universal-sdk-matrix.yml)
 
-## 发布与校验
+**状态：开发中，尚未发布 Universal Release。** SDK 编译通过不等于真实固件兼容；每个目标还必须通过真实 rootfs/虚拟机安装、升级、服务启动、卸载和网络回归测试。未验收目标不会被正式安装器放行。
 
-- [正式 Release 下载页](https://github.com/mengxianbo/openwrt-openrung/releases)
-- [安装脚本](./install.sh)
-- [完整安装说明](./OpenWrt-24.10.8-x86_64-安装使用说明.md)
-- [发布说明](./RELEASE-NOTES.md)
+## 不可变的生产行为
+
+- SOCKS5 固定监听：`127.0.0.1:44025`。
+- IPv4 / IPv6 双栈。
+- SO_MARK 固定为 `0x4f52`，设置失败必须 fail closed。
+- OpenRung 自身连接绕过 PassWall，避免代理回环。
+- 不修改用户网关、DHCP、防火墙、NAT、默认路由和 DNS 行为。
+- 不改 LuCI 页面布局，不增加 Logo，不合并实验性加密 DNS UI。
 
 许可证：GPL-3.0-or-later。
