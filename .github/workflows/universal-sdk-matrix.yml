@@ -6,6 +6,8 @@ on:
     branches: ["universal/9.9.9-clean-start"]
     paths:
       - "package/**"
+      - "install.sh"
+      - "COMPATIBILITY-MANIFEST.json"
       - "scripts/patch_openrung_*.py"
       - "scripts/sync_openrung_singbox_goldens.py"
       - ".github/workflows/universal-sdk-matrix.yml"
