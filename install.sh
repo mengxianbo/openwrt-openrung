@@ -1,5 +1,5 @@
 #!/bin/sh
-# OpenRung installer: OpenWrt 24.10.3 x86_64 / IPK only.
+# OpenRung installer: OpenWrt 24.10.8 x86_64 / IPK only.
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
@@ -51,14 +51,14 @@ ID="$(read_value DISTRIB_ID)"
 RELEASE="$(read_value DISTRIB_RELEASE)"
 ARCH="$(uname -m)"
 [ "$ID" = "OpenWrt" ] || die "仅支持官方 OpenWrt；检测到 DISTRIB_ID=${ID:-空}。"
-[ "$RELEASE" = "24.10.3" ] || die "仅支持 OpenWrt 24.10.3；当前版本为 ${RELEASE:-未知}。"
+[ "$RELEASE" = "24.10.8" ] || die "仅支持 OpenWrt 24.10.8；当前版本为 ${RELEASE:-未知}。"
 case "$ARCH" in x86_64|amd64) ;; *) die "仅支持 x86_64/amd64；当前架构为 $ARCH。" ;; esac
 command -v opkg >/dev/null 2>&1 || die "未检测到 opkg；本项目只发布 IPK。"
-! command -v apk >/dev/null 2>&1 || die "检测到 APK 包管理器；本项目只支持 OpenWrt 24.10.3 IPK。" 
+! command -v apk >/dev/null 2>&1 || die "检测到 APK 包管理器；本项目只支持 OpenWrt 24.10.8 IPK。" 
 command -v sha256sum >/dev/null 2>&1 || die "缺少 sha256sum。"
 OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
 printf "%s\n" "$OPKG_ARCHES" | awk '$1=="arch" && $2=="x86_64" {ok=1} END {exit !ok}' || die "opkg 未声明 x86_64 包架构。"
-say "目标确认：OpenWrt 24.10.3 / x86_64 / opkg / IPK"
+say "目标确认：OpenWrt 24.10.8 / x86_64 / opkg / IPK"
 
 mkdir -p "$WORK"
 cd "$WORK"
@@ -67,7 +67,7 @@ download "$API_URL" /tmp/openrung-release-info.json
 RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-case "$RELEASE_TAG" in openrung-openwrt-24.10.3-x86_64-*) ;; *) die "latest Release 不是 OpenWrt 24.10.3 x86_64 专用版本：${RELEASE_TAG:-未知}" ;; esac
+case "$RELEASE_TAG" in openrung-openwrt-24.10.8-x86_64-*) ;; *) die "latest Release 不是 OpenWrt 24.10.8 x86_64 专用版本：${RELEASE_TAG:-未知}" ;; esac
 [ "$PRERELEASE" = "false" ] || die "latest Release 是预发布版或状态不明。"
 [ "$DRAFT" = "false" ] || die "latest Release 是草稿或状态不明。"
 case "$RELEASE_TAG" in */*|*..*) die "Release 标签不安全。" ;; esac
