@@ -1,5 +1,5 @@
 #!/bin/sh
-# OpenRung Universal 9.9.9 installer: x86_64 OpenWrt-family, opkg/IPK only.
+# OpenRung Universal 9.9.9 installer: official x86_64 OpenWrt, IPK/APKv3.
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
@@ -58,6 +58,7 @@ ARCH="$(uname -m 2>/dev/null || echo unknown)"
 
 [ "$ID" = "OpenWrt" ] || die "当前仅开放官方 OpenWrt 自动安装；检测到 DISTRIB_ID=${ID:-未知}。第三方固件须单独验收。"
 [ "$TARGET" = "x86/64" ] || die "当前仅支持 OpenWrt x86/64 target；检测到 DISTRIB_TARGET=${TARGET:-未知}。"
+case "$ARCH" in x86_64|amd64) ;; *) die "当前仅支持 x86_64/amd64 CPU；检测到 ${ARCH:-未知}。" ;; esac
 case "$RELEASE" in
   22.03.7|23.05.5|24.10.8)
     PACKAGE_FORMAT="ipk"
