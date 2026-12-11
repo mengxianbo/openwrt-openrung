@@ -70,6 +70,7 @@ jobs:
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_dns_cache.py upstream
+          python3 scripts/patch_openrung_dns.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
@@ -87,7 +88,9 @@ jobs:
             internal/punch/socket_protection_other.go \
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
-            connectcore/client/singbox_config_test.go
+            connectcore/client/singbox_config_test.go \
+            connectcore/client/openwrt_dns_failover_test.go \
+            connectcore/engine.go
           # Apply only intentional config deltas to expected fixtures: routing_mark=0x4f52
           # and TUN fake-IP reserved-range rejection. Tests still compare generated output.
           python3 ../scripts/sync_openrung_singbox_goldens.py .
