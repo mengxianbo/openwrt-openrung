@@ -1,32 +1,35 @@
-name: Test OpenWrt 24.10.8 x86_64 installer contract
+name: Test OpenRung Universal installer
 
 on:
-  push:
-    paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
-  pull_request:
-    paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
   workflow_dispatch:
+  pull_request:
+    paths: ["install.sh", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
+  push:
+    branches: ["universal/9.9.9-clean-start"]
+    paths: ["install.sh", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
 
 permissions:
   contents: read
 
 jobs:
-  installer:
+  validate:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate installer syntax and manifest
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Validate POSIX shell syntax, ShellCheck and manifest
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           sh -n install.sh
+          shellcheck -s sh -S error install.sh scripts/test_universal_installer_contract.sh
+          sh scripts/test_universal_installer_contract.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-      - name: Assert exact supported environment and release selection
+      - name: Verify immutable production behavior
         run: |
-          set -euo pipefail
-          grep -Fq '[ "$ID" = "OpenWrt" ]' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
-          grep -Fq 'x86_64|amd64' install.sh
-          grep -Fq 'releases/latest' install.sh
-          grep -Fq 'openrung-openwrt-24.10.8-x86_64-' install.sh
-          grep -Fq 'openrung-client_x86_64.ipk' install.sh
-          grep -Fq 'luci-app-openrung_all.ipk' install.sh
+          set -euxo pipefail
+          grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
+          grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
+          grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
+          sh scripts/test_passwall_guard.sh package/openrung-client/openrung-passwall-guard
+          if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
