@@ -7,7 +7,8 @@ RELEASE_TAG="openrung-universal-v9.9.9"
 BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
 WORK="/tmp/openrung-universal-install"
 PORT="44025"
-PACKAGE_VERSION="9.9.9-r1"
+APK_PACKAGE_VERSION="9.9.9-r1"
+IPK_PACKAGE_VERSION="9.9.9-1"
 
 say() { printf '%s\n' "[OpenRung] $*"; }
 die() { printf '%s\n' "[OpenRung] 错误：$*" >&2; exit 1; }
@@ -63,6 +64,7 @@ case "$ARCH" in x86_64|amd64) ;; *) die "当前仅支持 x86_64/amd64 CPU；检�
 # Detect package ecosystem by executable capability, not by release number.
 if command -v apk >/dev/null 2>&1; then
   PACKAGE_FORMAT="apk"
+  PACKAGE_VERSION="$APK_PACKAGE_VERSION"
   command -v opkg >/dev/null 2>&1 && die "同时检测到 apk 和 opkg，包管理环境不明确，拒绝安装。"
   APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
   case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不受支持：${APK_ARCH:-未知}。" ;; esac
@@ -72,6 +74,7 @@ if command -v apk >/dev/null 2>&1; then
   CHECKSUMS="APK-SHA256SUMS-x86_64"
 elif command -v opkg >/dev/null 2>&1; then
   PACKAGE_FORMAT="ipk"
+  PACKAGE_VERSION="$IPK_PACKAGE_VERSION"
   OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
   printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux") {ok=1} END {exit !ok}' ||
     die "opkg 未声明受支持的 x86_64 包架构；当前包 ABI 无法确认。"
