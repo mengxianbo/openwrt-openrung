@@ -1,6 +1,6 @@
 #!/bin/sh
 # Keep OpenRung's direct-WAN socket mark out of PassWall OUTPUT proxying.
-# Supports nft inet/ip/ip6 tables and legacy iptables/ip6tables backends.
+# Supports nftables and legacy firewall backends.
 # Only OpenRung-owned rules are removed; no gateway, DHCP, NAT or route is changed.
 set -u
 MARK="0x4f52"
