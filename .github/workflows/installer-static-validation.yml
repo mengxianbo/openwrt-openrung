@@ -51,7 +51,7 @@ jobs:
           grep -Fq 'sha256sum -c selected.sha256' install.sh
           grep -Fq 'openrung-client_x86_64.ipk' install.sh
           grep -Fq 'luci-app-openrung_all.ipk' install.sh
-          ! grep -Eq 'aarch64|armv[0-9]|immortalwrt|istoreos|25\.12|23\.05|24\.10\.8' install.sh
+          ! grep -Eq 'aarch64|armv[0-9]|immortalwrt|istoreos|25\.12|23\.05|24\.10\.3' install.sh
       - name: Verify compatibility manifest contains exactly one target
         run: |
           python3 - <<'PY'
