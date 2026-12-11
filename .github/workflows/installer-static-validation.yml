@@ -6,7 +6,7 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
+      - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
@@ -18,7 +18,7 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
+      - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
@@ -39,11 +39,11 @@ jobs:
           set -euo pipefail
           sh -n install.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-      - name: Verify only OpenWrt 24.10.3 x86_64 IPK is accepted
+      - name: Verify only OpenWrt 24.10.8 x86_64 IPK is accepted
         run: |
           set -euo pipefail
           grep -Fq 'RELEASE="$(read_value DISTRIB_RELEASE)"' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
           grep -Fq 'x86_64|amd64' install.sh
           grep -Fq 'command -v opkg' install.sh
           grep -Fq 'command -v apk' install.sh
@@ -51,7 +51,7 @@ jobs:
           grep -Fq 'sha256sum -c selected.sha256' install.sh
           grep -Fq 'openrung-client_x86_64.ipk' install.sh
           grep -Fq 'luci-app-openrung_all.ipk' install.sh
-          ! grep -Eq 'aarch64|armv[0-9]|immortalwrt|istoreos|25\.12|23\.05|24\.10\.8' install.sh
+          ! grep -Eq 'aarch64|armv[0-9]|immortalwrt|istoreos|25\.12|23\.05' install.sh
       - name: Verify compatibility manifest contains exactly one target
         run: |
           python3 - <<'PY'
@@ -59,7 +59,7 @@ jobs:
           from pathlib import Path
           data=json.loads(Path('COMPATIBILITY-MANIFEST.json').read_text())
           assert data['supported_target']['firmware']=='OpenWrt'
-          assert data['supported_target']['version']=='24.10.3'
+          assert data['supported_target']['version']=='24.10.8'
           assert data['supported_target']['package_format']=='ipk'
           assert data['supported_target']['package_manager']=='opkg'
           assert data['supported_target']['client_package_arch']=='x86_64'
@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
           test ! -e .github/workflows/build-arm.yml
