@@ -5,7 +5,8 @@
         var map = document.querySelector("#cbi-openrung");
         var form = map ? map.closest("form") : null;
         var domain = document.querySelector('[name="cbid.openrung.main.broker_domain"]');
-        if (!form || !domain) return;
+        var original = form ? form.querySelector('[name="openrung-domain-original"]') : null;
+        if (!form || !domain || !original) return;
 
         var approved = false;
         var passwordName = "cbid.openrung.main._broker_domain_password";
@@ -65,7 +66,7 @@
                 approved = false;
                 return;
             }
-            if (domain.value.trim().toLowerCase() === domain.defaultValue.trim().toLowerCase()) {
+            if (domain.value.trim().toLowerCase() === original.value.trim().toLowerCase()) {
                 removePasswordField();
                 return;
             }
