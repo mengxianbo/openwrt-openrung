@@ -70,8 +70,8 @@ jobs:
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_dns_cache.py upstream
-          python3 scripts/patch_openrung_dns.py upstream
           cd upstream
+          python3 ../scripts/patch_openrung_dns.py
           gofmt -w \
             cmd/client/host.go \
             cmd/client/headless.go \
