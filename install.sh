@@ -62,6 +62,7 @@ ARCH="$(uname -m 2>/dev/null || echo unknown)"
 case "$ARCH" in x86_64|amd64) ;; *) die "当前仅支持 x86_64/amd64 CPU；检测到 ${ARCH:-未知}。" ;; esac
 
 # Detect package ecosystem by executable capability, not by release number.
+# APK is accepted only through its native architecture-reporting interface; the build artifact is APKv3.
 if command -v apk >/dev/null 2>&1; then
   PACKAGE_FORMAT="apk"
   PACKAGE_VERSION="$APK_PACKAGE_VERSION"
