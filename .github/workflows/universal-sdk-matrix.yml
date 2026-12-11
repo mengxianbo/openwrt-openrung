@@ -15,16 +15,16 @@ permissions:
 
 jobs:
   build:
-    name: Generic x86_64 IPK build (OpenWrt ${{ matrix.version }} SDK bootstrap)
+    name: Generic x86_64 IPK build (OpenWrt 24.10.8 x86_64 SDK)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
-          - version: "22.03.7"
-            sdk_url: "https://downloads.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-sdk-22.03.7-x86-64_gcc-11.2.0_musl.Linux-x86_64.tar.xz"
-            sdk_sha256: "a49b1269a4869eadafbd1a95c3822bbc3f968e9a6a6207deee68f117982e5630"
-            archive: "tar.xz"
+          - version: "24.10.8"
+            sdk_url: "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21"
+            archive: "tar.zst"
 
     steps:
       - uses: actions/checkout@v4
@@ -47,8 +47,7 @@ jobs:
           set -euxo pipefail
           if ! curl -fL --retry 3 --retry-all-errors "${{ matrix.sdk_url }}" -o sdk.${{ matrix.archive }}; then
             case "${{ matrix.version }}" in
-              22.03.7) curl -fL --retry 3 --retry-all-errors "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-sdk-22.03.7-x86-64_gcc-11.2.0_musl.Linux-x86_64.tar.xz" -o sdk.${{ matrix.archive }} ;;
-              23.05.5) curl -fL --retry 3 --retry-all-errors "https://mirrors.aliyun.com/openwrt/releases/23.05.5/targets/x86/64/openwrt-sdk-23.05.5-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz" -o sdk.${{ matrix.archive }} ;;
+              24.10.8) curl -fL --retry 3 --retry-all-errors "https://mirrors.nju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst" -o sdk.${{ matrix.archive }} ;;
               *) exit 1 ;;
             esac
           fi
