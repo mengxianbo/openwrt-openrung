@@ -1,22 +1,24 @@
-# OpenRung 安装指南
+# OpenRung Universal 9.9.9 安装指南（开发阶段）
 
-当前正式目标仅为官方 OpenWrt 24.10.8 r29233-443ec4032a、x86_64/amd64、opkg/IPK。
+**当前尚未发布 Universal Release，不要执行安装命令。** 当前分支只提供 CI 构建产物和自动化检查；安装器固定读取 openrung-universal-v9.9.9 Release。该 Release 尚未创建，Actions Artifact 也不是正式安装源。
 
-## 一键安装 / 升级
+## 正式发布后的一键安装 / 升级命令
 
-以 root 登录设备，执行：
+只有在 openrung-universal-v9.9.9 正式 Release 创建、IPK/APKv3 软件包及 SHA256 清单全部上传，并且目标环境通过虚拟机与实体机验收后，才使用：
 
 ```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-universal-install.sh && wget -O /tmp/openrung-universal-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9/install.sh && sh /tmp/openrung-universal-install.sh
 ```
 
-命令从本仓库 `main` 分支下载当前安装脚本。安装器自动检查固件 ID、版本、CPU 架构和 opkg ABI，从 GitHub **最新正式 Release** 下载两个 IPK 与 SHA256 清单，校验通过后安装并启动服务。每次升级也执行同一条命令；无需手动选择旧版本或直接使用 Actions 测试构建产物。
+同一命令用于首次安装和升级。安装器会自动识别官方 OpenWrt x86/64、x86_64 CPU、opkg/IPK 或 APKv3，并核对包管理器架构、SHA256 和服务启动结果；不支持或无法确认时停止，不会猜测安装。
 
-仅支持官方 OpenWrt 24.10.8 x86_64。ARM、APK、其他固件发行版和其他 OpenWrt 小版本不受支持，安装器会拒绝不匹配设备。
+## 当前开发范围
 
-## 部署范围
-
-主路由、旁路由、PVE LXC、x86_64 实体机共用同一组 IPK。SOCKS5 固定为 `127.0.0.1:44025`。
+- 官方 OpenWrt x86/64，CPU x86_64/amd64。
+- opkg 系统使用原生 IPK；apk-tools v3 系统使用原生 APKv3；两种格式不可互换。
+- 不设置固定 OpenWrt 小版本白名单，但每个新版本仍须通过 ABI、依赖及 VM/实体机运行验收。
+- 不包括 Debian、Ubuntu、generic Linux、ARM/ARM64/ARMv7。
+- ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件暂不自动放行。
 
 ## 安装后检查
 
@@ -29,8 +31,4 @@ ss -lntp | grep ':44025'
 logread -e openrung | tail -80
 ```
 
-本地端口监听不代表远端节点可用，还应执行实际 SOCKS5 网络访问测试。
-
-## 其他说明
-
-完整安装、升级、卸载、PassWall 隔离及验收步骤见：[OpenWrt 24.10.8 x86_64 安装使用说明](./OpenWrt-24.10.8-x86_64-安装使用说明.md)。
+本地 127.0.0.1:44025 监听不代表远端节点已连通，还必须执行真实 SOCKS5 代理请求、IPv4/IPv6、TCP/UDP SO_MARK 和 PassWall 回环回归。
