@@ -114,7 +114,7 @@ uci commit openrung
 sleep 5
 
 if command -v ss >/dev/null 2>&1; then
-  LISTEN="$(ss -lnt 2>/dev/null | grep -E '127\\.0\\.0\\.1:'"$PORT"'([[:space:]]|$)' || true)"
+  LISTEN="$(ss -lnt 2>/dev/null | grep -F '127.0.0.1:'"$PORT" || true)"
 elif command -v netstat >/dev/null 2>&1; then
   LISTEN="$(netstat -lnt 2>/dev/null | grep -E '127\\.0\\.0\\.1:'"$PORT"'([[:space:]]|$)' || true)"
 else
