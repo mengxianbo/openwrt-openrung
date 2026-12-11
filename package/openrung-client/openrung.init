@@ -65,41 +65,6 @@ start_service() {
         logger -t openrung "Primary and secondary DoH URLs must be different"
         return 1
     }
-    config_get doh_primary main doh_primary "https://cloudflare-dns.com/dns-query"
-    config_get doh_secondary main doh_secondary "https://dns.google/dns-query"
-    validate_doh_url() {
-        value="$1"
-        case "$value" in
-            https://*/*) ;;
-            *) return 1 ;;
-        esac
-        case "$value" in
-            *[!A-Za-z0-9._~:/%+-]*) return 1 ;;
-        esac
-        authority="${value#https://}"
-        authority="${authority%%/*}"
-        case "$authority" in
-            *:*|*@*|"" ) return 1 ;;
-        esac
-        [ "${#authority}" -le 253 ] || return 1
-        case "$authority" in
-            *.*) ;;
-            *) return 1 ;;
-        esac
-        return 0
-    }
-    validate_doh_url "$doh_primary" || {
-        logger -t openrung "Invalid primary HTTPS DoH URL; refusing to start"
-        return 1
-    }
-    validate_doh_url "$doh_secondary" || {
-        logger -t openrung "Invalid secondary HTTPS DoH URL; refusing to start"
-        return 1
-    }
-    [ "$doh_primary" != "$doh_secondary" ] || {
-        logger -t openrung "Primary and secondary DoH URLs must be different"
-        return 1
-    }
     [ -x "$PROG" ] || { logger -t openrung "Client binary missing: $PROG"; return 1; }
     [ -x "$WRAPPER" ] || { logger -t openrung "Client wrapper missing: $WRAPPER"; return 1; }
 
