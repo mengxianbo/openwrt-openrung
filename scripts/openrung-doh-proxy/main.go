@@ -109,7 +109,11 @@ func questionKey(q []byte) string {
 	if len(q)<17{return ""}
 	n:=12; for n<len(q)&&q[n]!=0 { l:=int(q[n]); if l>63||n+1+l>len(q){return ""}; n+=1+l }
 	if n+5>len(q){return ""}
-	return strings.ToLower(string(q[12:n+1]))+fmt.Sprintf("/%d/%d",binary.BigEndian.Uint16(q[n+1:n+3]),binary.BigEndian.Uint16(q[n+3:n+5]))
+	// Keep flags, EDNS options, DNSSEC bits, and the full question in the
+	// key; only the transaction ID is request-specific.
+	key:=append([]byte(nil),q...)
+	key[0],key[1]=0,0
+	return string(key)
 }
 func firstA(msg []byte) net.IP {
 	if len(msg)<12{return nil}; qd:=int(binary.BigEndian.Uint16(msg[4:6])); an:=int(binary.BigEndian.Uint16(msg[6:8])); p:=12
