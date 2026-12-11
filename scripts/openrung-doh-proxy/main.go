@@ -110,9 +110,12 @@ func questionKey(q []byte) string {
 	n:=12; for n<len(q)&&q[n]!=0 { l:=int(q[n]); if l>63||n+1+l>len(q){return ""}; n+=1+l }
 	if n+5>len(q){return ""}
 	// Keep flags, EDNS options, DNSSEC bits, and the full question in the
-	// key; only the transaction ID is request-specific.
+	// key; normalize only the transaction ID and case-insensitive QNAME.
 	key:=append([]byte(nil),q...)
 	key[0],key[1]=0,0
+	for i:=13; i<n; i++ {
+		if key[i] >= 'A' && key[i] <= 'Z' { key[i] += 'a' - 'A' }
+	}
 	return string(key)
 }
 func firstA(msg []byte) net.IP {
