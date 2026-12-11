@@ -1,10 +1,11 @@
-name: Validate OpenRung installer
+name: Validate OpenRung Universal installer
 
 on:
   workflow_dispatch:
   pull_request:
     paths: ["install.sh", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
   push:
+    branches: ["universal/9.9.9-clean-start"]
     paths: ["install.sh", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
 
 permissions:
@@ -17,26 +18,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install ShellCheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - name: Validate POSIX shell syntax and ShellCheck
+      - name: Validate POSIX shell syntax, ShellCheck and manifest
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           sh -n install.sh
-          shellcheck -s sh -S error install.sh
-      - name: Verify package checksum selection
+          shellcheck -s sh -S error install.sh scripts/test_universal_installer_contract.sh
+          sh scripts/test_universal_installer_contract.sh
+          python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
+      - name: Verify immutable production behavior
         run: |
-          set -euo pipefail
-          tmp=$(mktemp -d)
-          trap 'rm -rf "$tmp"' EXIT
-          cd "$tmp"
-          printf 'client' > openrung-client_x86_64.ipk
-          printf 'luci' > luci-app-openrung_all.ipk
-          sha256sum ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk > IPK-SHA256SUMS
-          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' IPK-SHA256SUMS > selected.sha256
-          sha256sum -c selected.sha256
-      - name: Verify exact supported target guards
-        run: |
-          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
-          grep -Fq 'x86_64|amd64' install.sh
-          grep -Fq 'opkg print-architecture' install.sh
-          grep -Fq 'releases/latest' install.sh
-          grep -Fq 'sha256sum -c selected.sha256' install.sh
+          set -euxo pipefail
+          grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
+          grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
+          grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
+          sh scripts/test_passwall_guard.sh package/openrung-client/openrung-passwall-guard
+          if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
