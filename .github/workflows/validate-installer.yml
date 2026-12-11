@@ -35,7 +35,7 @@ jobs:
           sha256sum -c selected.sha256
       - name: Verify exact supported target guards
         run: |
-          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
           grep -Fq 'x86_64|amd64' install.sh
           grep -Fq 'opkg print-architecture' install.sh
           grep -Fq 'releases/latest' install.sh
