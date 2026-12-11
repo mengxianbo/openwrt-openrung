@@ -8,6 +8,7 @@ on:
       - "README.md"
       - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/publish-x86_64-release.yml"
@@ -20,6 +21,7 @@ on:
       - "README.md"
       - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/publish-x86_64-release.yml"
@@ -76,6 +78,18 @@ jobs:
           grep -Fq 'OPENRUNG_DOH_SECONDARY="$doh_secondary"' package/openrung-client/openrung.init
           grep -Fq 'option doh_primary' package/openrung-client/openrung.config
           grep -Fq 'option doh_secondary' package/openrung-client/openrung.config
+          grep -Fq "option broker_domain 'broker.openrung.org'" package/openrung-client/openrung.config
+          grep -Fq 'config_get broker_domain main broker_domain "broker.openrung.org"' package/openrung-client/openrung.init
+          grep -Fq 'validate_broker_domain "$broker_domain"' package/openrung-client/openrung.init
+          grep -Fq '-broker "$broker_url"' package/openrung-client/openrung.init
+          grep -Fq 'broker_domain = s:option(Value' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq 'cbid.openrung.main._broker_domain_password' package/luci-app-openrung/openrung.lua
+          grep -Fq 'openrung/map' package/luci-app-openrung/openrung.lua
+          grep -Fq 'domain-auth.js' package/luci-app-openrung/Makefile
+          grep -Fq 'dialog.showModal()' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js
+          grep -Fq 'password.type' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js || grep -Fq 'type = "password"' package/luci-app-openrung/htdocs/luci-static/resources/openrung/domain-auth.js
+          sh -n package/openrung-client/openrung.init
           grep -Fq 'doh_primary = s:option(Value' package/luci-app-openrung/openrung.lua
           grep -Fq 'doh_secondary = s:option(Value' package/luci-app-openrung/openrung.lua
           grep -Fq 'OPENRUNG_DOH_PRIMARY' scripts/patch_openrung_encrypted_doh.py
