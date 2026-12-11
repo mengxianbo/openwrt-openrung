@@ -69,6 +69,11 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
+
+      - name: Apply OpenWrt custom Broker primary integration
+        run: |
+          set -eux
+          python3 scripts/patch_openrung_broker_env.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
