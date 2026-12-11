@@ -97,7 +97,51 @@
   "release_policy": [
     "Build each firmware version with its matching official SDK.",
     "Never rename IPK to APK or reuse an IPK across package-manager families.",
-    "Do not publish or enable one-command installation until every selectable target passes SDK metadata checks and real rootfs install, upgrade, service-start, and uninstall tests.",
+    "For every target, require complete acceptance on both a virtual machine and at least one physical x86_64 device; VM-only success is insufficient.",
+    "Physical-device acceptance must include boot/reboot, NIC/link, real network traffic, proxy, dual-stack, socket marks, PassWall isolation, upgrade, uninstall and reinstall checks.",
+    "Do not publish or enable one-command installation until SDK metadata and both environment classes pass all required runtime tests.",
     "Only exact tested firmware/version/target/architecture/package-manager tuples may be added to the production allowlist."
-  ]
+  ],
+  "acceptance_policy": {
+    "required_environment_classes": [
+      "x86_64 virtual machine",
+      "physical x86_64 hardware"
+    ],
+    "per_target_requirement": "Each exact firmware/version/architecture/package-manager target must pass the complete acceptance suite in both a virtual machine and at least one physical x86_64 device before it is marked supported.",
+    "virtual_machine_tests": [
+      "clean install",
+      "in-place upgrade",
+      "uninstall",
+      "reinstall",
+      "cold boot and reboot",
+      "procd service startup",
+      "SOCKS5 listener and real proxy request",
+      "IPv4 and IPv6 connectivity",
+      "TCP and UDP SO_MARK validation",
+      "PassWall loop-prevention regression",
+      "configuration preservation"
+    ],
+    "physical_hardware_tests": [
+      "clean install",
+      "in-place upgrade",
+      "uninstall",
+      "reinstall",
+      "cold boot and reboot",
+      "physical NIC detection and link stability",
+      "LAN/WAN connectivity without unintended gateway DHCP firewall NAT route or DNS changes",
+      "procd service startup",
+      "SOCKS5 listener and real proxy request",
+      "IPv4 and IPv6 connectivity where the network provides both",
+      "TCP and UDP SO_MARK validation",
+      "PassWall loop-prevention regression",
+      "configuration preservation and sustained operation"
+    ],
+    "evidence_required": [
+      "firmware release and image checksum",
+      "device or VM platform and CPU model",
+      "NIC model and driver for physical devices",
+      "package checksums and package-manager output",
+      "test logs and pass/fail results"
+    ]
+  }
 }
