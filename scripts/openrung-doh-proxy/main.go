@@ -36,13 +36,16 @@ func (c *cacheStore) get(key string) ([]byte, bool) {
 	v, ok := c.items[key]
 	if !ok { return nil, false }
 	if !time.Now().Before(v.expires) { delete(c.items,key); return nil,false }
-	packet := append([]byte(nil),v.packet...)\n\tageDNSPacket(packet, time.Since(v.stored))\n\treturn packet,true
+	packet := append([]byte(nil),v.packet...)
+	ageDNSPacket(packet, time.Since(v.stored))
+	return packet,true
 }
 func (c *cacheStore) put(key string, packet []byte, ttl uint32) {
 	if ttl == 0 || ttl > 86400 { return }
 	c.mu.Lock(); defer c.mu.Unlock()
 	if len(c.items) >= cacheLimit { for k := range c.items { delete(c.items,k); break } }
-	now := time.Now()\n\tc.items[key] = entry{packet:append([]byte(nil),packet...),stored:now,expires:now.Add(time.Duration(ttl)*time.Second)}
+	now := time.Now()
+	c.items[key] = entry{packet:append([]byte(nil),packet...),stored:now,expires:now.Add(time.Duration(ttl)*time.Second)}
 }
 
 type resolver struct {
