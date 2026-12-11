@@ -109,8 +109,8 @@ jobs:
           GOARCH: amd64
         run: |
           set -euxo pipefail
-          go test ./cmd/client ./internal/punch ./internal/enginepunch
-          (cd connectcore && go test ./...)
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
           go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o ../openrung-client ./cmd/client
           file ../openrung-client
           test -s ../openrung-client
