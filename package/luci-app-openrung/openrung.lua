@@ -10,17 +10,16 @@ enabled.rmempty = false
 enabled.default = "1"
 enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
-local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 独立 DNS 主服务器"))
-dns_primary.datatype = "ipaddr"
-dns_primary.rmempty = false
-dns_primary.default = "1.1.1.1"
-dns_primary.description = translate("仅供 OpenRung 自身查询使用；不会修改系统 DNS、DHCP 或 PassWall。")
-
-local dns_secondary = s:option(Value, "dns_secondary", translate("OpenRung 独立 DNS 备用服务器"))
-dns_secondary.datatype = "ipaddr"
-dns_secondary.rmempty = false
-dns_secondary.default = "8.8.8.8"
-dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
+local doh_url = s:option(Value, "doh_url", translate("OpenRung 加密 DNS（DoH URL）"))
+doh_url.rmempty = false
+doh_url.default = "https://cloudflare-dns.com/dns-query"
+function doh_url.validate(self, value)
+    if value and value:match("^https://[^%s]+$") and not value:find("[#]") then
+        return value
+    end
+    return nil, translate("请输入有效的 HTTPS DoH URL，例如 https://cloudflare-dns.com/dns-query")
+end
+doh_url.description = translate("OpenRung 内部 DNS、节点发现和 sing-box 查询统一使用此地址；TLS 证书验证开启，失败时不回退到明文 DNS。DNS 缓存默认开启。")
 
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
