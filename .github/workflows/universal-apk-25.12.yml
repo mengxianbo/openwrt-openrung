@@ -99,7 +99,7 @@ jobs:
           # APKv3 is an ADB container. Re-index it with the matching SDK tool and inspect parsed metadata.
           APK_TOOL="../sdk/staging_dir/host/bin/apk"
           test -x "$APK_TOOL"
-          "$APK_TOOL" --allow-untrusted mkndx --output validation.adb "$CLIENT" "$LUCI"
+          "$APK_TOOL" mkndx --allow-untrusted --output validation.adb "$CLIENT" "$LUCI"
           "$APK_TOOL" adbdump --format json validation.adb > package-index.json
           python3 - <<'PY'
           import json
