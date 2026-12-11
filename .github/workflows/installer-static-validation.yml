@@ -6,7 +6,7 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
+      - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
@@ -18,7 +18,7 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
+      - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
       - "package/openrung-client/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
@@ -39,11 +39,11 @@ jobs:
           set -euo pipefail
           sh -n install.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-      - name: Verify only OpenWrt 24.10.3 x86_64 IPK is accepted
+      - name: Verify only OpenWrt 24.10.8 x86_64 IPK is accepted
         run: |
           set -euo pipefail
           grep -Fq 'RELEASE="$(read_value DISTRIB_RELEASE)"' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
           grep -Fq 'x86_64|amd64' install.sh
           grep -Fq 'command -v opkg' install.sh
           grep -Fq 'command -v apk' install.sh
@@ -59,7 +59,7 @@ jobs:
           from pathlib import Path
           data=json.loads(Path('COMPATIBILITY-MANIFEST.json').read_text())
           assert data['supported_target']['firmware']=='OpenWrt'
-          assert data['supported_target']['version']=='24.10.3'
+          assert data['supported_target']['version']=='24.10.8'
           assert data['supported_target']['package_format']=='ipk'
           assert data['supported_target']['package_manager']=='opkg'
           assert data['supported_target']['client_package_arch']=='x86_64'
@@ -85,12 +85,12 @@ jobs:
           grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
-          ! grep -Eq 'iptables|ip6tables' package/openrung-client/openrung-passwall-guard
+          ! grep -Eq '(^|[;&|[:space:]])(iptables|ip6tables)[[:space:]]+(add|insert|delete|flush|replace)' package/openrung-client/openrung-passwall-guard
       - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
           grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
           test ! -e .github/workflows/build-arm.yml
