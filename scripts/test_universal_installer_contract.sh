@@ -6,7 +6,7 @@ python3 -m json.tool "$ROOT/COMPATIBILITY-MANIFEST.json" >/dev/null
 grep -Fq 'RELEASE_TAG="openrung-universal-v9.9.9"' "$ROOT/install.sh"
 grep -Fq '22.03.7|23.05.5|24.10.8' "$ROOT/install.sh"
 grep -Fq '25.12.6' "$ROOT/install.sh"
-grep -Fq 'x86_64|amd64' "$ROOT/install.sh"
+grep -Fq 'case "$ARCH" in x86_64|amd64' "$ROOT/install.sh"
 grep -Fq 'command -v opkg' "$ROOT/install.sh"
 grep -Fq 'command -v apk' "$ROOT/install.sh"
 grep -Fq '25.12.6' "$ROOT/install.sh"
