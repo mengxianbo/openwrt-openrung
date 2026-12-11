@@ -168,7 +168,13 @@ func (r *resolver) query(ctx context.Context, q []byte)([]byte,error) {
 	body,err:=io.ReadAll(io.LimitReader(resp.Body,maxDNSSize+1)); resp.Body.Close()
 	if err!=nil{return nil,err}; if resp.StatusCode!=http.StatusOK{return nil,fmt.Errorf("DoH HTTP status %d",resp.StatusCode)}
 	if len(body)<12||len(body)>maxDNSSize||!strings.EqualFold(resp.Header.Get("Content-Type"),"application/dns-message"){return nil,errors.New("invalid DoH response")}
-	copy(body[:2],q[:2]); r.cache.put(key,body,minTTL(body)); return body,nil
+	copy(body[:2],q[:2])
+	flags := binary.BigEndian.Uint16(body[2:4])
+	rcode := flags & 0x000f
+	if flags&0x8000 != 0 && (rcode == 0 || rcode == 3) {
+		r.cache.put(key, body, minTTL(body))
+	}
+	return body,nil
 }
 
 func (r *resolver) serveUDP(pc net.PacketConn) {
