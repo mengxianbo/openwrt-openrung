@@ -96,7 +96,7 @@ jobs:
           test -s "$CLIENT"
           test -s "$LUCI"
           # APKv3 is an ADB container, not a gzip/tar archive. Inspect it with SDK-matched apk-tools.
-          APK_TOOL="sdk/staging_dir/host/bin/apk"
+          APK_TOOL="../sdk/staging_dir/host/bin/apk"
           test -x "$APK_TOOL"
           "$APK_TOOL" --allow-untrusted adbdump "$CLIENT" > client.meta
           "$APK_TOOL" --allow-untrusted adbdump "$LUCI" > luci.meta
