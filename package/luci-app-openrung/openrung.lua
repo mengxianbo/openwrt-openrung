@@ -3,6 +3,7 @@ local sys = require "luci.sys"
 local m = Map("openrung", translate("OpenRung"),
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 m.template = "openrung/map"
+m.hidden = { ["openrung-domain-original"] = m.uci:get("openrung", "main", "broker_domain") or "broker.openrung.org" }
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
 
