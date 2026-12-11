@@ -1,0 +1,168 @@
+name: OpenRung Universal x86_64 IPK SDK matrix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["universal/9.9.9-clean-start"]
+    paths:
+      - "package/**"
+      - "scripts/patch_openrung_*.py"
+      - "scripts/sync_openrung_singbox_goldens.py"
+      - ".github/workflows/universal-sdk-matrix.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrung-universal-sdk-${{ github.ref }}-${{ matrix.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: OpenWrt ${{ matrix.version }} x86_64 SDK
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "22.03.7"
+            sdk_url: "https://downloads.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-sdk-22.03.7-x86-64_gcc-11.2.0_musl.Linux-x86_64.tar.xz"
+            sdk_sha256: "a49b1269a4869eadafbd1a95c3822bbc3f968e9a6a6207deee68f117982e5630"
+            archive: "tar.xz"
+          - version: "23.05.5"
+            sdk_url: "https://downloads.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-sdk-23.05.5-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz"
+            sdk_sha256: "9e5b6813a3f810123391f5f3ea10dfd1c14be1a880f410c70ec4424bbd1573d2"
+            archive: "tar.xz"
+          - version: "24.10.8"
+            sdk_url: "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21"
+            archive: "tar.zst"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: packaging
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file python3 zstd xz-utils
+
+      - name: Set Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+
+      - name: Download and verify matching OpenWrt SDK
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 3 "${{ matrix.sdk_url }}" -o sdk.${{ matrix.archive }}
+          echo "${{ matrix.sdk_sha256 }}  sdk.${{ matrix.archive }}" | sha256sum -c -
+          mkdir sdk
+          tar -xf sdk.${{ matrix.archive }} -C sdk --strip-components=1
+          test -x sdk/scripts/feeds
+          test -f sdk/include/package.mk
+
+      - name: Checkout pinned OpenRung production source
+        run: |
+          set -euxo pipefail
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin 9240c6aa1224dc39f998dbcd45a8f7974b1973c1
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
+
+      - name: Apply production-preserving OpenWrt patches
+        run: |
+          set -euxo pipefail
+          python3 packaging/scripts/patch_openrung_linux_direct.py upstream
+          python3 packaging/scripts/patch_openrung_dns_cache.py upstream
+          cd upstream
+          python3 ../packaging/scripts/patch_openrung_dns.py
+          gofmt -w \
+            cmd/client/host.go \
+            cmd/client/headless.go \
+            cmd/client/tui.go \
+            cmd/client/socket_protection_linux.go \
+            cmd/client/socket_protection_other.go \
+            cmd/client/socket_protection_linux_test.go \
+            cmd/client/singbox_socket_mark_linux_test.go \
+            connectcore/client/dns_cache_test.go \
+            brokerapi/relay_schema.go \
+            internal/enginepunch/enginepunch.go \
+            internal/punch/session.go \
+            internal/punch/socket_protection.go \
+            internal/punch/socket_protection_other.go \
+            internal/punch/socket_protection_test.go \
+            connectcore/client/singbox_config.go \
+            connectcore/client/singbox_config_test.go \
+            connectcore/client/openwrt_dns_failover_test.go \
+            connectcore/engine.go
+          python3 ../packaging/scripts/sync_openrung_singbox_goldens.py .
+
+      - name: Build pinned Linux amd64 client
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          set -euxo pipefail
+          go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && go test ./...)
+          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o ../openrung-client ./cmd/client
+          file ../openrung-client
+          test -s ../openrung-client
+
+      - name: Prepare SDK package definitions
+        run: |
+          set -euxo pipefail
+          cp -a packaging/package/openrung-client sdk/package/
+          cp -a packaging/package/luci-app-openrung sdk/package/
+          sed -i 's/^PKG_VERSION:=1\.2\.7$/PKG_VERSION:=9.9.9/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=1/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
+          cd sdk
+          make defconfig
+          make package/openrung-client/compile V=s -j2
+          make package/luci-app-openrung/compile V=s -j2
+
+      - name: Verify SDK-native IPK metadata and contents
+        run: |
+          set -euxo pipefail
+          mkdir -p out
+          find sdk/bin/packages -type f -name 'openrung-client_*.ipk' -exec cp -v {} out/ \;
+          find sdk/bin/packages -type f -name 'luci-app-openrung_*.ipk' -exec cp -v {} out/ \;
+          test "$(find out -maxdepth 1 -name 'openrung-client_*.ipk' | wc -l)" -eq 1
+          test "$(find out -maxdepth 1 -name 'luci-app-openrung_*.ipk' | wc -l)" -eq 1
+          CLIENT="$(find out -maxdepth 1 -name 'openrung-client_*.ipk')"
+          LUCI="$(find out -maxdepth 1 -name 'luci-app-openrung_*.ipk')"
+          for pkg in "$CLIENT" "$LUCI"; do
+            gzip -t "$pkg"
+            tar -tzf "$pkg" | grep -Fx './debian-binary'
+            tar -tzf "$pkg" | grep -Fx './control.tar.gz'
+            tar -tzf "$pkg" | grep -Fx './data.tar.gz'
+          done
+          mkdir control
+          tar -xOzf "$CLIENT" ./control.tar.gz > control/client-control.tar.gz
+          tar -xOzf "$LUCI" ./control.tar.gz > control/luci-control.tar.gz
+          mkdir control/client control/luci
+          tar -xzf control/client-control.tar.gz -C control/client
+          tar -xzf control/luci-control.tar.gz -C control/luci
+          grep -Fx 'Version: 9.9.9-1' control/client/control
+          grep -Fx 'Architecture: x86_64' control/client/control
+          grep -Fx 'Version: 9.9.9-1' control/luci/control
+          grep -Fx 'Architecture: all' control/luci/control
+          mv "$CLIENT" "out/openrung-client_9.9.9-r1_openwrt-${{ matrix.version }}_x86_64.ipk"
+          mv "$LUCI" "out/luci-app-openrung_9.9.9-r1_openwrt-${{ matrix.version }}_all.ipk"
+          (cd out && sha256sum ./*.ipk > "IPK-SHA256SUMS-openwrt-${{ matrix.version }}")
+          cat out/IPK-SHA256SUMS-openwrt-${{ matrix.version }}
+
+      - name: Upload SDK build artifacts (not a public Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrung-universal-9.9.9-openwrt-${{ matrix.version }}-x86_64
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
