@@ -71,7 +71,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
-          grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_DNS_SERVERS="127.0.0.1:5353"' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_DOH_URL="$doh_url"' package/openrung-client/openrung.init
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
           if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
