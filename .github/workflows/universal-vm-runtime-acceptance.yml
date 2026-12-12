@@ -160,7 +160,7 @@ jobs:
               # would waste the full 300-second Expect timeout on every VM.
               set serial_pid [exp_pid -i $spawn_id]
               close
-              catch {exec kill -TERM $serial_pid}
+              if {$serial_pid > 1} { catch {exec kill -TERM $serial_pid} }
             }
             timeout { puts stderr "OpenWrt serial console did not reach a root shell"; exit 1 }
           }
