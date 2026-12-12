@@ -84,6 +84,8 @@ jobs:
       - name: Boot the official OpenWrt VM and provision temporary test access
         run: |
           set -euxo pipefail
+          VM_TEST_PASSWORD="$(openssl rand -hex 16)"
+          echo "VM_TEST_PASSWORD=$VM_TEST_PASSWORD" >> "$GITHUB_ENV"
           qemu-system-x86_64 \
             -machine pc,accel=tcg \
             -cpu max -m 1024 -smp 2 \
@@ -104,9 +106,9 @@ jobs:
             -re {root@OpenWrt:.*#} {
               send "passwd\r"
               expect "New password:"
-              send "OpenRung-VM-Only-2026!\r"
+              send "$env(VM_TEST_PASSWORD)\r"
               expect "Retype password:"
-              send "OpenRung-VM-Only-2026!\r"
+              send "$env(VM_TEST_PASSWORD)\r"
               expect -re {root@OpenWrt:.*#}
               send "uci set network.lan.device='eth0'; uci set network.lan.proto='static'; uci set network.lan.ipaddr='10.0.2.15'; uci set network.lan.netmask='255.255.255.0'; uci set network.lan.gateway='10.0.2.2'; uci -q delete network.lan.dns; uci add_list network.lan.dns='10.0.2.3'; uci commit network; /etc/init.d/network restart; /etc/init.d/dropbear restart\r"
               after 15000
@@ -116,12 +118,13 @@ jobs:
           }
           expect eof
           EOF
+          expect /tmp/provision.expect
 
       - name: Wait for SSH and copy native packages into the running OpenWrt VM
         run: |
           set -euxo pipefail
           for i in $(seq 1 90); do
-            if sshpass -p 'OpenRung-VM-Only-2026!' ssh -p 2222 \
+            if sshpass -p "$VM_TEST_PASSWORD" ssh -p 2222 \
               -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
               -o ConnectTimeout=3 root@127.0.0.1 'ubus call system board' >/tmp/board.json 2>/dev/null; then
               break
@@ -130,7 +133,7 @@ jobs:
           done
           test -s /tmp/board.json
           cat /tmp/board.json
-          sshpass -p 'OpenRung-VM-Only-2026!' scp -P 2222 \
+          sshpass -p "$VM_TEST_PASSWORD" scp -P 2222 \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             packages/* root@127.0.0.1:/tmp/
 
@@ -140,7 +143,7 @@ jobs:
         run: |
           set -euxo pipefail
           remote() {
-            sshpass -p 'OpenRung-VM-Only-2026!' ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 "$1"
+            sshpass -p "$VM_TEST_PASSWORD" ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 "$1"
           }
           if [ "$MANAGER" = opkg ]; then
             CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk
