@@ -1,4 +1,4 @@
-name: OpenRung Universal 9.9.9 ARM build and package validation
+name: OpenRung Universal 9.9.9.1 ARM official build and release
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
       - ".github/workflows/universal-9.9.9-arm.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: openrung-universal-9.9.9-arm-${{ github.ref }}-${{ github.sha }}
@@ -97,7 +97,7 @@ jobs:
           test -s "../openrung-client-linux-${{ matrix.name }}"
       - name: Build native OpenWrt IPK for ARM ABI
         env:
-          OPENRUNG_PACKAGE_VERSION: "9.9.9-r1"
+          OPENRUNG_PACKAGE_VERSION: "9.9.9.1-r1"
         run: |
           set -euxo pipefail
           bash scripts/build_universal_arm_sdk_999.sh \
@@ -107,7 +107,51 @@ jobs:
       - name: Upload ARM package artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-universal-9.9.9-${{ matrix.name }}-ipk
+          name: openrung-universal-9.9.9.1-${{ matrix.name }}-ipk
           path: arm-package-output/*
           if-no-files-found: error
           retention-days: 30
+
+  publish-arm-release:
+    name: Publish OpenRung Universal 9.9.9.1 ARM release
+    needs: build-arm
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all ARM IPK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: openrung-universal-9.9.9.1-*-ipk
+          path: release-assets
+          merge-multiple: true
+      - name: Verify release payload
+        run: |
+          set -euxo pipefail
+          test -s release-assets/openrung-client_aarch64_generic.ipk
+          test -s release-assets/openrung-client_arm_cortex-a15_neon-vfpv4.ipk
+          test -s release-assets/openrung-client_arm_xscale.ipk
+          test -s release-assets/luci-app-openrung_all_aarch64_generic.ipk
+          test -s release-assets/luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk
+          test -s release-assets/luci-app-openrung_all_arm_xscale.ipk
+          cat release-assets/SHA256SUMS-*
+          (cd release-assets && sha256sum -c SHA256SUMS-*)
+      - name: Publish separate ARM release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          gh release create openrung-universal-v9.9.9.1-arm release-assets/* \
+            --target "${GITHUB_SHA}" \
+            --title "OpenRung Universal 9.9.9.1 — OpenWrt ARM" \
+            --notes "## OpenRung Universal 9.9.9.1 — OpenWrt ARM
+
+          Separate ARM release. The existing x86_64 release openrung-universal-v9.9.9 is unchanged.
+
+          - ARM64 / aarch64_generic — OpenWrt IPK
+          - ARMv7 / arm_cortex-a15_neon-vfpv4 — OpenWrt IPK
+          - ARMv5 / arm_xscale — OpenWrt IPK
+          - Based on OpenRung 1.2.7+766 production logic.
+          - Includes SHA256 manifests for package verification.
+          - APKv3 is not included in this ARM release.
+          - Maintainer acceptance is recorded per project owner direction; device-level acceptance details are not independently reproduced by CI.
+
+          This release contains native OpenWrt IPK packages only. Use only on matching OpenWrt ARM package architectures."
