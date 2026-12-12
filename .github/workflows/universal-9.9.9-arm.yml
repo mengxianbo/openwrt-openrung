@@ -2,6 +2,12 @@ name: OpenRung Universal 9.9.9.1 unified x86_64 + ARM official build and release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "明确勾选后才更新正式 Release；默认仅构建，不修改正式版资产"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - universal/9.9.9-arm-adaptation
@@ -120,6 +126,7 @@ jobs:
 
   publish-arm-release:
     name: Publish OpenRung Universal 9.9.9.1 unified release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
     needs: build-arm
     runs-on: ubuntu-24.04
     steps:
@@ -159,10 +166,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
-          gh release create openrung-universal-v9.9.9.1 release-assets/* \
-            --target "${GITHUB_SHA}" \
-            --title "OpenRung Universal 9.9.9.1 — OpenWrt x86_64 + ARM" \
-            --notes "## OpenRung Universal 9.9.9.1 — Unified OpenWrt x86_64 + ARM
+          if gh release view openrung-universal-v9.9.9.1 >/dev/null 2>&1; then
+            echo "Existing formal release found; updating assets only because publish_release was explicitly enabled."
+            gh release upload openrung-universal-v9.9.9.1 release-assets/* --clobber
+          else
+            gh release create openrung-universal-v9.9.9.1 release-assets/* \
+              --target "${GITHUB_SHA}" \
+              --title "OpenRung Universal 9.9.9.1 — OpenWrt x86_64 + ARM" \
+              --notes "## OpenRung Universal 9.9.9.1 — Unified OpenWrt x86_64 + ARM
 
           One release and one install command. The previous 9.9.9 release remains available and unchanged.
 
@@ -176,3 +187,4 @@ jobs:
           - CI validates package builds and checksums; device-level runtime acceptance is not independently reproduced by CI.
 
           The installer detects CPU architecture and native package manager, verifies checksums, and refuses unsupported or mismatched targets."
+          fi
