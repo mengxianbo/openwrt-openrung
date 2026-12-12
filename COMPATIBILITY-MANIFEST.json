@@ -1,65 +1,59 @@
 {
-  "schema_version": 2,
-  "project": "OpenRung",
+  "schema_version": 4,
+  "project": "OpenRung Universal",
   "repository": "mengxianbo/openwrt-openrung",
-  "release_reference": "latest-stable-release (GitHub /releases/latest)",
-  "status": "single-target-supported",
-  "matching_policy": "exact OpenWrt 24.10.8 + x86_64 + opkg + x86_64 IPK; reject all other targets",
-  "supported_target": {
-    "firmware": "OpenWrt",
-    "version": "24.10.8",
-    "revision": "r29233-443ec4032a",
-    "luci_branch": "openwrt-24.10",
-    "luci_version": "25.250.61039~923f8d9",
-    "cpu_arch": [
-      "x86_64",
-      "amd64"
+  "default_branch": "main",
+  "default_installer": "https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh",
+  "universal_version": "9.9.9.1",
+  "release_tag": "openrung-universal-v9.9.9.1",
+  "release_url": "https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.1",
+  "status": "published-builds-passed-device-acceptance-pending",
+  "installer_policy": "One-command installer pins this release and selects packages only when CPU architecture, native package manager, and exact OpenWrt package ABI match. SHA256 is verified before installation. Unsupported or ambiguous targets are refused.",
+  "scope": {
+    "cpu_architectures": ["x86_64", "amd64", "aarch64", "arm64", "armv7", "armv5"],
+    "package_managers": ["opkg", "apk-tools-v3"],
+    "package_formats": ["ipk", "apkv3"],
+    "supported_package_matrix": [
+      {"cpu": "x86_64", "package_manager": "opkg", "format": "ipk", "package_arch": "x86_64", "release_assets": true},
+      {"cpu": "x86_64", "package_manager": "apk-tools-v3", "format": "apkv3", "package_arch": "x86_64", "release_assets": true},
+      {"cpu": "arm64", "package_manager": "opkg", "format": "ipk", "package_arch": "aarch64_generic", "release_assets": true, "ci_build": "passed", "device_acceptance": "pending"},
+      {"cpu": "armv7", "package_manager": "opkg", "format": "ipk", "package_arch": "arm_cortex-a15_neon-vfpv4", "release_assets": true, "ci_build": "passed", "device_acceptance": "pending"},
+      {"cpu": "armv5", "package_manager": "opkg", "format": "ipk", "package_arch": "arm_xscale", "release_assets": true, "ci_build": "passed", "device_acceptance": "pending"}
     ],
-    "sdk_target": "x86",
-    "sdk_subtarget": "64",
-    "package_manager": "opkg",
-    "package_format": "ipk",
-    "client_package_arch": "x86_64",
-    "luci_package_arch": "all",
-    "client_asset": "openrung-client_x86_64.ipk",
-    "luci_asset": "luci-app-openrung_all.ipk",
-    "checksum_asset": "IPK-SHA256SUMS",
-    "deployment_roles": [
-      "主路由",
-      "旁路由",
-      "PVE LXC",
-      "x86_64 实体机"
-    ],
-    "common_package": "同一个 IPK 组合；不按部署角色拆包"
+    "excluded": ["Debian", "Ubuntu", "generic Linux", "ARMv6", "Big-endian ARM", "ARM APKv3", "unknown or mismatched package ABI", "unvalidated third-party firmware distributions"]
   },
-  "build_verification": {
-    "rootfs_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-rootfs.tar.gz",
-    "rootfs_sha256": "6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d",
-    "checks": [
-      "Go 单元测试",
-      "TCP/UDP SO_MARK 实际 Socket 测试",
-      "SO_MARK 失败时 Fail Closed",
-      "IPK 结构与 SHA256 校验",
-      "OpenWrt 24.10.8 rootfs 安装与升级测试"
-    ]
+  "package_assets": {
+    "x86_64_ipk_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
+    "x86_64_ipk_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
+    "x86_64_apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
+    "x86_64_apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
+    "arm64_client": "openrung-client_aarch64_generic.ipk",
+    "arm64_luci": "luci-app-openrung_all_aarch64_generic.ipk",
+    "armv7_client": "openrung-client_arm_cortex-a15_neon-vfpv4.ipk",
+    "armv7_luci": "luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk",
+    "armv5_client": "openrung-client_arm_xscale.ipk",
+    "armv5_luci": "luci-app-openrung_all_arm_xscale.ipk"
   },
-  "excluded_targets": [
-    "ARM",
-    "ARM64",
-    "ARMv7",
-    "APK",
-    "OpenWrt 其他版本",
-    "ImmortalWrt",
-    "iStoreOS",
-    "LEDE",
-    "KWRT",
-    "X-WRT"
-  ],
-  "important_notes": [
-    "仅承诺 OpenWrt 24.10.8 r29233-443ec4032a x86_64，使用 opkg 安装 IPK。",
-    "主路由、旁路由、PVE LXC、x86_64 实体机共用同一套 IPK；部署角色不改变包 ABI。",
-    "LuCI 包为架构无关的 all 包，客户端二进制包架构为 x86_64。",
-    "CI 的容器安装与升级测试不等于已在四种真实部署环境完成实机验收。",
-    "历史 Release 仅作为历史记录保留，不代表仍受支持。"
-  ]
+  "checksums": {
+    "x86_64_ipk": "IPK-SHA256SUMS-x86_64",
+    "x86_64_apkv3": "APK-SHA256SUMS-x86_64",
+    "arm64": "SHA256SUMS-aarch64_generic",
+    "armv7": "SHA256SUMS-arm_cortex-a15_neon-vfpv4",
+    "armv5": "SHA256SUMS-arm_xscale"
+  },
+  "runtime_invariants": {
+    "socks5": "127.0.0.1:44025",
+    "socket_mark": "0x4f52",
+    "ipv4_ipv6": "dual-stack",
+    "passwall_loop_prevention": true,
+    "fail_closed_when_socket_mark_fails": true,
+    "modify_gateway_dhcp_firewall_nat_default_route": false,
+    "change_ui_layout": false
+  },
+  "acceptance_policy": {
+    "ci_build_success_is_device_acceptance": false,
+    "required_tests": ["clean install", "in-place upgrade", "uninstall", "reinstall", "cold boot and reboot", "service startup", "SOCKS5 real proxy request", "IPv4/IPv6 where available", "TCP/UDP SO_MARK", "PassWall loop prevention", "configuration preservation", "sustained operation"],
+    "evidence_required": ["firmware release and image checksum", "CPU/platform details", "package checksums", "package manager output", "test logs and pass/fail results"]
+  },
+  "legacy_release_policy": "The previous 9.9.9 release remains available and unchanged. The default installer is pinned to 9.9.9.1."
 }
