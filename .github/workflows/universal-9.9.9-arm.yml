@@ -298,9 +298,11 @@ jobs:
               item=by_name.get(name)
               assert item is not None and item.get("version")==version and item.get("arch")==arch,(name,item)
           PY
-          # APKv3 is a signed tar container; inspect its data payload, not merely its filename.
-          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -tzf - | grep -Fx './www/luci-static/resources/openrung/xiejianxian-logo.svg'
-          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -xzOf - ./www/luci-static/resources/openrung/xiejianxian-logo.svg > logo.svg
+          # APKv3 is an ADB binary container, not a tar.gz. Use a pinned ADB-aware parser to inspect the real file payload.
+          curl -fL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/7Ji/adumpk/8b2502314b06a41f497c4340639f923a1b670911/adumpk.py" -o adumpk.py
+          python3 adumpk.py --tar luci-apk-content.tar luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk
+          tar -tf luci-apk-content.tar | grep -Fx 'www/luci-static/resources/openrung/xiejianxian-logo.svg'
+          tar -xOf luci-apk-content.tar 'www/luci-static/resources/openrung/xiejianxian-logo.svg' > logo.svg
           test -s logo.svg
           grep -Eiq '<svg([[:space:]>])' logo.svg
           grep -Fq '邪剑仙' logo.svg
@@ -352,9 +354,11 @@ jobs:
             grep -Eiq '<svg([[:space:]>])' logo-check.svg
             grep -Fq '邪剑仙' logo-check.svg
           done
-          # APKv3 package data payload must carry the same exact SVG path and content.
-          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -tzf - | grep -Fx "$LOGO"
-          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -xzOf - "$LOGO" > logo-check.svg
+          # APKv3 is an ADB binary container, so unpack it with the pinned ADB-aware parser.
+          curl -fL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/7Ji/adumpk/8b2502314b06a41f497c4340639f923a1b670911/adumpk.py" -o adumpk.py
+          python3 adumpk.py --tar luci-apk-content.tar luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk
+          tar -tf luci-apk-content.tar | grep -Fx 'www/luci-static/resources/openrung/xiejianxian-logo.svg'
+          tar -xOf luci-apk-content.tar 'www/luci-static/resources/openrung/xiejianxian-logo.svg' > logo-check.svg
           test -s logo-check.svg
           grep -Eiq '<svg([[:space:]>])' logo-check.svg
           grep -Fq '邪剑仙' logo-check.svg
