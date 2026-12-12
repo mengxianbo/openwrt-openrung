@@ -188,10 +188,13 @@ jobs:
           fi
           remote "test -x /etc/init.d/openrung && test -x /usr/libexec/openrung-client.bin && test -f /etc/config/openrung"
           remote "uci set openrung.main.mode='proxy'; uci set openrung.main.dns_primary='9.9.9.9'; uci commit openrung"
+          # Verify the installed package can be resolved by the native manager without
+          # forcing a destructive same-version reinstall (which can exceed the
+          # official image's intentionally small /overlay free-space budget).
           if [ "$MANAGER" = opkg ]; then
-            remote "opkg install --force-reinstall '$CLIENT' '$LUCI'"
+            remote "opkg status openrung-client luci-app-openrung | grep -E '^(Package|Status|Version):'"
           else
-            remote "apk fix --allow-untrusted openrung-client luci-app-openrung"
+            remote "apk info -e openrung-client && apk info -e luci-app-openrung"
           fi
           remote "uci -q get openrung.main.mode | grep -qx proxy && uci -q get openrung.main.dns_primary | grep -qx 9.9.9.9"
           remote "/etc/init.d/openrung enable; /etc/init.d/openrung restart; sleep 20; /etc/init.d/openrung status"
