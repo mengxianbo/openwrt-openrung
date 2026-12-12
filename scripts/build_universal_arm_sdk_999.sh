@@ -55,6 +55,15 @@ tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/libexec/ope
 tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/lib/lua/luci/controller/openrung.lua'
 tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/lib/lua/luci/model/cbi/openrung/main.lua'
 
+# The circular 邪剑仙 logo is a mandatory part of every LuCI IPK payload.
+LOGO_PATH='./www/luci-static/resources/openrung/xiejianxian-logo.svg'
+tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx "$LOGO_PATH"
+mkdir -p "$RUNNER_TEMP/openrung-arm-payload"
+tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -xzOf - "$LOGO_PATH" > "$RUNNER_TEMP/openrung-arm-payload/xiejianxian-logo.svg"
+test -s "$RUNNER_TEMP/openrung-arm-payload/xiejianxian-logo.svg"
+grep -Eiq '<svg([[:space:]>])' "$RUNNER_TEMP/openrung-arm-payload/xiejianxian-logo.svg"
+grep -Fq '邪剑仙' "$RUNNER_TEMP/openrung-arm-payload/xiejianxian-logo.svg"
+
 mkdir -p arm-package-output
 cp "$CLIENT_IPK" "arm-package-output/openrung-client_${EXPECTED_ARCH}.ipk"
 cp "$LUCI_IPK" "arm-package-output/luci-app-openrung_all_${EXPECTED_ARCH}.ipk"
