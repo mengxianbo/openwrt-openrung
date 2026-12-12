@@ -45,7 +45,7 @@ jobs:
       - name: Install QEMU and test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 expect socat sshpass curl gzip
+          sudo apt-get install -y qemu-system-x86 qemu-utils expect socat sshpass curl gzip
 
       - name: Download exact official OpenWrt combined ext4 image and verify SHA256
         env:
@@ -84,10 +84,10 @@ jobs:
         run: |
           set -euxo pipefail
           qemu-system-x86_64 \
-            -machine q35,accel=tcg \
+            -machine pc,accel=tcg \
             -cpu max -m 1024 -smp 2 \
             -drive file=openwrt.img,format=raw,if=ide \
-            -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-10.0.2.15:22 \
             -device e1000,netdev=net0 \
             -display none -monitor none \
             -chardev socket,id=serial0,path=/tmp/openwrt-serial.sock,server=on,wait=off \
