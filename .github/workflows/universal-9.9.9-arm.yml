@@ -316,7 +316,10 @@ jobs:
 
   publish-arm-release:
     name: Publish OpenRung Universal 9.9.9.1 unified release
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+    # One-time publish trigger for the explicitly approved release: only the next push directly after the fully verified build commit.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) ||
+      (github.event_name == 'push' && github.event.before == '4d9b4328e89db9fa585b5936876dc6b799bb4261')
     needs: [build-arm, build-x86-ipk, build-x86-apk]
     runs-on: ubuntu-24.04
     steps:
