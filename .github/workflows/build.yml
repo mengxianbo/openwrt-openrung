@@ -262,6 +262,7 @@ jobs:
           EOF
 
           mkdir -p work/luci/CONTROL
+          mkdir -p work/luci/www/luci-static/resources/openrung
           mkdir -p work/luci/usr/lib/lua/luci/controller
           mkdir -p work/luci/usr/lib/lua/luci/model/cbi/openrung
           mkdir -p work/luci/usr/lib/lua/luci/view/cbi
@@ -277,6 +278,10 @@ jobs:
           install -m 0644 \
             package/luci-app-openrung/luasrc/view/cbi/openrung_broker_domain.htm \
             work/luci/usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
+
+          install -m 0644 \
+            package/luci-app-openrung/files/xiejianxian-logo.svg \
+            work/luci/www/luci-static/resources/openrung/xiejianxian-logo.svg
 
           cat > work/luci/CONTROL/control <<EOF
           Package: luci-app-openrung
@@ -401,6 +406,9 @@ jobs:
           sh -n package/openrung-client/openrung-ipv6-policy
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq '/luci-static/resources/openrung/xiejianxian-logo.svg' package/luci-app-openrung/openrung.lua
+          grep -Fq '邪剑仙' package/luci-app-openrung/files/xiejianxian-logo.svg
+          test -s work/luci/www/luci-static/resources/openrung/xiejianxian-logo.svg
           grep -Fq 'input.type = "password"' package/luci-app-openrung/openrung.lua
           grep -Fq 'option broker_domain' package/openrung-client/openrung.config
           ! grep -Eq 'broker_domain_password|root_password' package/openrung-client/openrung.config
