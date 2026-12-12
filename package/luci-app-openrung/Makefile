@@ -25,7 +25,6 @@ define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
 	$(CP) ./controller.lua ./openrung.lua $(PKG_BUILD_DIR)/
 	$(CP) ./luasrc/view/cbi/openrung_broker_domain.htm $(PKG_BUILD_DIR)/openrung_broker_domain.htm
-	$(CP) ../../assets/xiejianxian-logo.svg $(PKG_BUILD_DIR)/xiejianxian-logo.svg
 	$(CP) ../openrung-client/files/LICENSE $(PKG_BUILD_DIR)/LICENSE
 endef
 
@@ -39,8 +38,6 @@ define Package/luci-app-openrung/install
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/controller.lua $(1)/usr/lib/lua/luci/controller/openrung.lua
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/openrung.lua $(1)/usr/lib/lua/luci/model/cbi/openrung/main.lua
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/openrung_broker_domain.htm $(1)/usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
-	$(INSTALL_DIR) $(1)/www/luci-static/resources/openrung
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/xiejianxian-logo.svg $(1)/www/luci-static/resources/openrung/xiejianxian-logo.svg
 	$(INSTALL_DIR) $(1)/usr/share/licenses/luci-app-openrung
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/LICENSE $(1)/usr/share/licenses/luci-app-openrung/LICENSE
 endef
