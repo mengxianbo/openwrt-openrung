@@ -223,7 +223,9 @@ jobs:
             remote "apk add --allow-untrusted '$CLIENT' '$LUCI'"
           fi
           remote "test -x /etc/init.d/openrung && uci -q get openrung.main.mode | grep -qx proxy && uci -q get openrung.main.dns_primary | grep -qx 9.9.9.9"
-          remote "reboot" || true
+          # Trigger reboot asynchronously; a synchronous SSH "reboot" can leave
+          # the client waiting on a session that the guest is shutting down.
+          remote "(/sbin/reboot >/dev/null 2>&1 </dev/null) &" || true
           sleep 35
           for i in $(seq 1 60); do
             if remote "test -x /etc/init.d/openrung && /etc/init.d/openrung status" >/dev/null 2>&1; then break; fi
