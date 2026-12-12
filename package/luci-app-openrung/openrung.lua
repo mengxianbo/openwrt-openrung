@@ -9,38 +9,7 @@ s.addremove = false
 local enabled = s:option(Flag, "enabled", translate("启用服务"))
 enabled.rmempty = false
 enabled.default = "1"
-enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。") .. [[
-<style>
-#cbi-openrung-main-enabled {
-    position: relative;
-    min-height: 112px;
-}
-#cbi-openrung-main-enabled .openrung-enable-logo {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: block;
-    width: clamp(76px, 13vw, 104px);
-    height: auto;
-    aspect-ratio: 1 / 1;
-    object-fit: contain;
-    border-radius: 50%;
-    filter: drop-shadow(0 0 8px rgba(225,164,74,.65));
-    pointer-events: none;
-}
-@media (max-width: 600px) {
-    #cbi-openrung-main-enabled { min-height: 88px; }
-    #cbi-openrung-main-enabled .openrung-enable-logo {
-        width: 76px;
-        right: 6px;
-    }
-}
-</style>
-<img class="openrung-enable-logo"
-     src="/luci-static/resources/openrung/xiejianxian-logo.svg"
-     alt="邪剑仙圆形徽章" loading="eager" />
-]]
+enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
 local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 独立 DNS 主服务器"))
 dns_primary.datatype = "ipaddr"
