@@ -2,13 +2,8 @@ local sys = require "luci.sys"
 local http = require "luci.http"
 
 local page_title = [[
-<div style="width:100%;text-align:center;padding:8px 0 14px;">
-  <div style="font-size:1.4em;font-weight:800;line-height:1.35;letter-spacing:.04em;color:var(--text-color,#222);">OpenRung</div>
-  <div style="display:inline-block;margin-top:5px;font-size:clamp(30px,5vw,46px);font-weight:900;letter-spacing:.16em;line-height:1.35;
-    background:linear-gradient(180deg,#fff4cf 0%,#e9c77d 32%,#bd8543 68%,#75451f 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    -webkit-text-stroke:.35px rgba(91,54,24,.75);
-    filter:drop-shadow(0 2px 1px rgba(0,0,0,.48)) drop-shadow(0 0 7px rgba(205,151,72,.25));">邪剑仙</div>
+<div style="width:100%;text-align:center;padding:10px 0 16px;">
+  <div style="display:inline-block;font-size:clamp(34px,5.5vw,50px);font-weight:900;letter-spacing:.16em;line-height:1.35;color:#111;text-shadow:0 1px 0 rgba(255,255,255,.28);">邪剑仙</div>
 </div>
 ]]
 local m = Map("openrung", page_title,
