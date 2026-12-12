@@ -106,7 +106,88 @@ logread -e openrung | tail -100
 - 不擅自修改用户网关、DHCP、防火墙、NAT、默认路由或代理隔离规则。
 - 本次统一安装入口不代表 UI 改版；独立 UI 开发分支不自动并入正式版。
 
-## 七、正式版下载与校验文件
+## 七、可选：使用 Cloudflare Worker 反向代理官方 Broker
+
+如果你的网络环境访问官方 Broker 不稳定，可以自行部署 Cloudflare Worker，将请求反向转发到 OpenRung 官方 Broker。此功能是**可选的网络接入方式**，不是安装 OpenRung 的必需步骤，也不会改变 OpenRung 的本地 SOCKS5 地址或生产代理隔离逻辑。
+
+### 重要：必须替换成你自己的反代域名
+
+部署 Worker 后，请先在 Cloudflare 为 Worker 绑定你自己控制的域名或子域名（例如 `broker-proxy.example.com`），并确认该域名已正确指向 Worker。
+
+**然后将下面代码中的 `YOUR_OWN_PROXY_DOMAIN` 替换为你自己的反代域名。** 例如，你绑定的是 `broker-proxy.example.com`，就把代码中的占位值改成该域名。不要把示例域名原样照抄，也不要把官方上游域名 `broker.openrung.org` 改掉。
+
+将以下代码粘贴到 Cloudflare Workers 的代码编辑器并部署：
+
+```javascript
+// 官方 Broker 上游地址：保持为官方域名，不要替换
+const UPSTREAM_HOST = "broker.openrung.org";
+
+// 将这里替换成你在 Cloudflare Worker 绑定的自己的反代域名
+const YOUR_OWN_PROXY_DOMAIN = "broker-proxy.example.com";
+
+export default {
+  async fetch(request, env, ctx) {
+    try {
+      // 仅允许通过你自己的反代域名访问 Worker
+      const incomingUrl = new URL(request.url);
+      if (incomingUrl.hostname !== YOUR_OWN_PROXY_DOMAIN) {
+        return new Response("Invalid proxy hostname", {
+          status: 403,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+
+      // 构造官方 Broker 上游地址
+      const upstreamUrl = new URL(incomingUrl);
+      upstreamUrl.protocol = "https:";
+      upstreamUrl.hostname = UPSTREAM_HOST;
+      upstreamUrl.port = "";
+
+      // 保留原始路径、查询参数、请求方法、请求头、请求正文及 WebSocket 请求属性
+      const upstreamRequest = new Request(upstreamUrl.toString(), request);
+
+      // 转发到官方 Broker
+      const response = await fetch(upstreamRequest);
+
+      // 原样返回上游响应
+      return response;
+    } catch (error) {
+      return new Response(
+        "OpenRung Reverse Proxy Error: " + error.message,
+        {
+          status: 502,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        }
+      );
+    }
+  }
+};
+```
+
+### 部署与使用步骤
+
+1. 登录 Cloudflare，进入 **Workers & Pages**，创建一个 Worker。
+2. 将上面的代码粘贴到 Worker 编辑器中。
+3. 把 `YOUR_OWN_PROXY_DOMAIN` 的值改成你自己的反代域名；同时在 Cloudflare Worker 的域名设置中绑定同一个域名。
+4. 部署 Worker，并确认该域名可以正常访问。
+5. 在 OpenRung 对应的反代地址配置位置填写你自己的反代域名，而不是填写 `broker.openrung.org`。
+
+**请特别注意：**
+
+- `broker.openrung.org` 是官方 Broker 上游地址，代码中应保持不变。
+- `broker-proxy.example.com` 只是示例。每位用户都必须替换为自己在 Cloudflare 绑定的反代域名。
+- 不要将自己的反代域名填写到 `UPSTREAM_HOST`；也不要把官方上游域名填写成自己的 Worker 域名。
+- 反代域名必须由你自己控制并完成 Worker 绑定。仅修改代码变量、但没有绑定域名，不能完成部署。
+- 此示例按原请求转发路径、查询参数、方法、请求头和请求正文；请在实际环境中验证 Broker API 与 WebSocket 等所需请求均可正常工作。
+- 自建反代由使用者自行维护。请勿将反代域名、密钥或其他私人配置提交到公开仓库。
+
+## 八、正式版下载与校验文件
 
 请从以下正式发布页查看版本说明及文件：
 
@@ -116,7 +197,7 @@ https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v
 
 如需人工核对，重点确认软件包与校验清单属于同一正式 Release、架构一致，并且 SHA256 校验通过。不要使用 Actions 临时构建产物替代正式发布文件。
 
-## 八、常见问题
+## 九、常见问题
 
 **1. 下载命令提示 wget 失败怎么办？**  
 先检查设备是否能访问 GitHub、DNS 是否正常、系统时间是否正确，以及是否存在网络或证书拦截。下载没有成功时不要继续运行旧脚本。
