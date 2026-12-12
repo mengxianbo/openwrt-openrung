@@ -134,7 +134,7 @@ jobs:
           done
           test -s /tmp/board.json
           cat /tmp/board.json
-          sshpass -p "$VM_TEST_PASSWORD" scp -P 2222 \
+          sshpass -p "$VM_TEST_PASSWORD" scp -O -P 2222 \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             packages/* root@127.0.0.1:/tmp/
 
