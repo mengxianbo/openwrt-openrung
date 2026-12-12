@@ -55,7 +55,8 @@ jobs:
           set -euxo pipefail
           curl -fL --retry 3 --retry-all-errors "$IMAGE_URL" -o openwrt.img.gz
           echo "$IMAGE_SHA256  openwrt.img.gz" | sha256sum -c -
-          gzip -dc openwrt.img.gz > openwrt.img
+          gzip -dc openwrt.img.gz > openwrt.img || { rc=$?; [ "$rc" -eq 2 ] && test -s openwrt.img; }
+          test -s openwrt.img
           qemu-img info openwrt.img
 
       - name: Download native package artifacts from the successful build runs
