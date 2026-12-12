@@ -126,5 +126,18 @@
       "package checksums and package-manager output",
       "test logs and pass/fail results"
     ]
+  },
+  "environment_acceptance": {
+    "physical_x86_64": {
+      "firmware": "Official OpenWrt 24.10.8 x86_64",
+      "production_baseline": "OpenRung 1.2.7+766",
+      "production_baseline_status": "user-confirmed-accepted",
+      "universal_9_9_9_installer_status": "pending-new-installer-on-device-acceptance",
+      "note": "The confirmed production baseline does not constitute acceptance of the 9.9.9 installer."
+    },
+    "virtual_x86_64": {
+      "24.10.8_opkg": "pending-vm-harness-repair-and-full-runtime-suite",
+      "25.12.6_apkv3": "pending-vm-harness-repair-and-full-runtime-suite"
+    }
   }
 }
