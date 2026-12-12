@@ -192,8 +192,8 @@ jobs:
           make package/openrung-client/compile V=s -j2
           make package/luci-app-openrung/compile V=s -j2
           mkdir -p ../out
-          find bin/packages -type f -name 'openrung-client_*.ipk' -exec cp -v {} ../out/ \\;
-          find bin/packages -type f -name 'luci-app-openrung_*.ipk' -exec cp -v {} ../out/ \\;
+          find bin/packages -type f -name 'openrung-client_*.ipk' -print0 | xargs -0 -I{} cp -v {} ../out/
+          find bin/packages -type f -name 'luci-app-openrung_*.ipk' -print0 | xargs -0 -I{} cp -v {} ../out/
           test "$(find ../out -maxdepth 1 -name 'openrung-client_*.ipk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung_*.ipk' | wc -l)" -eq 1
           cd ../out
@@ -275,8 +275,8 @@ jobs:
           make package/openrung-client/compile V=s -j2
           make package/luci-app-openrung/compile V=s -j2
           mkdir -p ../out
-          find bin/packages -type f -name 'openrung-client-*.apk' -exec cp -v {} ../out/ \\;
-          find bin/packages -type f -name 'luci-app-openrung-*.apk' -exec cp -v {} ../out/ \\;
+          find bin/packages -type f -name 'openrung-client-*.apk' -print0 | xargs -0 -I{} cp -v {} ../out/
+          find bin/packages -type f -name 'luci-app-openrung-*.apk' -print0 | xargs -0 -I{} cp -v {} ../out/
           test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
           cd ../out
