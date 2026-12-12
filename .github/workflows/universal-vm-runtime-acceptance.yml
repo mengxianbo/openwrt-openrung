@@ -44,6 +44,10 @@ jobs:
     steps:
       - name: Install QEMU and test tools
         run: |
+          # GitHub-hosted runners may contain optional Microsoft apt feeds that
+          # intermittently return HTTP 403. They are unrelated to QEMU test tools.
+          grep -rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null |
+            while IFS= read -r source; do sudo mv "$source" "$source.disabled"; done
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-utils expect socat sshpass curl gzip
 
