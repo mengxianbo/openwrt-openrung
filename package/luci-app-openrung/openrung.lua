@@ -1,7 +1,7 @@
 local sys = require "luci.sys"
 local http = require "luci.http"
 
-local page_title = '<span>OpenRung</span><img src="/luci-static/resources/openrung/xiejianxian-logo.svg" alt="邪剑仙" style="float:right;width:clamp(110px,24vw,190px);max-height:48px;height:auto;object-fit:contain;margin:-6px 0 0 12px" />'
+local page_title = '<span>OpenRung</span><img src="/luci-static/resources/openrung/xiejianxian-logo.svg" alt="邪剑仙圆形徽章" style="float:right;width:clamp(76px,13vw,104px);height:auto;max-height:none;object-fit:contain;margin:-18px 0 -14px 12px;filter:drop-shadow(0 0 8px rgba(225,164,74,.65))" />'
 local m = Map("openrung", page_title,
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
