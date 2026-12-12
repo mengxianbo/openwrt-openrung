@@ -1,122 +1,91 @@
 #!/bin/sh
-# OpenRung installer: OpenWrt 24.10.8 x86_64 / IPK only.
+# OpenRung Universal 9.9.9.1 — one installer for OpenWrt x86_64 and ARM.
 set -eu
-
 REPO="mengxianbo/openwrt-openrung"
-RELEASE_TAG="openrung-universal-v5.6.5"
-API_URL="https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}"
-WORK="/tmp/openrung-install"
-PORT="44025"
-CLIENT="openrung-client_5.6.5-r1_openwrt-24.10.8_x86_64.ipk"
-LUCI="luci-app-openrung_5.6.5-r1_openwrt-24.10.8_all.ipk"
-CHECKSUMS="SHA256SUMS"
-
-say() { printf "%s\n" "[OpenRung] $*"; }
-die() { printf "%s\n" "[OpenRung] 错误：$*" >&2; exit 1; }
-
-download() {
-  url="$1"; output="$2"; rm -f "$output"
-  if command -v curl >/dev/null 2>&1; then
-    if curl -fL --retry 3 --connect-timeout 15 -o "$output" "$url" >/dev/null 2>&1 && [ -s "$output" ]; then return 0; fi
-    rm -f "$output"
-  fi
-  if command -v wget >/dev/null 2>&1; then
-    if wget -q -O "$output" "$url" >/dev/null 2>&1 && [ -s "$output" ]; then return 0; fi
-    rm -f "$output"
-  fi
-  if command -v uclient-fetch >/dev/null 2>&1; then
-    if uclient-fetch -q -O "$output" "$url" >/dev/null 2>&1 && [ -s "$output" ]; then return 0; fi
-    rm -f "$output"
-  fi
-  die "HTTPS 下载失败：$url；请检查网络、系统时间和 CA 证书。"
-}
-
-read_value() {
-  awk -v key="$1" '
-    index($0, key "=") == 1 {
-      v = substr($0, length(key) + 2)
-      first = substr(v, 1, 1)
-      if (first == "\"" || first == sprintf("%c", 39)) v = substr(v, 2)
-      n = length(v)
-      last = substr(v, n, 1)
-      if (last == "\"" || last == sprintf("%c", 39)) v = substr(v, 1, n - 1)
-      print v
-      exit
-    }
-  ' /etc/openwrt_release 2>/dev/null
-}
-
-[ "$(id -u)" = "0" ] || die "请使用 root 用户执行。"
-[ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release。"
-ID="$(read_value DISTRIB_ID)"
-RELEASE="$(read_value DISTRIB_RELEASE)"
-ARCH="$(uname -m)"
-[ "$ID" = "OpenWrt" ] || die "仅支持官方 OpenWrt；检测到 DISTRIB_ID=${ID:-空}。"
-[ "$RELEASE" = "24.10.8" ] || die "仅支持 OpenWrt 24.10.8；当前版本为 ${RELEASE:-未知}。"
-case "$ARCH" in x86_64|amd64) ;; *) die "仅支持 x86_64/amd64；当前架构为 $ARCH。" ;; esac
-command -v opkg >/dev/null 2>&1 || die "未检测到 opkg；本项目只发布 IPK。"
-! command -v apk >/dev/null 2>&1 || die "检测到 APK 包管理器；本项目只支持 OpenWrt 24.10.8 IPK。" 
-command -v sha256sum >/dev/null 2>&1 || die "缺少 sha256sum。"
-OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
-printf "%s\n" "$OPKG_ARCHES" | awk '$1=="arch" && $2=="x86_64" {ok=1} END {exit !ok}' || die "opkg 未声明 x86_64 包架构。"
-say "目标确认：OpenWrt 24.10.8 / x86_64 / opkg / IPK"
-
-mkdir -p "$WORK"
-cd "$WORK"
-rm -f "$CLIENT" "$LUCI" "$CHECKSUMS" selected.sha256 /tmp/openrung-release-info.json
-download "$API_URL" /tmp/openrung-release-info.json
-RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-case "$RELEASE_TAG" in openrung-universal-v5.6.5) ;; *) die "Release 标签不匹配：${RELEASE_TAG:-未知}" ;; esac
-[ "$PRERELEASE" = "false" ] || die "latest Release 是预发布版或状态不明。"
-[ "$DRAFT" = "false" ] || die "latest Release 是草稿或状态不明。"
-case "$RELEASE_TAG" in */*|*..*) die "Release 标签不安全。" ;; esac
-rm -f /tmp/openrung-release-info.json
+RELEASE_TAG="openrung-universal-v9.9.9.1"
 BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-say "选择默认正式版：$RELEASE_TAG"
+WORK="/tmp/openrung-universal-install"
+say(){ printf '%s\n' "[OpenRung] $*"; }
+die(){ printf '%s\n' "[OpenRung] 错误：$*" >&2; exit 1; }
+download(){
+ url="$1"; out="$2"; rm -f "$out"
+ if command -v curl >/dev/null 2>&1 && curl -fL --retry 3 --connect-timeout 15 -o "$out" "$url" >/dev/null 2>&1 && [ -s "$out" ]; then return 0; fi
+ rm -f "$out"
+ if command -v wget >/dev/null 2>&1 && wget -q -O "$out" "$url" >/dev/null 2>&1 && [ -s "$out" ]; then return 0; fi
+ if command -v uclient-fetch >/dev/null 2>&1 && uclient-fetch -q -O "$out" "$url" >/dev/null 2>&1 && [ -s "$out" ]; then return 0; fi
+ die "HTTPS 下载失败：$url"
+}
+read_value(){
+ f="$1"; k="$2"; [ -r "$f" ] || return 0
+ awk -v key="$k" 'index($0,key"=")==1 {v=substr($0,length(key)+2); q=substr(v,1,1); if(q=="\""||q==sprintf("%c",39)){v=substr(v,2); sub(q"$","",v)} print v; exit}' "$f"
+}
+[ "$(id -u)" = 0 ] || die "请使用 root 用户执行。"
+[ -r /etc/openwrt_release ] || die "当前系统不是可识别的 OpenWrt。"
+ID="$(read_value /etc/openwrt_release DISTRIB_ID)"
+[ "$ID" = OpenWrt ] || die "当前仅开放官方 OpenWrt；检测到 ${ID:-未知}。"
+MACHINE="$(uname -m 2>/dev/null || echo unknown)"
+[ -n "$(command -v sha256sum 2>/dev/null || true)" ] || die "缺少 sha256sum。"
+if command -v apk >/dev/null 2>&1 && command -v opkg >/dev/null 2>&1; then die "同时检测到 apk 和 opkg，拒绝猜测包管理器。"
+elif command -v apk >/dev/null 2>&1; then PM=apk
+elif command -v opkg >/dev/null 2>&1; then PM=opkg
+else die "未检测到 opkg 或 apk。"; fi
 
-for file in "$CHECKSUMS" "$CLIENT" "$LUCI"; do
-  say "下载：$file"
-  download "$BASE/$file" "$file"
-done
-grep -Fq "  $CLIENT" "$CHECKSUMS" || die "SHA256SUMS 缺少客户端包记录。"
-grep -Fq "  $LUCI" "$CHECKSUMS" || die "SHA256SUMS 缺少 LuCI 包记录。"
-sha256sum -c "$CHECKSUMS" || die "SHA256 校验失败，停止安装。"
-
-say "开始安装两个 IPK"
-# Some third-party/optional feeds may be unavailable. Require the core official
-# indexes to refresh successfully, but do not abort solely because an optional
-# feed (for example kenzo or small) is unavailable.
-if opkg update >"$WORK/opkg-update.log" 2>&1; then
-  cat "$WORK/opkg-update.log"
+case "$MACHINE" in
+ x86_64|amd64)
+  [ "$PM" = apk ] || [ "$PM" = opkg ] || die "不支持的包管理器。"
+  if [ "$PM" = apk ]; then
+   APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
+   case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不匹配：${APK_ARCH:-未知}";; esac
+   CLIENT="openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk"
+   LUCI="luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk"
+   SUM="APK-SHA256SUMS-x86_64"
+  else
+   OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+   printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux"){ok=1} END{exit !ok}' || die "opkg 未声明 x86_64 包架构。"
+   CLIENT="openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk"
+   LUCI="luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk"
+   SUM="IPK-SHA256SUMS-x86_64"
+  fi
+ ;;
+ aarch64|arm64|armv7l|armv7*|armv6l|armv5tel|armv5*)
+  [ "$PM" = opkg ] || die "当前 ARM 仅发布原生 IPK；APK 系统暂不支持。"
+  OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+  case "$MACHINE" in
+   aarch64|arm64) PKGARCH=aarch64_generic ;;
+   armv7l|armv7*) PKGARCH=arm_cortex-a15_neon-vfpv4 ;;
+   armv5tel|armv5*) PKGARCH=arm_xscale ;;
+   armv6l) die "ARMv6 尚未纳入已构建验证的正式支持范围。" ;;
+  esac
+  printf '%s\n' "$OPKG_ARCHES" | awk -v a="$PKGARCH" '$1=="arch" && $2==a {ok=1} END{exit !ok}' || die "opkg 未声明匹配的包架构 $PKGARCH；拒绝安装不匹配的 IPK。"
+  CLIENT="openrung-client_${PKGARCH}.ipk"
+  LUCI="luci-app-openrung_all_${PKGARCH}.ipk"
+  SUM="SHA256SUMS-${PKGARCH}"
+ ;;
+ *) die "暂不支持 CPU 架构：$MACHINE";;
+esac
+say "设备识别：CPU=$MACHINE，包管理器=$PM，客户端=$CLIENT"
+mkdir -p "$WORK"; cd "$WORK"; rm -f "$CLIENT" "$LUCI" "$SUM" selected.sha256
+download "$BASE/$SUM" "$SUM"
+download "$BASE/$CLIENT" "$CLIENT"
+download "$BASE/$LUCI" "$LUCI"
+awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a||n==b){print; found[n]=1}} END{if(!found[a]||!found[b])exit 2}' "$SUM" > selected.sha256 || die "SHA256 清单缺少当前设备对应软件包。"
+sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
+if [ "$PM" = opkg ]; then
+ opkg update || die "opkg update 失败。"
+ opkg install "./$CLIENT" || die "openrung-client 安装失败。"
+ opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
 else
-  cat "$WORK/opkg-update.log"
-  for feed in core base luci packages; do
-    grep -q "Updated list of available packages in /var/opkg-lists/openwrt_$feed" "$WORK/opkg-update.log" ||
-      die "关键官方软件源 openwrt_$feed 更新失败；请检查网络和软件源配置。"
-  done
-  say "警告：部分非关键软件源更新失败，但核心官方软件源已更新，继续安装。"
+ apk update || die "apk update 失败。"
+ apk add --allow-untrusted "./$CLIENT" || die "openrung-client 安装失败。"
+ apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 安装失败。"
 fi
-opkg install "./$CLIENT" || die "openrung-client 安装失败。"
-opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
-[ -x /etc/init.d/openrung ] || die "安装后未找到 /etc/init.d/openrung。"
-
-uci set openrung.main.enabled='1'
-uci set openrung.main.mode='proxy'
-uci commit openrung
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
+[ -x /etc/init.d/openrung ] || die "安装后未找到服务脚本。"
+uci set openrung.main.enabled='1'; uci commit openrung
+/etc/init.d/openrung enable; /etc/init.d/openrung restart
 sleep 5
-
-if command -v ss >/dev/null 2>&1; then
-  LISTEN="$(ss -lntp 2>/dev/null | grep ":$PORT" || true)"
-elif command -v netstat >/dev/null 2>&1; then
-  LISTEN="$(netstat -lntp 2>/dev/null | grep ":$PORT" || true)"
-else
-  LISTEN=""
-fi
-[ -n "$LISTEN" ] || { say "软件包已安装，但未检测到 127.0.0.1:$PORT 监听；不能判定运行成功。"; exit 2; }
-say "安装完成，检测到本地代理端口 $PORT 正在监听。"
-printf "%s\n" "$LISTEN"
-say "默认 SOCKS5：127.0.0.1:$PORT；本地监听不代表远端节点连接成功，请继续进行真实网络访问测试。"
+if command -v ss >/dev/null 2>&1; then LISTEN="$(ss -lnt 2>/dev/null | grep -F '127.0.0.1:44025' || true)"
+elif command -v netstat >/dev/null 2>&1; then LISTEN="$(netstat -lnt 2>/dev/null | grep -F '127.0.0.1:44025' || true)"
+else LISTEN=""; fi
+[ -n "$LISTEN" ] || { /etc/init.d/openrung status 2>/dev/null || true; die "软件包已安装，但未检测到 127.0.0.1:44025 监听。"; }
+say "安装完成：已检测到 SOCKS5 监听 127.0.0.1:44025。"
+say "注意：本地监听不等于远端节点连通，仍需实际代理访问验收。"
