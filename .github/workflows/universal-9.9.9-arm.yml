@@ -9,6 +9,10 @@ on:
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/build_universal_arm_sdk_999.sh"
       - "package/**"
+      - "install.sh"
+      - "INSTALL-GUIDE.md"
+      - "COMPATIBILITY-MANIFEST.json"
+      - "scripts/test_universal_installer_contract.sh"
       - ".github/workflows/universal-9.9.9-arm.yml"
 
 permissions:
