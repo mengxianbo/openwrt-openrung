@@ -36,6 +36,12 @@ jobs:
 
       - name: Install host build tools
         run: |
+          set -euo pipefail
+          # GitHub-hosted images may ship a Microsoft apt source that intermittently
+          # returns 403. It is unrelated to this OpenWrt build; disable only that
+          # optional source and keep Ubuntu's official repositories enabled.
+          sudo grep -rlE 'packages\\.microsoft\\.com' /etc/apt/sources.list.d /etc/apt/sources.list 2>/dev/null \
+            | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y build-essential file python3 zstd xz-utils
 
