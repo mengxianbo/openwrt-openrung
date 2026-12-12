@@ -145,7 +145,8 @@ jobs:
             work/client/usr/share/openrung \
             work/client/CONTROL \
             work/luci/usr/share/licenses/luci-app-openrung \
-            work/luci/CONTROL
+            work/luci/CONTROL \
+            work/luci/www/luci-static/resources/openrung
 
           install -m 0755 openrung-client \
             work/client/usr/libexec/openrung-client.bin
@@ -278,6 +279,10 @@ jobs:
             package/luci-app-openrung/luasrc/view/cbi/openrung_broker_domain.htm \
             work/luci/usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
 
+          install -m 0644 \
+            assets/xiejianxian-logo.svg \
+            work/luci/www/luci-static/resources/openrung/xiejianxian-logo.svg
+
           cat > work/luci/CONTROL/control <<EOF
           Package: luci-app-openrung
           Version: ${VERSION}
@@ -401,6 +406,8 @@ jobs:
           sh -n package/openrung-client/openrung-ipv6-policy
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
+          grep -Fq '/luci-static/resources/openrung/xiejianxian-logo.svg' package/luci-app-openrung/openrung.lua
+          grep -Fq '邪剑仙' assets/xiejianxian-logo.svg
           grep -Fq 'input.type = "password"' package/luci-app-openrung/openrung.lua
           grep -Fq 'option broker_domain' package/openrung-client/openrung.config
           ! grep -Eq 'broker_domain_password|root_password' package/openrung-client/openrung.config
@@ -601,6 +608,7 @@ jobs:
               test -x /usr/libexec/openrung-passwall-guard
               test -x /usr/libexec/openrung-ipv6-policy
               test -s /usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
+          test -s /www/luci-static/resources/openrung/xiejianxian-logo.svg
               grep -Fq "option enabled '1'" /etc/config/openrung
               grep -Fq "option dns_primary '1.1.1.1'" /etc/config/openrung
               ! grep -Fq "broker_domain" /etc/config/openrung
