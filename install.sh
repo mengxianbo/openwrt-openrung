@@ -121,7 +121,6 @@ fi
 [ -x /etc/init.d/openrung ] || die "安装后未找到 /etc/init.d/openrung。"
 
 uci set openrung.main.enabled='1'
-uci set openrung.main.mode='proxy'
 uci commit openrung
 /etc/init.d/openrung enable
 /etc/init.d/openrung restart
