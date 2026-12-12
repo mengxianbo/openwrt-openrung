@@ -1,26 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
-  <title id="title">邪剑仙</title>
-  <desc id="desc">邪剑仙文字标识</desc>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#10131c"/>
-      <stop offset="0.55" stop-color="#20202a"/>
-      <stop offset="1" stop-color="#090b10"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff0c2"/>
-      <stop offset="0.48" stop-color="#e8bd72"/>
-      <stop offset="1" stop-color="#a96a35"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-50%" width="160%" height="200%">
-      <feGaussianBlur stdDeviation="8" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
-  <rect width="1200" height="300" rx="22" fill="url(#bg)"/>
-  <path d="M54 150H245 M955 150H1146" stroke="#b77c4b" stroke-width="2" opacity=".75"/>
-  <path d="M600 35L620 80L600 125L580 80Z" fill="#b77c4b" opacity=".9"/>
-  <path d="M600 175L620 220L600 265L580 220Z" fill="#b77c4b" opacity=".9"/>
-  <text x="600" y="181" text-anchor="middle" font-size="128" font-weight="900" letter-spacing="18" fill="url(#gold)" stroke="#4b2c22" stroke-width="1.5" paint-order="stroke" filter="url(#glow)" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">邪剑仙</text>
-  <path d="M280 238H920" stroke="#b77c4b" stroke-width="1" opacity=".55"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">邪剑仙圆形徽章</title><desc id="desc">黑金色圆形邪剑仙徽章</desc>
+<defs>
+ <radialGradient id="bg" cx="35%" cy="28%" r="78%"><stop offset="0" stop-color="#34303a"/><stop offset=".58" stop-color="#17151d"/><stop offset="1" stop-color="#07080d"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c9"/><stop offset=".48" stop-color="#e8bd72"/><stop offset="1" stop-color="#9c5d2d"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<circle cx="256" cy="256" r="246" fill="#08090e" stroke="#8f603b" stroke-width="8"/>
+<circle cx="256" cy="256" r="226" fill="url(#bg)" stroke="url(#gold)" stroke-width="5"/>
+<circle cx="256" cy="256" r="205" fill="none" stroke="#b77c4b" stroke-width="2" opacity=".72"/>
+<path d="M256 48l17 34-17 34-17-34zM256 396l17 34-17 34-17-34z" fill="url(#gold)"/>
+<path d="M92 256h54M366 256h54" stroke="#c18a54" stroke-width="3" opacity=".8"/>
+<text x="256" y="285" text-anchor="middle" font-size="116" font-weight="900" letter-spacing="5" fill="url(#gold)" stroke="#4b2c22" stroke-width="2" paint-order="stroke" filter="url(#glow)" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">邪剑仙</text>
 </svg>
