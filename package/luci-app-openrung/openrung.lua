@@ -1,7 +1,16 @@
 local sys = require "luci.sys"
 local http = require "luci.http"
 
-local page_title = '<div style="width:100%;text-align:center;padding:4px 0 8px;"><div style="font-size:1.35em;font-weight:700;line-height:1.5;margin-bottom:8px;">OpenRung</div><img src="/luci-static/resources/openrung/xiejianxian-logo.svg" alt="邪剑仙 Logo" style="display:inline-block;width:min(360px,75vw);height:auto;max-height:90px;object-fit:contain;vertical-align:middle;" /></div>'
+local page_title = [[
+<div style="width:100%;text-align:center;padding:8px 0 14px;">
+  <div style="font-size:1.4em;font-weight:800;line-height:1.35;letter-spacing:.04em;color:var(--text-color,#222);">OpenRung</div>
+  <div style="display:inline-block;margin-top:5px;font-size:clamp(30px,5vw,46px);font-weight:900;letter-spacing:.16em;line-height:1.35;
+    background:linear-gradient(180deg,#fff4cf 0%,#e9c77d 32%,#bd8543 68%,#75451f 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    -webkit-text-stroke:.35px rgba(91,54,24,.75);
+    filter:drop-shadow(0 2px 1px rgba(0,0,0,.48)) drop-shadow(0 0 7px rgba(205,151,72,.25));">邪剑仙</div>
+</div>
+]]
 local m = Map("openrung", page_title,
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
