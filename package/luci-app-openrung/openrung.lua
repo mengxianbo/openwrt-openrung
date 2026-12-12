@@ -1,7 +1,12 @@
 local sys = require "luci.sys"
 local http = require "luci.http"
 
-local m = Map("openrung", translate("OpenRung"),
+local page_title = [[
+<div style="width:100%;text-align:center;padding:10px 0 16px;">
+  <div style="display:inline-block;font-size:clamp(34px,5.5vw,50px);font-weight:900;letter-spacing:.16em;line-height:1.35;color:#111;text-shadow:0 1px 0 rgba(255,255,255,.28);">邪剑仙</div>
+</div>
+]]
+local m = Map("openrung", page_title,
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
@@ -9,38 +14,7 @@ s.addremove = false
 local enabled = s:option(Flag, "enabled", translate("启用服务"))
 enabled.rmempty = false
 enabled.default = "1"
-enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。") .. [[
-<style>
-#cbi-openrung-main-enabled {
-    position: relative;
-    min-height: 112px;
-}
-#cbi-openrung-main-enabled .openrung-enable-logo {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: block;
-    width: clamp(76px, 13vw, 104px);
-    height: auto;
-    aspect-ratio: 1 / 1;
-    object-fit: contain;
-    border-radius: 50%;
-    filter: drop-shadow(0 0 8px rgba(225,164,74,.65));
-    pointer-events: none;
-}
-@media (max-width: 600px) {
-    #cbi-openrung-main-enabled { min-height: 88px; }
-    #cbi-openrung-main-enabled .openrung-enable-logo {
-        width: 76px;
-        right: 6px;
-    }
-}
-</style>
-<img class="openrung-enable-logo"
-     src="/luci-static/resources/openrung/xiejianxian-logo.svg"
-     alt="邪剑仙圆形徽章" loading="eager" />
-]]
+enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
 local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 独立 DNS 主服务器"))
 dns_primary.datatype = "ipaddr"
