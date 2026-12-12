@@ -98,23 +98,24 @@ jobs:
           set timeout 300
           spawn socat -,raw,echo=0 UNIX-CONNECT:/tmp/openwrt-serial.sock
           expect {
-            -re "login:" { send "root\r"; exp_continue }
-            -re "Password:" { send "\r"; exp_continue }
+            -re {Please press Enter to activate this console\\.} { send "\\r"; exp_continue }
+            -re "login:" { send "root\\r"; exp_continue }
+            -re "Password:" { send "\\r"; exp_continue }
             -re {root@OpenWrt:.*#} {
-              send "passwd\r"
+              send "passwd\\r"
               expect "New password:"
-              send "OpenRung-VM-Only-2026!\r"
+              send "OpenRung-VM-Only-2026!\\r"
               expect "Retype password:"
-              send "OpenRung-VM-Only-2026!\r"
+              send "OpenRung-VM-Only-2026!\\r"
               expect -re {root@OpenWrt:.*#}
-              send "exit\r"
+              send "uci set network.lan.device='eth0'; uci set network.lan.proto='static'; uci set network.lan.ipaddr='10.0.2.15'; uci set network.lan.netmask='255.255.255.0'; uci set network.lan.gateway='10.0.2.2'; uci -q delete network.lan.dns; uci add_list network.lan.dns='10.0.2.3'; uci commit network; /etc/init.d/network restart; /etc/init.d/dropbear restart\\r"
+              after 15000
+              send "exit\\r"
             }
-            timeout { puts stderr "OpenWrt serial console did not reach a login shell"; exit 1 }
+            timeout { puts stderr "OpenWrt serial console did not reach a root shell"; exit 1 }
           }
-          close
-          wait
+          expect eof
           EOF
-          expect /tmp/provision.expect
 
       - name: Wait for SSH and copy native packages into the running OpenWrt VM
         run: |
