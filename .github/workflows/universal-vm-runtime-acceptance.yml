@@ -1,0 +1,202 @@
+name: OpenRung Universal OpenWrt VM runtime acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipk_run_id:
+        description: "Successful IPK build workflow run ID"
+        required: true
+        default: "48905390676"
+      apk_run_id:
+        description: "Successful APKv3 build workflow run ID"
+        required: true
+        default: "48905390679"
+  push:
+    branches: ["universal/9.9.9-clean-start"]
+    paths:
+      - ".github/workflows/universal-vm-runtime-acceptance.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  runtime:
+    name: OpenWrt ${{ matrix.version }} x86_64 runtime (${{ matrix.manager }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "24.10.8"
+            manager: opkg
+            image: "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz"
+            image_sha256: "23872c64fdb66d0765e0d17f71453a66e7a91e9ecb10606d5f738e6d166e14ae"
+            artifact_run_id: ${{ inputs.ipk_run_id || '48905390676' }}
+            artifact_name: openrung-universal-9.9.9-opkg-x86_64
+          - version: "25.12.6"
+            manager: apk
+            image: "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz"
+            image_sha256: "f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499"
+            artifact_run_id: ${{ inputs.apk_run_id || '48905390679' }}
+            artifact_name: openrung-universal-9.9.9-apkv3-x86_64
+
+    steps:
+      - name: Install QEMU and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 expect socat sshpass curl gzip
+
+      - name: Download exact official OpenWrt combined ext4 image and verify SHA256
+        env:
+          IMAGE_URL: ${{ matrix.image }}
+          IMAGE_SHA256: ${{ matrix.image_sha256 }}
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 3 --retry-all-errors "$IMAGE_URL" -o openwrt.img.gz
+          echo "$IMAGE_SHA256  openwrt.img.gz" | sha256sum -c -
+          gzip -dc openwrt.img.gz > openwrt.img
+          qemu-img info openwrt.img
+
+      - name: Download native package artifacts from the successful build runs
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          run-id: ${{ matrix.artifact_run_id }}
+          github-token: ${{ github.token }}
+          path: packages
+
+      - name: Verify package checksums and expected package pair
+        run: |
+          set -euxo pipefail
+          cd packages
+          if [ "${{ matrix.manager }}" = opkg ]; then
+            sha256sum -c IPK-SHA256SUMS-x86_64
+            test -s openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk
+            test -s luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk
+          else
+            sha256sum -c APK-SHA256SUMS-x86_64
+            test -s openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
+            test -s luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
+          fi
+
+      - name: Boot the official OpenWrt VM and provision temporary test access
+        run: |
+          set -euxo pipefail
+          qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -cpu max -m 1024 -smp 2 \
+            -drive file=openwrt.img,format=raw,if=ide \
+            -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device e1000,netdev=net0 \
+            -display none -monitor none \
+            -chardev socket,id=serial0,path=/tmp/openwrt-serial.sock,server=on,wait=off \
+            -serial chardev:serial0 \
+            -daemonize -pidfile /tmp/openwrt-qemu.pid
+          cat > /tmp/provision.expect <<'EOF'
+          set timeout 300
+          spawn socat -,raw,echo=0 UNIX-CONNECT:/tmp/openwrt-serial.sock
+          expect {
+            -re "login:" { send "root\r"; exp_continue }
+            -re "Password:" { send "\r"; exp_continue }
+            -re {root@OpenWrt:.*#} {
+              send "passwd\r"
+              expect "New password:"
+              send "OpenRung-VM-Only-2026!\r"
+              expect "Retype password:"
+              send "OpenRung-VM-Only-2026!\r"
+              expect -re {root@OpenWrt:.*#}
+              send "exit\r"
+            }
+            timeout { puts stderr "OpenWrt serial console did not reach a login shell"; exit 1 }
+          }
+          expect eof
+          EOF
+          expect /tmp/provision.expect
+
+      - name: Wait for SSH and copy native packages into the running OpenWrt VM
+        run: |
+          set -euxo pipefail
+          for i in $(seq 1 90); do
+            if sshpass -p 'OpenRung-VM-Only-2026!' ssh -p 2222 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              -o ConnectTimeout=3 root@127.0.0.1 'ubus call system board' >/tmp/board.json 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          test -s /tmp/board.json
+          cat /tmp/board.json
+          sshpass -p 'OpenRung-VM-Only-2026!' scp -P 2222 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            packages/* root@127.0.0.1:/tmp/
+
+      - name: Native install, service, config-preservation, uninstall and reinstall tests
+        env:
+          MANAGER: ${{ matrix.manager }}
+        run: |
+          set -euxo pipefail
+          SSH="sshpass -p 'OpenRung-VM-Only-2026!' ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1"
+          if [ "$MANAGER" = opkg ]; then
+            CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk
+            LUCI=/tmp/luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk
+            INSTALL="opkg install"
+            REMOVE="opkg remove luci-app-openrung openrung-client"
+            $SSH "opkg install '$CLIENT' '$LUCI'"
+          else
+            CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
+            LUCI=/tmp/luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
+            $SSH "apk add --allow-untrusted '$CLIENT' '$LUCI'"
+          fi
+          $SSH "test -x /etc/init.d/openrung && test -x /usr/libexec/openrung-client.bin && test -f /etc/config/openrung"
+          $SSH "uci set openrung.main.mode='proxy'; uci set openrung.main.dns_primary='9.9.9.9'; uci commit openrung"
+          if [ "$MANAGER" = opkg ]; then
+            $SSH "opkg install --force-reinstall '$CLIENT' '$LUCI'"
+          else
+            $SSH "apk fix --allow-untrusted openrung-client luci-app-openrung"
+          fi
+          $SSH "test "$(uci -q get openrung.main.mode)" = proxy && test "$(uci -q get openrung.main.dns_primary)" = 9.9.9.9"
+          $SSH "/etc/init.d/openrung enable; /etc/init.d/openrung restart; sleep 20; /etc/init.d/openrung status"
+          $SSH "grep -q '0100007F:ABF9' /proc/net/tcp"
+          $SSH "test "$(uci -q get openrung.main.mode)" = proxy"
+          if [ "$MANAGER" = opkg ]; then
+            $SSH "opkg remove luci-app-openrung openrung-client"
+          else
+            $SSH "apk del luci-app-openrung openrung-client"
+          fi
+          $SSH "test ! -e /usr/libexec/openrung-client.bin"
+          if [ "$MANAGER" = opkg ]; then
+            $SSH "opkg install '$CLIENT' '$LUCI'"
+          else
+            $SSH "apk add --allow-untrusted '$CLIENT' '$LUCI'"
+          fi
+          $SSH "test -x /etc/init.d/openrung && test "$(uci -q get openrung.main.mode)" = proxy && test "$(uci -q get openrung.main.dns_primary)" = 9.9.9.9"
+          $SSH "reboot" || true
+          sleep 35
+          for i in $(seq 1 60); do
+            if $SSH "test -x /etc/init.d/openrung && /etc/init.d/openrung status" >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          $SSH "test -x /etc/init.d/openrung && grep -q '0100007F:ABF9' /proc/net/tcp"
+          echo "PASS: OpenWrt ${{ matrix.version }} native package lifecycle and listener checks"
+
+      - name: Capture VM acceptance evidence
+        if: always()
+        run: |
+          mkdir -p evidence
+          [ ! -f /tmp/board.json ] || cp /tmp/board.json evidence/system-board.json
+          [ ! -f /tmp/openwrt-qemu.pid ] || ps -p "$(cat /tmp/openwrt-qemu.pid)" -o pid,args > evidence/qemu-process.txt || true
+          [ ! -S /tmp/openwrt-serial.sock ] || true
+          echo "firmware=${{ matrix.version }}" > evidence/target.txt
+          echo "package_manager=${{ matrix.manager }}" >> evidence/target.txt
+          echo "official_image_sha256=${{ matrix.image_sha256 }}" >> evidence/target.txt
+          echo "artifact_run_id=${{ matrix.artifact_run_id }}" >> evidence/target.txt
+
+      - name: Upload VM acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrung-vm-acceptance-${{ matrix.version }}-${{ matrix.manager }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
