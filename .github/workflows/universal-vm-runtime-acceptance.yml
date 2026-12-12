@@ -151,8 +151,9 @@ jobs:
               # Close the serial bridge explicitly. The OpenWrt console itself
               # remains alive after the root shell exits, so waiting for EOF here
               # would waste the full 300-second Expect timeout on every VM.
+              set serial_pid [exp_pid -i $spawn_id]
               close
-              wait
+              catch {exec kill -TERM $serial_pid}
             }
             timeout { puts stderr "OpenWrt serial console did not reach a root shell"; exit 1 }
           }
