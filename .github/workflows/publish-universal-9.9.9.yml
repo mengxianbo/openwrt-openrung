@@ -121,7 +121,7 @@ jobs:
 
           Install command:
 
-          `sh -c "$(wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9/install.sh)"`
+          `sh -c "\$(wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9/install.sh)"`
 
           This release workflow verified successful IPK build, APKv3 build, installer tests, matching source commit and package checksums." \
             dist/*.ipk dist/*.apk dist/IPK-SHA256SUMS dist/APK-SHA256SUMS-x86_64
