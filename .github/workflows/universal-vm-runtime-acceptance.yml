@@ -182,7 +182,11 @@ jobs:
         run: |
           set -euxo pipefail
           remote() {
-            sshpass -p "$VM_TEST_PASSWORD" ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 "$1"
+            printf '==> OpenWrt command: %s\n' "$1"
+            timeout 120s sshpass -p "$VM_TEST_PASSWORD" ssh -p 2222 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+              root@127.0.0.1 "$1"
           }
           if [ "$MANAGER" = opkg ]; then
             CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk
