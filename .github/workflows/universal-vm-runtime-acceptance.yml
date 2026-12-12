@@ -140,9 +140,9 @@ jobs:
           /etc/init.d/dropbear restart
           /etc/init.d/dropbear status
           }
-              send -- "\\r"
+              send -- "\r"
               expect -re {root@.*:~#}
-              send "ip -4 addr; ip route\\r"
+              send "ip -4 addr; ip route\r"
               expect -re {root@.*:~#}
               send "exit\r"
             }
