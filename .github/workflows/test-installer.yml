@@ -1,7 +1,8 @@
-name: Test OpenWrt 24.10.8 x86_64 installer contract
+name: Test OpenRung Universal 9.9.9.1 installer contract
 
 on:
   push:
+    branches: [main]
     paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
   pull_request:
     paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
@@ -20,15 +21,18 @@ jobs:
           set -euo pipefail
           sh -n install.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-      - name: Assert exact supported environment and release selection
+      - name: Assert release pin, package selection and checksum verification
         run: |
           set -euo pipefail
-          grep -Fq '[ "$ID" = "OpenWrt" ]' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
+          grep -Fq 'RELEASE_TAG="openrung-universal-v9.9.9.1"' install.sh
           grep -Fq 'x86_64|amd64' install.sh
-          grep -Fq 'openrung-universal-v5.6.5' install.sh
-          grep -Fq 'releases/tags/' install.sh
-          grep -Fq 'openrung-client_5.6.5-r1_openwrt-24.10.8_x86_64.ipk' install.sh
-          grep -Fq 'luci-app-openrung_5.6.5-r1_openwrt-24.10.8_all.ipk' install.sh
-          grep -Fq 'SHA256SUMS' install.sh
-          grep -Fq 'sha256sum -c "$CHECKSUMS"' install.sh
+          grep -Fq 'aarch64|arm64' install.sh
+          grep -Fq 'armv7*' install.sh
+          grep -Fq 'armv5*' install.sh
+          grep -Fq 'APK-SHA256SUMS-x86_64' install.sh
+          grep -Fq 'IPK-SHA256SUMS-x86_64' install.sh
+          grep -Fq 'SHA256SUMS-${PKGARCH}' install.sh
+          grep -Fq 'sha256sum -c selected.sha256' install.sh
+          grep -Fq 'openrung-universal-v9.9.9.1' COMPATIBILITY-MANIFEST.json
+          grep -Fq '127.0.0.1:44025' install.sh
+          grep -Fq '0x4f52' COMPATIBILITY-MANIFEST.json
