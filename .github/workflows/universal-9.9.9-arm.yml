@@ -124,43 +124,240 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish-arm-release:
-    name: Publish OpenRung Universal 9.9.9.1 unified release
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
-    needs: build-arm
+
+  build-x86-ipk:
+    name: Build OpenWrt 24.10.8 x86_64 IPK with logo
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Download all ARM IPK artifacts
-        uses: actions/download-artifact@v4
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file python3 zstd xz-utils
+      - uses: actions/setup-go@v5
         with:
-          pattern: openrung-universal-9.9.9.1-*-ipk
-          path: release-assets
-          merge-multiple: true
-      - name: Add verified x86_64 assets and verify all packages
+          go-version: "1.25.5"
+          cache: false
+      - name: Download and verify OpenWrt 24.10.8 x86_64 SDK
         run: |
           set -euxo pipefail
-          for asset in \
-            openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk \
-            luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk \
-            openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk \
-            luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk \
-            SHA256SUMS; do
-            curl -fL --retry 3 "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-universal-v9.9.9/$asset" -o "release-assets/$asset"
+          URL="https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+          SHA="ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21"
+          curl -fL --retry 3 --retry-all-errors "$URL" -o sdk.tar.zst
+          echo "$SHA  sdk.tar.zst" | sha256sum -c -
+          mkdir sdk
+          tar --zstd -xf sdk.tar.zst -C sdk --strip-components=1
+          test -x sdk/scripts/feeds
+          test -f sdk/include/package.mk
+      - name: Checkout pinned OpenRung production source
+        run: |
+          set -euxo pipefail
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin 9240c6aa1224dc39f998dbcd45a8f7974b1973c1
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
+      - name: Apply production-preserving OpenWrt patches
+        run: |
+          set -euxo pipefail
+          python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_dns_cache.py upstream
+          cd upstream
+          python3 ../scripts/patch_openrung_dns.py
+          gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go connectcore/client/dns_cache_test.go brokerapi/relay_schema.go internal/enginepunch/enginepunch.go internal/punch/session.go internal/punch/socket_protection.go internal/punch/socket_protection_other.go internal/punch/socket_protection_test.go connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go connectcore/client/openwrt_dns_failover_test.go connectcore/engine.go
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
+      - name: Build pinned Linux amd64 client
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          set -euxo pipefail
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o ../openrung-client ./cmd/client
+          file ../openrung-client
+          test -s ../openrung-client
+      - name: Build native x86_64 IPKs
+        run: |
+          set -euxo pipefail
+          cp -a package/openrung-client sdk/package/
+          cp -a package/luci-app-openrung sdk/package/
+          sed -i 's/^PKG_VERSION:=1.2.7$/PKG_VERSION:=9.9.9.1/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
+          cd sdk
+          make defconfig
+          make package/openrung-client/compile V=s -j2
+          make package/luci-app-openrung/compile V=s -j2
+          mkdir -p ../out
+          find bin/packages -type f -name 'openrung-client_*.ipk' -exec cp -v {} ../out/ ;
+          find bin/packages -type f -name 'luci-app-openrung_*.ipk' -exec cp -v {} ../out/ ;
+          test "$(find ../out -maxdepth 1 -name 'openrung-client_*.ipk' | wc -l)" -eq 1
+          test "$(find ../out -maxdepth 1 -name 'luci-app-openrung_*.ipk' | wc -l)" -eq 1
+          cd ../out
+          mv openrung-client_*.ipk openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk
+          mv luci-app-openrung_*.ipk luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk
+          for p in *.ipk; do gzip -t "$p"; tar -tzf "$p" >/dev/null; done
+          tar -xOzf openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk ./control.tar.gz | tar -xzOf - ./control | grep -Fx 'Architecture: x86_64'
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk ./control.tar.gz | tar -xzOf - ./control | grep -Fx 'Architecture: all'
+          LOGO='./www/luci-static/resources/openrung/xiejianxian-logo.svg'
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk ./data.tar.gz | tar -tzf - | grep -Fx "$LOGO"
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk ./data.tar.gz | tar -xzOf - "$LOGO" > logo.svg
+          test -s logo.svg
+          grep -Eiq '<svg([[:space:]>])' logo.svg
+          grep -Fq '邪剑仙' logo.svg
+          sha256sum *.ipk > IPK-SHA256SUMS-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-universal-9.9.9.1-x86_64-ipk
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+  build-x86-apk:
+    name: Build OpenWrt 25.12.6 x86_64 APKv3 with logo
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file python3 zstd
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+      - name: Download and verify OpenWrt 25.12.6 APKv3 SDK
+        run: |
+          set -euxo pipefail
+          URL="https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+          SHA="1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc"
+          curl -fL --retry 3 --retry-all-errors "$URL" -o sdk.tar.zst
+          echo "$SHA  sdk.tar.zst" | sha256sum -c -
+          mkdir sdk
+          tar --zstd -xf sdk.tar.zst -C sdk --strip-components=1
+      - name: Checkout and patch pinned OpenRung production source
+        run: |
+          set -euxo pipefail
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin 9240c6aa1224dc39f998dbcd45a8f7974b1973c1
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
+          python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_dns_cache.py upstream
+          cd upstream
+          python3 ../scripts/patch_openrung_dns.py
+          gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go connectcore/client/dns_cache_test.go brokerapi/relay_schema.go internal/enginepunch/enginepunch.go internal/punch/session.go internal/punch/socket_protection.go internal/punch/socket_protection_other.go internal/punch/socket_protection_test.go connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go connectcore/client/openwrt_dns_failover_test.go connectcore/engine.go
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
+      - name: Build pinned Linux amd64 client
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          set -euxo pipefail
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o ../openrung-client ./cmd/client
+      - name: Build APKv3 packages and verify embedded logo
+        run: |
+          set -euxo pipefail
+          cp -a package/openrung-client sdk/package/
+          cp -a package/luci-app-openrung sdk/package/
+          sed -i 's/^PKG_VERSION:=1.2.7$/PKG_VERSION:=9.9.9.1/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
+          cd sdk
+          make defconfig
+          make package/openrung-client/compile V=s -j2
+          make package/luci-app-openrung/compile V=s -j2
+          mkdir -p ../out
+          find bin/packages -type f -name 'openrung-client-*.apk' -exec cp -v {} ../out/ ;
+          find bin/packages -type f -name 'luci-app-openrung-*.apk' -exec cp -v {} ../out/ ;
+          test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
+          test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
+          cd ../out
+          mv openrung-client-*.apk openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk
+          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk
+          APK_TOOL="../sdk/staging_dir/host/bin/apk"
+          test -x "$APK_TOOL"
+          "$APK_TOOL" mkndx --allow-untrusted --output validation.adb *.apk
+          "$APK_TOOL" adbdump --format json validation.adb > package-index.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          raw=json.loads(Path("package-index.json").read_text())
+          packages=raw.get("packages",raw) if isinstance(raw,dict) else raw
+          if isinstance(packages,dict): packages=list(packages.values())
+          by_name={p["name"]:p for p in packages}
+          expected={"openrung-client":("9.9.9.1-r1","x86_64"),"luci-app-openrung":("9.9.9.1-r1","noarch")}
+          for name,(version,arch) in expected.items():
+              item=by_name.get(name)
+              assert item is not None and item.get("version")==version and item.get("arch")==arch,(name,item)
+          PY
+          # APKv3 is a signed tar container; inspect its data payload, not merely its filename.
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -tzf - | grep -Fx './www/luci-static/resources/openrung/xiejianxian-logo.svg'
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -xzOf - ./www/luci-static/resources/openrung/xiejianxian-logo.svg > logo.svg
+          test -s logo.svg
+          grep -Eiq '<svg([[:space:]>])' logo.svg
+          grep -Fq '邪剑仙' logo.svg
+          sha256sum *.apk > APK-SHA256SUMS-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-universal-9.9.9.1-x86_64-apk
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-arm-release:
+    name: Publish OpenRung Universal 9.9.9.1 unified release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+    needs: [build-arm, build-x86-ipk, build-x86-apk]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download all four architecture build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: openrung-universal-9.9.9.1-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify every final package payload and checksum
+        run: |
+          set -euxo pipefail
+          cd release-assets
+          test -s openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk
+          test -s luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk
+          test -s openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk
+          test -s luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk
+          test -s openrung-client_aarch64_generic.ipk
+          test -s openrung-client_arm_cortex-a15_neon-vfpv4.ipk
+          test -s openrung-client_arm_xscale.ipk
+          test -s luci-app-openrung_all_aarch64_generic.ipk
+          test -s luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk
+          test -s luci-app-openrung_all_arm_xscale.ipk
+          (cd . && sha256sum -c IPK-SHA256SUMS-x86_64)
+          (cd . && sha256sum -c APK-SHA256SUMS-x86_64)
+          for arch in aarch64_generic arm_cortex-a15_neon-vfpv4 arm_xscale; do
+            sha256sum -c "SHA256SUMS-$arch"
           done
-          (cd release-assets && sha256sum -c SHA256SUMS)
-          grep -E 'openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk|luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk' release-assets/SHA256SUMS > release-assets/IPK-SHA256SUMS-x86_64
-          grep -E 'openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk|luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk' release-assets/SHA256SUMS > release-assets/APK-SHA256SUMS-x86_64
-          test -s release-assets/IPK-SHA256SUMS-x86_64
-          test -s release-assets/APK-SHA256SUMS-x86_64
-          (cd release-assets && sha256sum -c IPK-SHA256SUMS-x86_64 && sha256sum -c APK-SHA256SUMS-x86_64)
-          test -s release-assets/openrung-client_aarch64_generic.ipk
-          test -s release-assets/openrung-client_arm_cortex-a15_neon-vfpv4.ipk
-          test -s release-assets/openrung-client_arm_xscale.ipk
-          test -s release-assets/luci-app-openrung_all_aarch64_generic.ipk
-          test -s release-assets/luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk
-          test -s release-assets/luci-app-openrung_all_arm_xscale.ipk
-          (cd release-assets && sha256sum -c SHA256SUMS-aarch64_generic SHA256SUMS-arm_cortex-a15_neon-vfpv4 SHA256SUMS-arm_xscale)
+          LOGO='./www/luci-static/resources/openrung/xiejianxian-logo.svg'
+          for pkg in luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk luci-app-openrung_all_aarch64_generic.ipk luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk luci-app-openrung_all_arm_xscale.ipk; do
+            tar -xOzf "$pkg" ./data.tar.gz | tar -tzf - | grep -Fx "$LOGO"
+            tar -xOzf "$pkg" ./data.tar.gz | tar -xzOf - "$LOGO" > logo-check.svg
+            test -s logo-check.svg
+            grep -Eiq '<svg([[:space:]>])' logo-check.svg
+            grep -Fq '邪剑仙' logo-check.svg
+          done
+          # APKv3 package data payload must carry the same exact SVG path and content.
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -tzf - | grep -Fx "$LOGO"
+          tar -xOzf luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk ./data.tar.gz | tar -xzOf - "$LOGO" > logo-check.svg
+          test -s logo-check.svg
+          grep -Eiq '<svg([[:space:]>])' logo-check.svg
+          grep -Fq '邪剑仙' logo-check.svg
+          sha256sum *.ipk *.apk > SHA256SUMS
       - name: Publish unified x86_64 + ARM release
         env:
           GH_TOKEN: ${{ github.token }}
