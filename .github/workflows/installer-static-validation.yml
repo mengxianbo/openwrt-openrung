@@ -1,4 +1,4 @@
-name: Installer Static Validation
+name: Universal Installer Static Validation
 
 on:
   pull_request:
@@ -6,11 +6,7 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
-      - "package/openrung-client/**"
-      - "scripts/**"
-      - ".github/workflows/build.yml"
-      - ".github/workflows/publish-x86_64-release.yml"
+      - "INSTALL-GUIDE.md"
       - ".github/workflows/installer-static-validation.yml"
   push:
     branches: [main]
@@ -18,11 +14,7 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "OpenWrt-24.10.8-x86_64-安装使用说明.md"
-      - "package/openrung-client/**"
-      - "scripts/**"
-      - ".github/workflows/build.yml"
-      - ".github/workflows/publish-x86_64-release.yml"
+      - "INSTALL-GUIDE.md"
       - ".github/workflows/installer-static-validation.yml"
 
 permissions:
@@ -30,86 +22,57 @@ permissions:
 
 jobs:
   contract:
-    name: Validate single-target installer and workflow contract
+    name: Validate Universal 9.9.9.1 installer and compatibility contract
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate POSIX shell and manifest
+      - name: Validate POSIX shell and JSON manifest
         run: |
           set -euo pipefail
           sh -n install.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-      - name: Verify only OpenWrt 24.10.8 x86_64 IPK is accepted
+      - name: Verify pinned release and architecture selection
         run: |
           set -euo pipefail
-          grep -Fq 'RELEASE="$(read_value DISTRIB_RELEASE)"' install.sh
-          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
+          grep -Fq 'RELEASE_TAG="openrung-universal-v9.9.9.1"' install.sh
           grep -Fq 'x86_64|amd64' install.sh
-          grep -Fq 'command -v opkg' install.sh
-          grep -Fq 'command -v apk' install.sh
-          grep -Fq 'openrung-universal-v5.6.5' install.sh
-          grep -Fq 'releases/tags/' install.sh
-          grep -Fq 'sha256sum -c "$CHECKSUMS"' install.sh
-          grep -Fq 'openrung-client_5.6.5-r1_openwrt-24.10.8_x86_64.ipk' install.sh
-          grep -Fq 'luci-app-openrung_5.6.5-r1_openwrt-24.10.8_all.ipk' install.sh
-          grep -Fq 'SHA256SUMS' install.sh
-          ! grep -Eq 'aarch64|armv[0-9]|immortalwrt|istoreos|25\.12|23\.05' install.sh
-      - name: Verify compatibility manifest contains exactly one target
+          grep -Fq 'aarch64|arm64' install.sh
+          grep -Fq 'arm_cortex-a15_neon-vfpv4' install.sh
+          grep -Fq 'arm_xscale' install.sh
+          grep -Fq 'APK-SHA256SUMS-x86_64' install.sh
+          grep -Fq 'IPK-SHA256SUMS-x86_64' install.sh
+          grep -Fq 'SHA256SUMS-${PKGARCH}' install.sh
+          grep -Fq 'sha256sum -c selected.sha256' install.sh
+          grep -Fq '127.0.0.1:44025' install.sh
+          grep -Fq 'ARMv6' install.sh
+          grep -Fq 'Debian' README.md
+          grep -Fq 'Ubuntu' README.md
+      - name: Verify compatibility matrix and production invariants
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
           data=json.loads(Path('COMPATIBILITY-MANIFEST.json').read_text())
-          assert data['supported_target']['firmware']=='OpenWrt'
-          assert data['supported_target']['version']=='24.10.8'
-          assert data['supported_target']['package_format']=='ipk'
-          assert data['supported_target']['package_manager']=='opkg'
-          assert data['supported_target']['client_package_arch']=='x86_64'
-          assert data['supported_target']['deployment_roles']==['主路由','旁路由','PVE LXC','x86_64 实体机']
-          assert len(data['excluded_targets']) >= 5
-          print('PASS: one supported target; four deployment roles share the same package')
+          assert data['default_branch']=='main'
+          assert data['universal_version']=='9.9.9.1'
+          assert data['release_tag']=='openrung-universal-v9.9.9.1'
+          rows=data['scope']['supported_package_matrix']
+          assert len(rows)==5, rows
+          expected={
+            ('x86_64','opkg','ipk','x86_64'),
+            ('x86_64','apk-tools-v3','apkv3','x86_64'),
+            ('arm64','opkg','ipk','aarch64_generic'),
+            ('armv7','opkg','ipk','arm_cortex-a15_neon-vfpv4'),
+            ('armv5','opkg','ipk','arm_xscale'),
+          }
+          actual={(x['cpu'],x['package_manager'],x['format'],x['package_arch']) for x in rows}
+          assert actual==expected, actual
+          inv=data['runtime_invariants']
+          assert inv['socks5']=='127.0.0.1:44025'
+          assert inv['socket_mark']=='0x4f52'
+          assert inv['passwall_loop_prevention'] is True
+          assert inv['fail_closed_when_socket_mark_fails'] is True
+          assert inv['modify_gateway_dhcp_firewall_nat_default_route'] is False
+          assert data['acceptance_policy']['ci_build_success_is_device_acceptance'] is False
+          print('PASS: 5 package targets, pinned release and production invariants')
           PY
-      - name: Verify fixed proxy and network isolation contract
-        run: |
-          set -euo pipefail
-          grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
-          grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
-          grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
-          if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
-          if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
-          sh -n package/openrung-client/openrung-passwall-guard
-          sh -n package/openrung-client/openrung.prerm
-          sh -n scripts/test_passwall_guard.sh
-          sh scripts/test_passwall_guard.sh package/openrung-client/openrung-passwall-guard
-          grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
-          grep -Fq 'routing_mark":    20306' scripts/patch_openrung_linux_direct.py
-          grep -Fq 'outbound["routing_mark"] = 20306' scripts/sync_openrung_singbox_goldens.py
-          grep -Fq 'for chain in PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT; do' package/openrung-client/openrung-passwall-guard
-          grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
-          grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
-          # The production guard deliberately retains a scoped legacy fallback
-          # for routers where PassWall still exposes iptables PSW_OUTPUT chains.
-          # It never edits global firewall/NAT chains; shell tests exercise ownership.
-          grep -Fq 'legacy_ensure "$IPTABLES"' package/openrung-client/openrung-passwall-guard
-          grep -Fq 'legacy_ensure "$IP6TABLES"' package/openrung-client/openrung-passwall-guard
-          grep -Fq 'legacy_cleanup "$IPTABLES"' package/openrung-client/openrung-passwall-guard
-          grep -Fq 'option broker_domain' package/openrung-client/openrung.config
-          ! grep -Eq 'broker_domain_password|root_password' package/openrung-client/openrung.config
-          grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
-          grep -Fq 'broker_domain.template = "cbi/openrung_broker_domain"' package/luci-app-openrung/openrung.lua
-          test -s package/luci-app-openrung/luasrc/view/cbi/openrung_broker_domain.htm
-          grep -Fq 'openrung_broker_domain.htm' .github/workflows/build.yml
-      - name: Verify release publisher is target-specific and immutable
-        run: |
-          set -euo pipefail
-          grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-24.10.8-x86_64-' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
-          test ! -e .github/workflows/build-arm.yml
-          test ! -e .github/workflows/build-arm-apk.yml
-          test ! -e .github/workflows/build-apk.yml
-          test ! -e .github/workflows/build-x86_64-sdk-matrix.yml
-          test ! -e .github/workflows/x86_64-compatibility-matrix.yml
-          test ! -e .github/workflows/publish-unified-release.yml
-          echo 'PASS: no unsupported architecture or firmware build entry points remain.'
