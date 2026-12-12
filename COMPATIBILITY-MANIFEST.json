@@ -4,13 +4,17 @@
   "repository": "mengxianbo/openwrt-openrung",
   "baseline_release": "openrung-openwrt-24.10.8-x86_64-v1.2.7+766",
   "baseline_commit": "24670e7f98d880b7e580b21d2c9f246e67b0213f",
-  "universal_version": "9.9.9",
-  "release_tag": "openrung-universal-v9.9.9",
-  "status": "development-not-released",
+  "universal_version": "9.9.9.1",
+  "release_tag": "openrung-universal-v9.9.9.1",
+  "status": "unified-release-build-pending",
   "scope": {
     "cpu_architectures": [
       "x86_64",
-      "amd64"
+      "amd64",
+      "aarch64",
+      "arm64",
+      "armv7",
+      "armv5"
     ],
     "package_managers": [
       "opkg",
@@ -25,32 +29,51 @@
       "Debian",
       "Ubuntu",
       "generic Linux",
-      "ARM",
-      "ARM64",
-      "ARMv7"
+      "ARMv6",
+      "Big-endian ARM",
+      "ARM APKv3"
     ],
-    "version_policy": "No hard-coded OpenWrt release-version allowlist. Target official OpenWrt x86/64 on x86_64/amd64 hardware only; detect package manager and architecture at runtime. No VM/LXC-specific integration or support claim. Runtime support remains gated by package ABI/dependency checks and physical x86_64 device acceptance.",
+    "version_policy": "One-command installer detects CPU architecture and native package manager. x86_64 supports opkg/IPK and apk-tools-v3/APKv3; ARM64, ARMv7 and ARMv5 support matching opkg/IPK package architectures only. Unknown/mismatched ABIs are refused.",
     "package_families": {
-      "opkg_ipk": "one x86_64 family artifact, subject to ABI/dependency tests",
-      "apk_tools_v3": "one x86_64 family artifact, subject to APK ABI/dependency tests"
+      "x86_64": "opkg/IPK and apk-tools-v3/APKv3",
+      "arm64": "aarch64_generic IPK",
+      "armv7": "arm_cortex-a15_neon-vfpv4 IPK",
+      "armv5": "arm_xscale IPK"
     }
   },
   "target_matrix": [
     {
       "firmware": "Official OpenWrt x86/64",
-      "versions": "not version-pinned; detected at runtime",
       "package_manager": "opkg",
       "package_format": "ipk",
-      "asset_family": "openwrt-opkg",
-      "status": "package-build-complete; physical-x86_64-device-runtime-acceptance-pending"
+      "status": "previous 9.9.9 assets reused; checksum verified"
     },
     {
       "firmware": "Official OpenWrt x86/64",
-      "versions": "not version-pinned; detected at runtime",
       "package_manager": "apk-tools-v3",
       "package_format": "apkv3",
-      "asset_family": "openwrt-apkv3",
-      "status": "package-build-complete; physical-x86_64-device-runtime-acceptance-pending"
+      "status": "previous 9.9.9 assets reused; checksum verified"
+    },
+    {
+      "firmware": "Official OpenWrt ARM64",
+      "package_manager": "opkg",
+      "package_format": "ipk",
+      "asset_family": "aarch64_generic",
+      "status": "CI package build passed; runtime acceptance pending"
+    },
+    {
+      "firmware": "Official OpenWrt ARMv7",
+      "package_manager": "opkg",
+      "package_format": "ipk",
+      "asset_family": "arm_cortex-a15_neon-vfpv4",
+      "status": "CI package build passed; runtime acceptance pending"
+    },
+    {
+      "firmware": "Official OpenWrt ARMv5",
+      "package_manager": "opkg",
+      "package_format": "ipk",
+      "asset_family": "arm_xscale",
+      "status": "CI package build passed; runtime acceptance pending"
     }
   ],
   "third_party_firmware": {
@@ -69,21 +92,24 @@
     "change_luci_layout": false
   },
   "package_assets": {
-    "version": "9.9.9-r1",
-    "opkg_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
-    "opkg_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
-    "opkg_checksums": "IPK-SHA256SUMS-x86_64",
-    "apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
-    "apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
-    "apk_checksums": "APK-SHA256SUMS-x86_64"
+    "x86_64_ipk_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
+    "x86_64_ipk_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
+    "x86_64_apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
+    "x86_64_apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
+    "arm64_client": "openrung-client_aarch64_generic.ipk",
+    "arm64_luci": "luci-app-openrung_all_aarch64_generic.ipk",
+    "armv7_client": "openrung-client_arm_cortex-a15_neon-vfpv4.ipk",
+    "armv7_luci": "luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk",
+    "armv5_client": "openrung-client_arm_xscale.ipk",
+    "armv5_luci": "luci-app-openrung_all_arm_xscale.ipk"
   },
   "release_policy": [
-    "Do not use a hard-coded OpenWrt release-version allowlist in the installer.",
-    "Detect official OpenWrt x86/64 and choose native package manager by capability: opkg/IPK or apk-tools-v3/APKv3.",
-    "Build one x86_64 artifact family per package ecosystem; never rename or cross-install IPK and APKv3.",
-    "A new OpenWrt release is not automatically declared compatible merely because the installer recognizes its package manager; verify package ABI, dependencies and runtime behavior.",
-    "Never modify user gateway, DHCP, firewall, NAT, default route, DNS behavior or production proxy isolation.",
-    "This release scope is x86_64 OpenWrt hardware only; VM and LXC integration/runtime acceptance are explicitly out of scope."
+    "One 9.9.9.1 release contains x86_64 and ARM package assets.",
+    "Use the same one-command installer for all supported architectures.",
+    "Detect CPU architecture and native package manager; verify exact opkg architecture and SHA256 before installation.",
+    "x86_64 supports IPK and APKv3; ARM64/ARMv7/ARMv5 support IPK only.",
+    "Do not claim ARMv6 or big-endian ARM support until independently built and tested.",
+    "Do not modify user gateway, DHCP, firewall, NAT, default route, DNS behavior or production proxy isolation."
   ],
   "acceptance_policy": {
     "required_environment_classes": [
