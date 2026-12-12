@@ -83,8 +83,9 @@ jobs:
 
       - name: Boot the official OpenWrt VM and provision temporary test access
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           VM_TEST_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$VM_TEST_PASSWORD"
           echo "VM_TEST_PASSWORD=$VM_TEST_PASSWORD" >> "$GITHUB_ENV"
           qemu-system-x86_64 \
             -machine pc,accel=tcg \
@@ -103,13 +104,13 @@ jobs:
             -re {Please press Enter to activate this console\.} { send "\r"; exp_continue }
             -re "login:" { send "root\r"; exp_continue }
             -re "Password:" { send "\r"; exp_continue }
-            -re {root@OpenWrt:.*#} {
+            -re {root@.*:~#} {
               send "passwd\r"
               expect "New password:"
               send "$env(VM_TEST_PASSWORD)\r"
               expect "Retype password:"
               send "$env(VM_TEST_PASSWORD)\r"
-              expect -re {root@OpenWrt:.*#}
+              expect -re {root@.*:~#}
               send "uci set network.lan.device='eth0'; uci set network.lan.proto='static'; uci set network.lan.ipaddr='10.0.2.15'; uci set network.lan.netmask='255.255.255.0'; uci set network.lan.gateway='10.0.2.2'; uci -q delete network.lan.dns; uci add_list network.lan.dns='10.0.2.3'; uci commit network; /etc/init.d/network restart; /etc/init.d/dropbear restart\r"
               after 15000
               send "exit\r"
@@ -122,7 +123,7 @@ jobs:
 
       - name: Wait for SSH and copy native packages into the running OpenWrt VM
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           for i in $(seq 1 90); do
             if sshpass -p "$VM_TEST_PASSWORD" ssh -p 2222 \
               -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
@@ -148,8 +149,6 @@ jobs:
           if [ "$MANAGER" = opkg ]; then
             CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk
             LUCI=/tmp/luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk
-            INSTALL="opkg install"
-            REMOVE="opkg remove luci-app-openrung openrung-client"
             remote "opkg install '$CLIENT' '$LUCI'"
           else
             CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
@@ -194,7 +193,6 @@ jobs:
           mkdir -p evidence
           [ ! -f /tmp/board.json ] || cp /tmp/board.json evidence/system-board.json
           [ ! -f /tmp/openwrt-qemu.pid ] || ps -p "$(cat /tmp/openwrt-qemu.pid)" -o pid,args > evidence/qemu-process.txt || true
-          [ ! -S /tmp/openwrt-serial.sock ] || true
           echo "firmware=${{ matrix.version }}" > evidence/target.txt
           echo "package_manager=${{ matrix.manager }}" >> evidence/target.txt
           echo "official_image_sha256=${{ matrix.image_sha256 }}" >> evidence/target.txt
