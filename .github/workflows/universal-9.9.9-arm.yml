@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - universal/9.9.9-arm-adaptation
+      - fix/universal-9.9.9.1-all-arch-logo-verified
     paths:
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/build_universal_arm_sdk_999.sh"
