@@ -1,0 +1,127 @@
+name: Publish OpenRung Universal 9.9.9 x86_64 Official Release
+
+on:
+  push:
+    branches:
+      - universal/9.9.9-clean-start
+    paths:
+      - .github/workflows/publish-universal-9.9.9.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: openrung-universal-v9.9.9-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify the three successful acceptance workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: 1b5b6b4747d860b5dcdbe7f0b92e4bc586137bc9
+          IPK_RUN_ID: "48926946247"
+          APK_RUN_ID: "48926946230"
+          INSTALLER_RUN_ID: "48926946573"
+        run: |
+          set -euo pipefail
+          for spec in \
+            "48926946247|OpenRung Universal x86_64 generic opkg/IPK family" \
+            "48926946230|OpenRung Universal generic x86_64 APKv3 family" \
+            "48926946573|Test OpenRung Universal installer"; do
+            IFS='|' read -r run_id expected_name <<< "$spec"
+            gh api "repos/$REPOSITORY/actions/runs/$run_id" > "run-$run_id.json"
+            python3 - "$run_id" "$expected_name" "$SOURCE_SHA" <<'PY'
+          import json, sys
+          from pathlib import Path
+          run_id, expected_name, source_sha = sys.argv[1:]
+          run = json.loads(Path(f"run-{run_id}.json").read_text())
+          checks = {
+              "name": run.get("name") == expected_name,
+              "branch": run.get("head_branch") == "universal/9.9.9-clean-start",
+              "commit": run.get("head_sha") == source_sha,
+              "completed": run.get("status") == "completed",
+              "success": run.get("conclusion") == "success",
+          }
+          failed = [key for key, ok in checks.items() if not ok]
+          if failed:
+              raise SystemExit(f"Run {run_id} failed release gate: {failed}; actual={run}")
+          print(f"PASS: {expected_name} ({run_id})")
+          PY
+          done
+
+      - name: Download exact IPK and APKv3 build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/ipk dist/apkv3
+          gh run download 48926946247 --repo "$GITHUB_REPOSITORY" \
+            --name openrung-universal-9.9.9-opkg-x86_64 --dir dist/ipk
+          gh run download 48926946230 --repo "$GITHUB_REPOSITORY" \
+            --name openrung-universal-9.9.9-apkv3-x86_64 --dir dist/apkv3
+
+      - name: Verify package payloads and checksums
+        run: |
+          set -euo pipefail
+          test "$(find dist/ipk -maxdepth 1 -type f -name '*.ipk' | wc -l)" -ge 2
+          test "$(find dist/apkv3 -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 2
+          test -s dist/ipk/IPK-SHA256SUMS
+          test -s dist/apkv3/APK-SHA256SUMS-x86_64
+          (cd dist/ipk && sha256sum -c IPK-SHA256SUMS)
+          (cd dist/apkv3 && sha256sum -c APK-SHA256SUMS-x86_64)
+          find dist/ipk -maxdepth 1 -type f -name '*.ipk' -exec cp {} dist/ \;
+          find dist/apkv3 -maxdepth 1 -type f -name '*.apk' -exec cp {} dist/ \;
+          cp dist/ipk/IPK-SHA256SUMS dist/
+          cp dist/apkv3/APK-SHA256SUMS-x86_64 dist/
+          test "$(find dist -maxdepth 1 -type f -name '*.ipk' | wc -l)" -ge 2
+          test "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 2
+          (cd dist && sha256sum -c IPK-SHA256SUMS)
+          (cd dist && sha256sum -c APK-SHA256SUMS-x86_64)
+
+      - name: Refuse to overwrite an existing official tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="openrung-universal-v9.9.9"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing release $TAG" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing tag $TAG" >&2
+            exit 1
+          fi
+
+      - name: Publish official OpenRung Universal 9.9.9 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create openrung-universal-v9.9.9 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 1b5b6b4747d860b5dcdbe7f0b92e4bc586137bc9 \
+            --title "OpenRung Universal 9.9.9 — OpenWrt x86_64" \
+            --notes "## OpenRung Universal 9.9.9
+
+          Official release for physical x86_64 OpenWrt devices.
+
+          - Supports x86_64/amd64 OpenWrt package ecosystems: opkg/IPK and apk/APKv3.
+          - Includes the one-command online installer.
+          - Based on the OpenRung 1.2.7+766 production logic.
+          - VM/LXC, Debian, Ubuntu and ARM are not included in this release.
+          - Physical-device acceptance is confirmed by the project maintainer.
+          - SHA256 manifests are attached for package verification.
+
+          Install command:
+
+          `sh -c "$(wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9/install.sh)"`
+
+          This release workflow verified successful IPK build, APKv3 build, installer tests, matching source commit and package checksums." \
+            dist/*.ipk dist/*.apk dist/IPK-SHA256SUMS dist/APK-SHA256SUMS-x86_64
