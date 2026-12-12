@@ -25,7 +25,7 @@ define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
 	$(CP) ./controller.lua ./openrung.lua $(PKG_BUILD_DIR)/
 	$(CP) ./luasrc/view/cbi/openrung_broker_domain.htm $(PKG_BUILD_DIR)/openrung_broker_domain.htm
-	$(CP) $(TOPDIR)/assets/xiejianxian-logo.svg $(PKG_BUILD_DIR)/xiejianxian-logo.svg
+	$(CP) ./files/xiejianxian-logo.svg $(PKG_BUILD_DIR)/xiejianxian-logo.svg
 	$(CP) ../openrung-client/files/LICENSE $(PKG_BUILD_DIR)/LICENSE
 endef
 
