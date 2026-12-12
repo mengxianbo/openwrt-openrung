@@ -111,8 +111,10 @@ jobs:
               expect "Retype password:"
               send "$env(VM_TEST_PASSWORD)\r"
               expect -re {root@.*:~#}
-              send "ip link set eth0 up; ip addr flush dev eth0; ip addr add 10.0.2.15/24 dev eth0; ip route replace default via 10.0.2.2; /etc/init.d/dropbear restart\r"
-              after 15000
+              send "i=0; while [ \$i -lt 45 ]; do ip link show br-lan >/dev/null 2>&1 && break; sleep 1; i=\$((i+1)); done; ip link show br-lan; ip link set br-lan up; ip addr flush dev br-lan; ip addr add 10.0.2.15/24 dev br-lan; ip route replace default via 10.0.2.2; /etc/init.d/dropbear restart\r"
+              expect -re {root@.*:~#}
+              send "ip -4 addr show br-lan; ip route; /etc/init.d/dropbear status\r"
+              expect -re {root@.*:~#}
               send "exit\r"
             }
             timeout { puts stderr "OpenWrt serial console did not reach a root shell"; exit 1 }
