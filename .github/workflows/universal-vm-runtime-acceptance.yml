@@ -119,7 +119,7 @@ jobs:
           }
           expect eof
           EOF
-          expect /tmp/provision.expect
+          VM_TEST_PASSWORD="$VM_TEST_PASSWORD" expect /tmp/provision.expect
 
       - name: Wait for SSH and copy native packages into the running OpenWrt VM
         run: |
