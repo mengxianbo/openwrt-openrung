@@ -143,6 +143,13 @@ jobs:
           ip -4 -o addr show dev "$IFACE" | grep -Fq '10.0.2.15/'
           /etc/init.d/dropbear restart
           /etc/init.d/dropbear status
+          # Persist DHCP on the detected LAN device inside this disposable VM only,
+          # so SSH remains reachable after the reboot/autostart acceptance check.
+          if uci -q get network.lan >/dev/null 2>&1; then
+            uci set network.lan.device="$IFACE"
+            uci set network.lan.proto='dhcp'
+            uci commit network
+          fi
           }
               send -- "\r"
               expect -re {root@.*:~#}
