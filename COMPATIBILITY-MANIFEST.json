@@ -29,7 +29,7 @@
       "ARM64",
       "ARMv7"
     ],
-    "version_policy": "Target official OpenWrt x86/64 on x86_64/amd64 hardware only. Detect package manager and architecture at runtime. No VM/LXC-specific integration or support claim. Runtime support remains gated by package ABI/dependency checks and physical x86_64 device acceptance.",
+    "version_policy": "No hard-coded OpenWrt release-version allowlist. Target official OpenWrt x86/64 on x86_64/amd64 hardware only; detect package manager and architecture at runtime. No VM/LXC-specific integration or support claim. Runtime support remains gated by package ABI/dependency checks and physical x86_64 device acceptance.",
     "package_families": {
       "opkg_ipk": "one x86_64 family artifact, subject to ABI/dependency tests",
       "apk_tools_v3": "one x86_64 family artifact, subject to APK ABI/dependency tests"
