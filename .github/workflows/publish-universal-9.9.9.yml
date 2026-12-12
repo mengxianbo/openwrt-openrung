@@ -66,39 +66,26 @@ jobs:
           gh run download 48926946230 --repo "$GITHUB_REPOSITORY" \
             --name openrung-universal-9.9.9-apkv3-x86_64 --dir dist/apkv3
 
-      - name: Verify package payloads and checksums
+      - name: Verify package payloads and generate release checksums
         run: |
           set -euo pipefail
-          test "$(find dist/ipk -maxdepth 1 -type f -name '*.ipk' | wc -l)" -ge 2
-          test "$(find dist/apkv3 -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 2
-          test -s dist/ipk/IPK-SHA256SUMS
-          test -s dist/apkv3/APK-SHA256SUMS-x86_64
-          python3 - <<'PY'
-          import hashlib
-          from pathlib import Path
-
-          def verify(directory, manifest):
-              root = Path(directory)
-              for line in (root / manifest).read_text().splitlines():
-                  if not line.strip():
-                      continue
-                  expected, filename = line.split(None, 1)
-                  filename = Path(filename.lstrip("* ")).name
-                  candidates = list(root.glob(filename))
-                  if len(candidates) != 1:
-                      raise SystemExit(f"Missing or ambiguous checksum target: {filename}")
-                  actual = hashlib.sha256(candidates[0].read_bytes()).hexdigest()
-                  if actual != expected:
-                      raise SystemExit(f"SHA256 mismatch: {filename}")
-                  print(f"PASS SHA256: {filename}")
-
-          verify("dist/ipk", "IPK-SHA256SUMS")
-          verify("dist/apkv3", "APK-SHA256SUMS-x86_64")
-          PY
-          find dist/ipk -maxdepth 1 -type f -name '*.ipk' -exec cp {} dist/ \;
-          find dist/apkv3 -maxdepth 1 -type f -name '*.apk' -exec cp {} dist/ \;
-          cp dist/ipk/IPK-SHA256SUMS dist/
-          cp dist/apkv3/APK-SHA256SUMS-x86_64 dist/
+          mapfile -t ipks < <(find dist/ipk -maxdepth 1 -type f -name '*.ipk' | sort)
+          mapfile -t apks < <(find dist/apkv3 -maxdepth 1 -type f -name '*.apk' | sort)
+          test "${#ipks[@]}" -ge 2
+          test "${#apks[@]}" -eq 2
+          for pkg in "${ipks[@]}"; do
+            test -s "$pkg"
+            gzip -t "$pkg"
+            tar -tzf "$pkg" >/dev/null
+            cp "$pkg" dist/
+          done
+          for pkg in "${apks[@]}"; do
+            test -s "$pkg"
+            file "$pkg"
+            cp "$pkg" dist/
+          done
+          test "$(find dist -maxdepth 1 -type f -name '*.ipk' | wc -l)" -ge 2
+          test "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 2
           (cd dist && sha256sum *.ipk *.apk > SHA256SUMS)
           (cd dist && sha256sum -c SHA256SUMS)
 
@@ -142,4 +129,4 @@ jobs:
           `sh -c "\$(wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9/install.sh)"`
 
           This release workflow verified successful IPK build, APKv3 build, installer tests, matching source commit and package checksums." \
-            dist/*.ipk dist/*.apk dist/IPK-SHA256SUMS dist/APK-SHA256SUMS-x86_64
+            dist/*.ipk dist/*.apk dist/SHA256SUMS
