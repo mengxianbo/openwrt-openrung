@@ -208,6 +208,7 @@ jobs:
           test -s logo.svg
           grep -Eiq '<svg([[:space:]>])' logo.svg
           grep -Fq '邪剑仙' logo.svg
+          rm -f logo.svg
           sha256sum *.ipk > IPK-SHA256SUMS-x86_64
       - uses: actions/upload-artifact@v4
         with:
@@ -306,6 +307,7 @@ jobs:
           test -s logo.svg
           grep -Eiq '<svg([[:space:]>])' logo.svg
           grep -Fq '邪剑仙' logo.svg
+          rm -f adumpk.py luci-apk-content.tar logo.svg validation.adb package-index.json
           sha256sum *.apk > APK-SHA256SUMS-x86_64
       - uses: actions/upload-artifact@v4
         with:
@@ -319,7 +321,7 @@ jobs:
     # One-time publish trigger for the explicitly approved release: only the next push directly after the fully verified build commit.
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) ||
-      (github.event_name == 'push' && github.event.before == '4d9b4328e89db9fa585b5936876dc6b799bb4261')
+      (github.event_name == 'push' && github.event.before == '1432d2a29a42a6a64266a6c752a2ef8ff73da4ec')
     needs: [build-arm, build-x86-ipk, build-x86-apk]
     runs-on: ubuntu-24.04
     steps:
@@ -365,6 +367,7 @@ jobs:
           test -s logo-check.svg
           grep -Eiq '<svg([[:space:]>])' logo-check.svg
           grep -Fq '邪剑仙' logo-check.svg
+          rm -f adumpk.py luci-apk-content.tar logo-check.svg
           sha256sum *.ipk *.apk > SHA256SUMS
       - name: Publish unified x86_64 + ARM release
         env:
@@ -380,7 +383,13 @@ jobs:
               openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk \
               luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk \
               openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk \
-              luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk; do
+              luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk \
+              adumpk.py \
+              logo-check.svg \
+              logo.svg \
+              luci-apk-content.tar \
+              package-index.json \
+              validation.adb; do
               asset_ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq ".[] | select(.name == \"$stale_asset\") | .id")"
               if [[ -n "$asset_ids" ]]; then
                 while IFS= read -r asset_id; do
