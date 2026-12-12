@@ -110,7 +110,8 @@ jobs:
             }
             timeout { puts stderr "OpenWrt serial console did not reach a login shell"; exit 1 }
           }
-          expect eof
+          close
+          wait
           EOF
           expect /tmp/provision.expect
 
