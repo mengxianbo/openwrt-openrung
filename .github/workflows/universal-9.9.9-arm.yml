@@ -134,17 +134,17 @@ jobs:
           test -s release-assets/luci-app-openrung_all_arm_xscale.ipk
           cat release-assets/SHA256SUMS-*
           (cd release-assets && sha256sum -c SHA256SUMS-*)
-      - name: Publish separate ARM release
+      - name: Publish unified x86_64 + ARM release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
-          gh release create openrung-universal-v9.9.9.1-arm release-assets/* \
+          gh release create openrung-universal-v9.9.9.1 release-assets/* \
             --target "${GITHUB_SHA}" \
             --title "OpenRung Universal 9.9.9.1 — OpenWrt x86_64 + ARM" \
-            --notes "## OpenRung Universal 9.9.9.1 — OpenWrt ARM
+            --notes "## OpenRung Universal 9.9.9.1 — Unified OpenWrt x86_64 + ARM
 
-          Separate ARM release. The existing x86_64 release openrung-universal-v9.9.9 is unchanged.
+          One unified release and one installer. The previous 9.9.9 release remains available and unchanged.
 
           - x86_64 — OpenWrt IPK and APKv3 (existing verified package assets)\n          - ARM64 / aarch64_generic — OpenWrt IPK
           - ARMv7 / arm_cortex-a15_neon-vfpv4 — OpenWrt IPK
