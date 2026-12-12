@@ -140,6 +140,11 @@ jobs:
             curl -fL --retry 3 "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-universal-v9.9.9/$asset" -o "release-assets/$asset"
           done
           (cd release-assets && sha256sum -c SHA256SUMS)
+          grep -E 'openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk|luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk' release-assets/SHA256SUMS > release-assets/IPK-SHA256SUMS-x86_64
+          grep -E 'openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk|luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk' release-assets/SHA256SUMS > release-assets/APK-SHA256SUMS-x86_64
+          test -s release-assets/IPK-SHA256SUMS-x86_64
+          test -s release-assets/APK-SHA256SUMS-x86_64
+          (cd release-assets && sha256sum -c IPK-SHA256SUMS-x86_64 && sha256sum -c APK-SHA256SUMS-x86_64)
           test -s release-assets/openrung-client_aarch64_generic.ipk
           test -s release-assets/openrung-client_arm_cortex-a15_neon-vfpv4.ipk
           test -s release-assets/openrung-client_arm_xscale.ipk
