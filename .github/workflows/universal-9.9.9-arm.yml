@@ -53,6 +53,8 @@ jobs:
             package_arch: "arm_xscale"
     steps:
       - uses: actions/checkout@v4
+      - name: Validate unified installer contract
+        run: sh scripts/test_universal_installer_contract.sh
       - name: Install build dependencies
         run: |
           sudo apt-get update
