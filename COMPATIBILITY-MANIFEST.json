@@ -29,7 +29,7 @@
       "ARM64",
       "ARMv7"
     ],
-    "version_policy": "No hard-coded OpenWrt release-version allowlist. Detect official OpenWrt x86/64 and package manager/architecture at runtime. Runtime support is gated by package ABI compatibility and VM+physical-device acceptance.",
+    "version_policy": "Target official OpenWrt x86/64 on x86_64/amd64 hardware only. Detect package manager and architecture at runtime. No VM/LXC-specific integration or support claim. Runtime support remains gated by package ABI/dependency checks and physical x86_64 device acceptance.",
     "package_families": {
       "opkg_ipk": "one x86_64 family artifact, subject to ABI/dependency tests",
       "apk_tools_v3": "one x86_64 family artifact, subject to APK ABI/dependency tests"
@@ -42,7 +42,7 @@
       "package_manager": "opkg",
       "package_format": "ipk",
       "asset_family": "openwrt-opkg",
-      "status": "family-build-and-cross-version-runtime-validation-pending"
+      "status": "package-build-complete; physical-x86_64-device-runtime-acceptance-pending"
     },
     {
       "firmware": "Official OpenWrt x86/64",
@@ -50,7 +50,7 @@
       "package_manager": "apk-tools-v3",
       "package_format": "apkv3",
       "asset_family": "openwrt-apkv3",
-      "status": "family-build-and-cross-version-runtime-validation-pending"
+      "status": "package-build-complete; physical-x86_64-device-runtime-acceptance-pending"
     }
   ],
   "third_party_firmware": {
@@ -82,28 +82,14 @@
     "Detect official OpenWrt x86/64 and choose native package manager by capability: opkg/IPK or apk-tools-v3/APKv3.",
     "Build one x86_64 artifact family per package ecosystem; never rename or cross-install IPK and APKv3.",
     "A new OpenWrt release is not automatically declared compatible merely because the installer recognizes its package manager; verify package ABI, dependencies and runtime behavior.",
-    "Every supported release line and package ecosystem must pass complete VM and physical x86_64 acceptance before support is declared.",
-    "Never modify user gateway, DHCP, firewall, NAT, default route, DNS behavior or production proxy isolation."
+    "Never modify user gateway, DHCP, firewall, NAT, default route, DNS behavior or production proxy isolation.",
+    "This release scope is x86_64 OpenWrt hardware only; VM and LXC integration/runtime acceptance are explicitly out of scope."
   ],
   "acceptance_policy": {
     "required_environment_classes": [
-      "x86_64 virtual machine",
-      "physical x86_64 hardware"
+      "physical x86_64 OpenWrt hardware"
     ],
-    "per_target_requirement": "Each exact firmware/version/architecture/package-manager target must pass the complete acceptance suite in both a virtual machine and at least one physical x86_64 device before it is marked supported.",
-    "virtual_machine_tests": [
-      "clean install",
-      "in-place upgrade",
-      "uninstall",
-      "reinstall",
-      "cold boot and reboot",
-      "procd service startup",
-      "SOCKS5 listener and real proxy request",
-      "IPv4 and IPv6 connectivity",
-      "TCP and UDP SO_MARK validation",
-      "PassWall loop-prevention regression",
-      "configuration preservation"
-    ],
+    "per_target_requirement": "Each exact firmware/version/architecture/package-manager target must pass the complete acceptance suite on physical x86_64 OpenWrt hardware before it is marked supported.",
     "physical_hardware_tests": [
       "clean install",
       "in-place upgrade",
@@ -132,12 +118,8 @@
       "firmware": "Official OpenWrt 24.10.8 x86_64",
       "production_baseline": "OpenRung 1.2.7+766",
       "production_baseline_status": "user-confirmed-accepted",
-      "universal_9_9_9_installer_status": "pending-new-installer-on-device-acceptance",
+      "universal_9_9_9_installer_status": "pending-new-installer-on-physical-device-acceptance",
       "note": "The confirmed production baseline does not constitute acceptance of the 9.9.9 installer."
-    },
-    "virtual_x86_64": {
-      "24.10.8_opkg": "pending-vm-harness-repair-and-full-runtime-suite",
-      "25.12.6_apkv3": "pending-vm-harness-repair-and-full-runtime-suite"
     }
   }
 }
