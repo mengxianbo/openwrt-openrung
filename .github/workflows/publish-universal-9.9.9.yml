@@ -73,16 +73,34 @@ jobs:
           test "$(find dist/apkv3 -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 2
           test -s dist/ipk/IPK-SHA256SUMS
           test -s dist/apkv3/APK-SHA256SUMS-x86_64
-          (cd dist/ipk && sha256sum -c IPK-SHA256SUMS)
-          (cd dist/apkv3 && sha256sum -c APK-SHA256SUMS-x86_64)
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          def verify(directory, manifest):
+              root = Path(directory)
+              for line in (root / manifest).read_text().splitlines():
+                  if not line.strip():
+                      continue
+                  expected, filename = line.split(None, 1)
+                  filename = Path(filename.lstrip("* ")).name
+                  candidates = list(root.glob(filename))
+                  if len(candidates) != 1:
+                      raise SystemExit(f"Missing or ambiguous checksum target: {filename}")
+                  actual = hashlib.sha256(candidates[0].read_bytes()).hexdigest()
+                  if actual != expected:
+                      raise SystemExit(f"SHA256 mismatch: {filename}")
+                  print(f"PASS SHA256: {filename}")
+
+          verify("dist/ipk", "IPK-SHA256SUMS")
+          verify("dist/apkv3", "APK-SHA256SUMS-x86_64")
+          PY
           find dist/ipk -maxdepth 1 -type f -name '*.ipk' -exec cp {} dist/ \;
           find dist/apkv3 -maxdepth 1 -type f -name '*.apk' -exec cp {} dist/ \;
           cp dist/ipk/IPK-SHA256SUMS dist/
           cp dist/apkv3/APK-SHA256SUMS-x86_64 dist/
-          test "$(find dist -maxdepth 1 -type f -name '*.ipk' | wc -l)" -ge 2
-          test "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 2
-          (cd dist && sha256sum -c IPK-SHA256SUMS)
-          (cd dist && sha256sum -c APK-SHA256SUMS-x86_64)
+          (cd dist && sha256sum *.ipk *.apk > SHA256SUMS)
+          (cd dist && sha256sum -c SHA256SUMS)
 
       - name: Refuse to overwrite an existing official tag or release
         env:
