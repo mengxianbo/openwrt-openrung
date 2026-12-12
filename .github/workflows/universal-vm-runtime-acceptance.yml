@@ -137,48 +137,50 @@ jobs:
           MANAGER: ${{ matrix.manager }}
         run: |
           set -euxo pipefail
-          SSH="sshpass -p 'OpenRung-VM-Only-2026!' ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1"
+          remote() {
+            sshpass -p 'OpenRung-VM-Only-2026!' ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 "$1"
+          }
           if [ "$MANAGER" = opkg ]; then
             CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk
             LUCI=/tmp/luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk
             INSTALL="opkg install"
             REMOVE="opkg remove luci-app-openrung openrung-client"
-            $SSH "opkg install '$CLIENT' '$LUCI'"
+            remote "opkg install '$CLIENT' '$LUCI'"
           else
             CLIENT=/tmp/openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
             LUCI=/tmp/luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
-            $SSH "apk add --allow-untrusted '$CLIENT' '$LUCI'"
+            remote "apk add --allow-untrusted '$CLIENT' '$LUCI'"
           fi
-          $SSH "test -x /etc/init.d/openrung && test -x /usr/libexec/openrung-client.bin && test -f /etc/config/openrung"
-          $SSH "uci set openrung.main.mode='proxy'; uci set openrung.main.dns_primary='9.9.9.9'; uci commit openrung"
+          remote "test -x /etc/init.d/openrung && test -x /usr/libexec/openrung-client.bin && test -f /etc/config/openrung"
+          remote "uci set openrung.main.mode='proxy'; uci set openrung.main.dns_primary='9.9.9.9'; uci commit openrung"
           if [ "$MANAGER" = opkg ]; then
-            $SSH "opkg install --force-reinstall '$CLIENT' '$LUCI'"
+            remote "opkg install --force-reinstall '$CLIENT' '$LUCI'"
           else
-            $SSH "apk fix --allow-untrusted openrung-client luci-app-openrung"
+            remote "apk fix --allow-untrusted openrung-client luci-app-openrung"
           fi
-          $SSH "test "$(uci -q get openrung.main.mode)" = proxy && test "$(uci -q get openrung.main.dns_primary)" = 9.9.9.9"
-          $SSH "/etc/init.d/openrung enable; /etc/init.d/openrung restart; sleep 20; /etc/init.d/openrung status"
-          $SSH "grep -q '0100007F:ABF9' /proc/net/tcp"
-          $SSH "test "$(uci -q get openrung.main.mode)" = proxy"
+          remote "uci -q get openrung.main.mode | grep -qx proxy && uci -q get openrung.main.dns_primary | grep -qx 9.9.9.9"
+          remote "/etc/init.d/openrung enable; /etc/init.d/openrung restart; sleep 20; /etc/init.d/openrung status"
+          remote "grep -q '0100007F:ABF9' /proc/net/tcp"
+          remote "uci -q get openrung.main.mode | grep -qx proxy"
           if [ "$MANAGER" = opkg ]; then
-            $SSH "opkg remove luci-app-openrung openrung-client"
+            remote "opkg remove luci-app-openrung openrung-client"
           else
-            $SSH "apk del luci-app-openrung openrung-client"
+            remote "apk del luci-app-openrung openrung-client"
           fi
-          $SSH "test ! -e /usr/libexec/openrung-client.bin"
+          remote "test ! -e /usr/libexec/openrung-client.bin"
           if [ "$MANAGER" = opkg ]; then
-            $SSH "opkg install '$CLIENT' '$LUCI'"
+            remote "opkg install '$CLIENT' '$LUCI'"
           else
-            $SSH "apk add --allow-untrusted '$CLIENT' '$LUCI'"
+            remote "apk add --allow-untrusted '$CLIENT' '$LUCI'"
           fi
-          $SSH "test -x /etc/init.d/openrung && test "$(uci -q get openrung.main.mode)" = proxy && test "$(uci -q get openrung.main.dns_primary)" = 9.9.9.9"
-          $SSH "reboot" || true
+          remote "test -x /etc/init.d/openrung && uci -q get openrung.main.mode | grep -qx proxy && uci -q get openrung.main.dns_primary | grep -qx 9.9.9.9"
+          remote "reboot" || true
           sleep 35
           for i in $(seq 1 60); do
-            if $SSH "test -x /etc/init.d/openrung && /etc/init.d/openrung status" >/dev/null 2>&1; then break; fi
+            if remote "test -x /etc/init.d/openrung && /etc/init.d/openrung status" >/dev/null 2>&1; then break; fi
             sleep 2
           done
-          $SSH "test -x /etc/init.d/openrung && grep -q '0100007F:ABF9' /proc/net/tcp"
+          remote "test -x /etc/init.d/openrung && grep -q '0100007F:ABF9' /proc/net/tcp"
           echo "PASS: OpenWrt ${{ matrix.version }} native package lifecycle and listener checks"
 
       - name: Capture VM acceptance evidence
