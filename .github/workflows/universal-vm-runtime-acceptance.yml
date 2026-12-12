@@ -148,11 +148,14 @@ jobs:
               expect -re {root@.*:~#}
               send "ip -4 addr; ip route\r"
               expect -re {root@.*:~#}
-              send "exit\r"
+              # Close the serial bridge explicitly. The OpenWrt console itself
+              # remains alive after the root shell exits, so waiting for EOF here
+              # would waste the full 300-second Expect timeout on every VM.
+              close
+              wait
             }
             timeout { puts stderr "OpenWrt serial console did not reach a root shell"; exit 1 }
           }
-          expect eof
           EOF
           VM_TEST_PASSWORD="$VM_TEST_PASSWORD" expect /tmp/provision.expect
 
