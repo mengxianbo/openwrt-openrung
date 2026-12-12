@@ -1,21 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" role="img" aria-labelledby="title">
 <title id="title">邪剑仙</title>
-<defs>
-  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#fff4cf"/>
-    <stop offset=".32" stop-color="#e9c77d"/>
-    <stop offset=".68" stop-color="#bd8543"/>
-    <stop offset="1" stop-color="#75451f"/>
-  </linearGradient>
-  <filter id="depth" x="-20%" y="-30%" width="140%" height="170%">
-    <feGaussianBlur in="SourceAlpha" stdDeviation="2" result="blur"/>
-    <feOffset dy="4" result="offset"/>
-    <feComponentTransfer><feFuncA type="linear" slope=".65"/></feComponentTransfer>
-    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-  </filter>
-</defs>
 <text x="450" y="158" text-anchor="middle" font-size="142" font-weight="900" letter-spacing="18"
-      fill="url(#gold)" stroke="#68401f" stroke-width="2" paint-order="stroke"
-      filter="url(#depth)"
+      fill="#111111" stroke="#111111" stroke-width="1" paint-order="stroke"
       font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">邪剑仙</text>
 </svg>
