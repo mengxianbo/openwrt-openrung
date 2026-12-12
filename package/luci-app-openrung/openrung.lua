@@ -28,11 +28,11 @@ enabled.description = translate("后台自动发现、连接和切换可用节�
         "position:absolute;right:1.2rem;top:50%;transform:translateY(-50%);" +
         "z-index:2;display:inline-block;background:#fff;color:#111;" +
         "border:1px solid #111;border-radius:4px;padding:4px 12px;" +
-        "font-size:18px;font-weight:800;line-height:1.4;letter-spacing:2px;" +
+        "font-size:24px;font-weight:900;line-height:1.4;letter-spacing:3px;" +
         "white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.12)" +
         "}" +
         "@media(max-width:767px){.openrung-trademark{" +
-        "right:.5rem;font-size:15px;padding:3px 8px;letter-spacing:1px" +
+        "right:.5rem;font-size:20px;font-weight:900;padding:4px 10px;letter-spacing:2px" +
         "}}";
     document.head.appendChild(style);
 })();
