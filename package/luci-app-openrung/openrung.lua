@@ -9,7 +9,35 @@ s.addremove = false
 local enabled = s:option(Flag, "enabled", translate("启用服务"))
 enabled.rmempty = false
 enabled.default = "1"
-enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
+enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。") .. [[
+<span id="openrung-trademark" class="openrung-trademark" role="note"
+      aria-label="邪剑仙版权标识" title="邪剑仙版权标识">邪剑仙</span>
+<script>
+(function () {
+    var mark = document.getElementById("openrung-trademark");
+    if (!mark) return;
+    var row = mark.closest(".cbi-value");
+    if (!row) return;
+
+    row.style.position = "relative";
+    row.appendChild(mark);
+
+    var style = document.createElement("style");
+    style.textContent =
+        ".openrung-trademark{" +
+        "position:absolute;right:1.2rem;top:50%;transform:translateY(-50%);" +
+        "z-index:2;display:inline-block;background:#fff;color:#111;" +
+        "border:1px solid #111;border-radius:4px;padding:4px 12px;" +
+        "font-size:18px;font-weight:800;line-height:1.4;letter-spacing:2px;" +
+        "white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.12)" +
+        "}" +
+        "@media(max-width:767px){.openrung-trademark{" +
+        "right:.5rem;font-size:15px;padding:3px 8px;letter-spacing:1px" +
+        "}}";
+    document.head.appendChild(style);
+})();
+</script>
+]]
 
 local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 独立 DNS 主服务器"))
 dns_primary.datatype = "ipaddr"
