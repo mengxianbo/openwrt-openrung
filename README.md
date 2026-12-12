@@ -14,14 +14,14 @@ OpenRung OpenWrt 客户端与 LuCI 管理插件。
 
 独立开发分支：`universal/9.9.9-clean-start`
 
-目标是以 1.2.7+766 的生产逻辑制作 x86_64 OpenWrt 通用版，提供一条命令在线安装和自动识别。不设置固定 OpenWrt 版本白名单；安装器按 CPU 架构与原生包管理器自动选择 x86_64 IPK 或 APKv3 包族。新版本仍须通过 ABI/依赖和 VM+实体机验收。
+目标是以 1.2.7+766 的生产逻辑制作 x86_64 OpenWrt 通用版，提供一条命令在线安装和自动识别。仅面向官方 OpenWrt x86/64、x86_64/amd64 设备；不集成虚拟机或 LXC 专用逻辑。安装器按 CPU 架构与原生包管理器自动选择 x86_64 IPK 或 APKv3 包族。新固件版本仍须通过 ABI/依赖检查及实体 x86_64 OpenWrt 设备验收。
 
 - [Universal 9.9.9 开发说明](./UNIVERSAL-9.9.9-README.md)
 - [自动识别安装器](./install.sh)
 - [兼容矩阵](./COMPATIBILITY-MANIFEST.json)
 - [SDK 构建矩阵](./.github/workflows/universal-sdk-matrix.yml)
 
-**状态：开发中，尚未发布 Universal Release。** SDK 编译通过不等于真实固件兼容；每个目标必须分别通过虚拟机和至少一台实体 x86_64 设备的安装、升级、卸载、重装、冷启动/重启、网卡、服务启动及网络回归测试；仅虚拟机通过不算支持。未验收目标不会被正式安装器放行。
+**状态：开发中，尚未发布 Universal Release。** SDK 编译通过不等于真实固件兼容；每个正式支持目标必须在实体 x86_64 OpenWrt 设备完成安装、升级、卸载、重装、冷启动/重启、网卡、服务启动及网络回归测试。虚拟机和 LXC 不属于本次产品集成或支持范围。未验收目标不会被正式安装器放行。
 
 ## 不可变的生产行为
 
