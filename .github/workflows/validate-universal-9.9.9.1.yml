@@ -129,7 +129,7 @@ jobs:
           retention-days: 14
 
   package-x86-ipk:
-    name: OpenWrt 24.10.3 x86_64 IPK
+    name: OpenWrt 24.10.8 x86_64 IPK
     runs-on: ubuntu-24.04
     needs: cross-compile
     steps:
@@ -140,8 +140,8 @@ jobs:
           path: sdk-input
       - name: Install SDK dependencies and fetch verified SDK
         env:
-          SDK_URL: https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-sdk-24.10.3-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
-          SDK_SHA256: 5e189d938c2320c4c86a9565133970436a7ddf684ef8d01ee1c18c561c4ed643
+          SDK_URL: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+          SDK_SHA256: ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21
         run: |
           set -eux
           sudo apt-get update
@@ -171,7 +171,7 @@ jobs:
           cp "${L[0]}" output/luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk
       - uses: actions/upload-artifact@v4
         with:
-          name: universal-9.9.9.1-openwrt-24.10.3-x86_64-ipk
+          name: universal-9.9.9.1-openwrt-24.10.8-x86_64-ipk
           path: output/*
           if-no-files-found: error
           retention-days: 14
@@ -229,7 +229,7 @@ jobs:
           retention-days: 14
 
   package-arm:
-    name: OpenWrt 24.10.3 ${{ matrix.name }} IPK
+    name: OpenWrt 24.10.8 ${{ matrix.name }} IPK
     runs-on: ubuntu-24.04
     needs: cross-compile
     strategy:
@@ -238,20 +238,20 @@ jobs:
         include:
           - name: armv5
             artifact: openrung-client-linux-armv5
-            url: https://downloads.openwrt.org/releases/24.10.3/targets/kirkwood/generic/openwrt-sdk-24.10.3-kirkwood-generic_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst
-            sha256: 1af5a039a64b439fca411b7c67a34dc3218028d70272c3dc6217567208d23370
+            url: https://downloads.openwrt.org/releases/24.10.8/targets/kirkwood/generic/openwrt-sdk-24.10.8-kirkwood-generic_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst
+            sha256: 1e473bca36ac901159c50f434ec832a4635d558271c54896dd1d54cbb1a89812
             arch: arm_xscale
             elf: "ELF 32-bit.*ARM"
           - name: arm64
             artifact: openrung-client-linux-arm64
-            url: https://downloads.openwrt.org/releases/24.10.3/targets/armsr/armv8/openwrt-sdk-24.10.3-armsr-armv8_gcc-13.3.0_musl.Linux-x86_64.tar.zst
-            sha256: c9f107f07ce74bd85998f1e08541aeaff882e8c6084477d268ba857fe22ebdf7
+            url: https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/openwrt-sdk-24.10.8-armsr-armv8_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+            sha256: 5f430f5b30c9ea6dc472710356c139abf916b7ebd5de14e108e9cc204f40a2a4
             arch: aarch64_generic
             elf: "ELF 64-bit.*ARM aarch64"
           - name: armv7
             artifact: openrung-client-linux-armv7
-            url: https://downloads.openwrt.org/releases/24.10.3/targets/armsr/armv7/openwrt-sdk-24.10.3-armsr-armv7_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst
-            sha256: b4daa31ef8b7d41d0a1270e36d38eab01312478ebc9bab8f3c9757c6e6aa6d02
+            url: https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv7/openwrt-sdk-24.10.8-armsr-armv7_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst
+            sha256: c30c6fc09d8038351e1cccb7d8565d8f3e4447dd017d15de8c7e83960fdb4718
             arch: arm_cortex-a15_neon-vfpv4
             elf: "ELF 32-bit.*ARM"
     steps:
@@ -279,7 +279,7 @@ jobs:
           cp "arm-package-output/luci-app-openrung_${EXPECTED_ARCH}.ipk" "output/luci-app-openrung_all_${EXPECTED_ARCH}.ipk"
       - uses: actions/upload-artifact@v4
         with:
-          name: universal-9.9.9.1-openwrt-24.10.3-${{ matrix.name }}-ipk
+          name: universal-9.9.9.1-openwrt-24.10.8-${{ matrix.name }}-ipk
           path: output/*
           if-no-files-found: error
           retention-days: 14
@@ -309,7 +309,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: universal-9.9.9.1-openwrt-24.10.3-*-ipk
+          pattern: universal-9.9.9.1-openwrt-24.10.8-*-ipk
           path: artifacts
           merge-multiple: true
       - name: Validate all IPK architectures and execute postinst in an isolated chroot
@@ -335,7 +335,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: universal-9.9.9.1-openwrt-24.10.3-x86_64-ipk
+          name: universal-9.9.9.1-openwrt-24.10.8-x86_64-ipk
           path: artifacts
       - name: Fetch and verify disposable OpenWrt 24.10.8 rootfs
         run: |
