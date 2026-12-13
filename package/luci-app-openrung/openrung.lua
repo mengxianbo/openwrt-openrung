@@ -160,7 +160,7 @@ regenerate_identity.description = translate("仅更换本设备身份，不影�
 function regenerate_identity.write(self, section)
     local confirmation = http.formvalue("cbid.openrung.main._identity_confirm")
     if confirmation ~= "REGENERATE" then
-        self.map.errmessage = translate("确认内容不正确。请输入 REGENERATE 后再操作。")
+        self:add_error(section, "invalid", translate("确认内容不正确。请输入 REGENERATE 后再操作。"))
         return
     end
     sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
