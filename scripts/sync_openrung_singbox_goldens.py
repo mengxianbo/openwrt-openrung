@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Synchronize intentional Linux socket-routing, DNS-cache, and fake-IP deltas.
+"""Synchronize intentional Linux socket-routing, proxy-log, DNS-cache, and fake-IP deltas.
 
-Every VLESS proxy outbound receives routing_mark=0x4f52. TCP DNS configs use the bounded TTL-respecting cache. The reserved fake-IP range rejection is
-expected only when the generated DNS config actually has a fakeip server.
+Every VLESS proxy outbound receives routing_mark=0x4f52. OpenWrt mixed-proxy
+configs default to warn logging; TUN configs keep info. TCP DNS configs use
+the bounded TTL-respecting cache. Fake-IP rejection is emitted only when the
+config actually has a fakeip server.
 """
 from pathlib import Path
 import json
@@ -25,6 +27,17 @@ for path in sorted(golden_dir.glob("*.golden.json")):
         if outbound.get("tag") == "proxy" and outbound.get("type") == "vless":
             checked_vless += 1
             outbound["routing_mark"] = 20306
+
+    # The OpenWrt proxy-mode performance patch defaults mixed inbound configs
+    # to warn logging. TUN fixtures intentionally retain the upstream info
+    # default. Explicit runtime LogLevel overrides are tested separately.
+    inbounds = data.get("inbounds", [])
+    proxy_mode = any(
+        isinstance(inbound, dict) and inbound.get("type") == "mixed"
+        for inbound in inbounds
+    )
+    if proxy_mode:
+        data.setdefault("log", {})["level"] = "warn"
 
     dns_config = data.get("dns", {})
     dns_servers = dns_config.get("servers", [])
