@@ -115,6 +115,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-assets/*.ipk
+            release-assets/*.apk
             release-assets/*SHA256SUMS*
           body: |
             OpenRung Universal 9.9.9.3
