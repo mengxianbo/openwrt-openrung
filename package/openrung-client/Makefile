@@ -74,6 +74,7 @@ define Package/openrung-client/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung.init $(1)/etc/init.d/openrung
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung-passwall-guard $(1)/usr/libexec/openrung-passwall-guard
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung-ipv6-policy $(1)/usr/libexec/openrung-ipv6-policy
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung-relays $(1)/usr/libexec/openrung-relays
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung-identity-reset $(1)/usr/libexec/openrung-identity-reset
 	$(INSTALL_DIR) $(1)/usr/share/openrung
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/DISTRIBUTION-NOTICE-ADDENDUM.md $(1)/usr/share/openrung/DISTRIBUTION-NOTICE-ADDENDUM.md
