@@ -414,7 +414,8 @@ jobs:
           sh -n package/openrung-client/openrung-ipv6-policy
           sh -n package/openrung-client/files/openrung-relays
           sh -n package/openrung-client/files/openrung-identity-reset
-          grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.call("/etc/init.d/openrung restart' package/luci-app-openrung/openrung.lua
+          ! grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
           ! grep -Fq 'REGENERATE' package/luci-app-openrung/openrung.lua
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
