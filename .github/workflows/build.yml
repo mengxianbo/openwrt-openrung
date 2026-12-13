@@ -137,9 +137,9 @@ jobs:
         run: |
           set -eux
 
-          # opkg compares package versions; commit hashes are not monotonic.
-          # Use a monotonically increasing Actions workflow run number.
-          VERSION="9.9.9.2-r1"
+          # Feature artifacts must never be mistaken for protected production 9.9.9.2-r1 packages.
+          # The monotonically increasing run number makes repeated test builds distinguishable.
+          VERSION="9.9.9.2-r1+relaytest.${GITHUB_RUN_NUMBER}"
 
           mkdir -p out \
             work/client/usr/bin \
@@ -503,6 +503,9 @@ jobs:
           conffiles = client_control.get("conffiles", b"").decode("utf-8", "replace").splitlines()
           if "/etc/config/openrung" not in conffiles:
               raise SystemExit("FAIL: production openrung-client conffiles metadata missing /etc/config/openrung")
+          if "usr/libexec/openrung-relays" not in client_data or not client_data["usr/libexec/openrung-relays"].strip():
+              raise SystemExit("FAIL: openrung-client IPK is missing /usr/libexec/openrung-relays")
+          print("PASS: final openrung-client IPK contains relay directory helper")
           if "etc/config/openrung" not in client_data:
               raise SystemExit("FAIL: production openrung-client default config missing from data archive")
           print("PASS: production IPK includes /etc/config/openrung and declares it as a conffile")
