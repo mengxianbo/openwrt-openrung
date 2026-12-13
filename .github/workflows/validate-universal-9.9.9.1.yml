@@ -319,3 +319,30 @@ jobs:
           path: artifacts/IPK-SHA256SUMS-verified
           if-no-files-found: error
           retention-days: 14
+
+  verify-opkg-upgrade:
+    name: Real opkg upgrade and UCI preservation on OpenWrt 24.10.8
+    runs-on: ubuntu-24.04
+    needs:
+      - package-x86-ipk
+      - safety-summary
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: universal-9.9.9.1-openwrt-24.10.3-x86_64-ipk
+          path: artifacts
+      - name: Fetch and verify disposable OpenWrt 24.10.8 rootfs
+        run: |
+          set -eux
+          curl -fL https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-rootfs.tar.gz -o rootfs.tar.gz
+          echo "6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d  rootfs.tar.gz" | sha256sum -c -
+          sudo mkdir openwrt-rootfs
+          sudo tar -xzf rootfs.tar.gz -C openwrt-rootfs
+      - name: Install baseline package and perform actual opkg upgrade
+        run: |
+          set -eux
+          python3 -m py_compile scripts/test_universal_99991_opkg_upgrade.py
+          sudo python3 scripts/test_universal_99991_opkg_upgrade.py \
+            --rootfs openwrt-rootfs \
+            --ipk artifacts/openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk
