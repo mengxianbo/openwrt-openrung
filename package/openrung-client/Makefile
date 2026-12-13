@@ -48,14 +48,6 @@ endef
 define Package/openrung-client/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-changed=0
-for option in proxy_port passwall_guard passwall_service log_file deployment_mode; do
-  if uci -q get "openrung.main.$$option" >/dev/null 2>&1; then
-    uci -q delete "openrung.main.$$option" || exit 1
-    changed=1
-  fi
-done
-[ "$$changed" -eq 0 ] || uci -q commit openrung || exit 1
 if [ -x /etc/init.d/openrung ]; then
   /etc/init.d/openrung enable || exit 1
   if [ "$$(uci -q get openrung.main.enabled)" = "1" ]; then
