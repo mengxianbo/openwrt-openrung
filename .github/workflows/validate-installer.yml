@@ -31,7 +31,7 @@ jobs:
           printf 'client' > openrung-client_x86_64.ipk
           printf 'luci' > luci-app-openrung_all.ipk
           sha256sum ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk > IPK-SHA256SUMS
-          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\\*/,"",n); sub(/^\\.\\//,"",n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' IPK-SHA256SUMS > selected.sha256
+          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\*/, "", n); sub(/^\.\//, "", n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' IPK-SHA256SUMS > selected.sha256
           sha256sum -c selected.sha256
       - name: Verify Universal 9.9.9.1 production pin and supported targets
         run: |
