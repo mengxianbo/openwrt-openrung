@@ -4,6 +4,10 @@
 # broker requests and TCP latency probes. Never call the Broker from LuCI JS.
 set -eu
 
+# OpenWrt /lib/functions.sh references this variable under set -u.
+# It is normally provided by opkg maintainer scripts, but not at runtime.
+: "${IPKG_INSTROOT:=}"
+
 CACHE=/tmp/openrung-relays.json
 ERROR=/tmp/openrung-relays.error
 LAST=/tmp/openrung-relays.last_refresh
