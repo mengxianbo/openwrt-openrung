@@ -1,156 +1,254 @@
-# OpenRung
+# OpenRung Universal
 
-OpenRung OpenWrt 客户端与 LuCI 管理插件。
+OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包含客户端打包、LuCI 页面、架构构建脚本、统一安装器、兼容性测试和发布工作流。
 
-## 当前正式通用版本
+> **当前代码版本：9.9.9.2（已合并到 main）**  
+> 合并提交：`661a7cb08b62f8a354970325b797dba013da2c16`  
+> 9.9.9.1 的正式标签和 Release 资产保持不变。**9.9.9.2 的正式 Release/标签及可供一键安装的发布资产尚需单独创建**；在 9.9.9.2 Release 资产实际出现前，请勿把下方 9.9.9.2 发布地址当作已经可下载的文件。
 
-**OpenRung Universal 9.9.9.1（正式 Release）**
+## 目录与文件说明
 
-- [Universal 9.9.9.1 正式 Release](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.1)
-- Release 标签：`openrung-universal-v9.9.9.1`
-- 功能基线：OpenRung `1.2.7+766` 生产逻辑。
-- 同一 Release 包含 x86_64、ARM64、ARMv7、ARMv5 的对应 IPK；x86_64 另外提供 APKv3。
-- 不使用历史 `releases/latest` 自动猜测版本；安装器固定使用上述 Universal Release。
+| 路径 | 用途 |
+|---|---|
+| `install.sh` | 统一在线安装器：检查 OpenWrt 身份、CPU 架构和包管理器，选择匹配包并校验 SHA256 后安装。注意：当前仓库中的脚本仍固定指向 9.9.9.1，9.9.9.2 正式发布前必须同步升级其版本标签和资产文件名。 |
+| `INSTALL-GUIDE.md` | 安装器使用说明及兼容架构简表；当前文档仍有 9.9.9.1 旧版本信息。 |
+| `COMPATIBILITY-MANIFEST.json` | 机器可读的架构、包管理器、ABI、运行行为和验收状态清单；当前文件仍记录 9.9.9.1，发布 9.9.9.2 时应同步更新。 |
+| `package/openrung-client/Makefile` | OpenRung 客户端 OpenWrt 软件包定义、版本号、依赖及安装布局。 |
+| `package/openrung-client/openrung.config` | 默认 UCI 配置：服务开关、运行模式、独立 DNS 和 Broker 域名。 |
+| `package/openrung-client/openrung.init` | procd 服务管理脚本：启动客户端、固定代理端口、PassWall 防回环守护及 IPv6 策略守护。 |
+| `package/openrung-client/openrung-client-wrapper` | 客户端启动包装脚本。 |
+| `package/openrung-client/openrung-passwall-guard` | 维护 OpenRung 流量绕过 PassWall 的防回环规则。 |
+| `package/openrung-client/openrung-ipv6-policy` | 管理 OpenRung 标记流量所需的 IPv6 策略路由。 |
+| `package/openrung-client/files/openrung-identity-reset` | 手动重启服务时执行身份轮换、备份、注册等待及失败回滚。 |
+| `package/luci-app-openrung/Makefile` | LuCI 管理插件的软件包定义及安装文件清单。 |
+| `package/luci-app-openrung/controller.lua` | LuCI 菜单入口和控制器。 |
+| `package/luci-app-openrung/openrung.lua` | LuCI 服务配置、状态展示和操作逻辑。 |
+| `package/luci-app-openrung/luasrc/view/cbi/openrung_broker_domain.htm` | Broker 域名编辑相关视图。 |
+| `scripts/build_universal_arm_sdk_999.sh` | 使用指定 OpenWrt SDK 构建 ARM 原生 IPK，并核对包架构、版本及包内文件。 |
+| `scripts/build_universal_arm_sdk.sh` | ARM SDK 构建辅助脚本（如被工作流调用）。 |
+| `scripts/test_universal_installer_contract.sh` | 检查统一安装器与架构资产选择约定。 |
+| `scripts/test_passwall_guard*.sh` | PassWall 防回环规则测试。 |
+| `.github/workflows/build.yml` | x86_64 客户端编译、IPK/APKv3 打包、安装/升级验证及 Actions 构建产物上传。 |
+| `.github/workflows/universal-9.9.9-arm.yml` | ARM64、ARMv7、ARMv5 交叉编译和原生 IPK 构建验证；当前是验证工作流，不会创建 Release 或上传正式 Release 资产。 |
+| `LICENSE`、`COPYRIGHT.md`、`THIRD_PARTY_NOTICES.md`、`DISTRIBUTION-NOTICE-ADDENDUM.md` | 项目许可证、版权和第三方组件声明。 |
 
-## 一键通用安装
+## 支持架构与包格式
 
-在 OpenWrt 设备上使用 root 用户执行：
+9.9.9.2 的构建目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
+
+| CPU 架构 | OpenWrt 包管理器 | 软件包格式 | 包架构 |
+|---|---|---|---|
+| x86_64 / amd64 | opkg | IPK | x86_64 |
+| x86_64 / amd64 | apk-tools v3 | APKv3 | x86_64 |
+| ARM64 / aarch64 | opkg | IPK | aarch64_generic |
+| ARMv7 | opkg | IPK | arm_cortex-a15_neon-vfpv4 |
+| ARMv5 | opkg | IPK | arm_xscale |
+
+以下不在当前支持范围：ARMv6、Big-endian ARM、ARM APKv3、未知或不匹配的 opkg ABI，以及未经独立 SDK/ABI/设备验收的 ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件。
+
+**CI 构建通过不等于所有实体设备均已完成运行时验收。** ARM 目标已完成对应构建验证，但仍需按具体设备和固件完成安装、网络及长期运行验收。
+
+## 一键安装 / 升级命令
+
+### 9.9.9.2 正式 Release 发布后使用
+
+在 OpenWrt 设备上以 root 用户执行。下列命令会从固定版本标签下载安装器，避免使用会随分支变化的 `main` 文件：
 
 ```sh
+rm -f /tmp/openrung-install.sh
 wget -O /tmp/openrung-install.sh \
-  https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/a255a7d21c48605eaf8e4356fd67fb82dcb99647/install.sh \
+  https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9.2/install.sh
+sh /tmp/openrung-install.sh
+```
+
+如果设备没有 wget，可使用 curl：
+
+```sh
+curl -fL --retry 3 \
+  https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9.2/install.sh \
+  -o /tmp/openrung-install.sh \
   && sh /tmp/openrung-install.sh
 ```
 
-也可以使用 curl：
+**重要：** 以上 9.9.9.2 命令只有在创建 `openrung-universal-v9.9.9.2` 标签、更新标签内的 `install.sh`，并上传所有架构的软件包及 SHA256 清单后才能使用。目前仓库中的 `install.sh` 仍指向 9.9.9.1，不能用它声称完成 9.9.9.2 安装。不要把 9.9.9.1 的安装器与 9.9.9.2 软件包混用。
+
+### 当前仍可用的 9.9.9.1 安装命令
+
+9.9.9.1 正式版保持原样，原标签和 Release 资产不变：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/a255a7d21c48605eaf8e4356fd67fb82dcb99647/install.sh \
-  -o /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh
+wget -O /tmp/openrung-install.sh \
+  https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/openrung-universal-v9.9.9.1/install.sh
+sh /tmp/openrung-install.sh
 ```
 
-安装器会自动识别 CPU 架构、原生包管理器及包架构，从 Universal 9.9.9.1 Release 下载对应客户端和 LuCI 包，校验 SHA256 后再安装。不会把 IPK 与 APK 混装，也不会在未知或不匹配的架构上猜测安装。
+## 安装器会执行什么
 
-### 支持的包组合
+正式版安装器的预期流程：
 
-| 设备架构 | 包管理器 | 软件包格式 | 资产 |
-|---|---|---|---|
-| x86_64 / amd64 | opkg | IPK | 支持 |
-| x86_64 / amd64 | apk-tools v3 | APKv3 | 支持 |
-| ARM64 / aarch64 | opkg | IPK | 支持 |
-| ARMv7 | opkg | IPK | 支持 |
-| ARMv5 | opkg | IPK | 支持 |
-| ARMv6、Big-endian ARM | — | — | 不支持 |
-| ARM APKv3 | — | — | 暂不提供 |
-
-第三方固件（ImmortalWrt、iStoreOS、LEDE、KWRT 等）需独立 SDK、ABI 和真实设备验收；未明确列入支持清单前不要强制安装。Release 资产存在或 CI 编译通过，不等于所有设备均已完成运行时验收。
-
-## 安装前要求
-
-1. 官方 OpenWrt，使用 root 权限。
-2. 设备 CPU 与包管理器属于上表支持组合。
-3. 有可用网络访问 GitHub Release，或按下文配置可用的 Cloudflare Worker HTTP(S) 反代入口。
-4. 系统具有 `sha256sum`，以及 `wget`、`curl` 或 `uclient-fetch` 中至少一种下载工具。
-5. 安装前确认设备有足够的可写空间；不要在空间不足或文件系统只读时升级。
-
-## 安装器执行流程
-
-1. 检查 root 权限及 OpenWrt 系统身份。
-2. 识别 CPU 架构与原生包管理器。
-3. 选择 Universal 9.9.9.1 中与架构、包格式匹配的客户端和 LuCI 包。
-4. 下载该架构的官方 SHA256 清单及两个软件包。
-5. 从官方清单提取对应文件的摘要并执行 `sha256sum -c`；校验失败立即停止。
-6. 尝试刷新软件包索引，然后安装本地已校验的软件包。索引刷新失败会给出警告并继续尝试；若依赖无法满足，包管理器安装步骤仍会失败并明确报错。
+1. 检查 root 权限及 OpenWrt 系统身份；拒绝普通 Debian、Ubuntu 和未知发行版。
+2. 识别 CPU 架构以及唯一的原生包管理器（opkg 或 apk）。
+3. 校验包管理器声明的架构 ABI，选择对应客户端和 LuCI 软件包。
+4. 下载对应 SHA256 清单和两个软件包。
+5. 对下载文件执行 SHA256 校验；校验失败立即停止。
+6. 刷新包索引并安装本地已校验的软件包。
 7. 启用并重启 OpenRung 服务。
-8. 最长等待 30 秒检查固定 SOCKS5 监听地址 `127.0.0.1:44025`；若仍未监听，输出服务状态及最近相关日志后报错。
+8. 最长等待 30 秒，检查固定代理监听地址 `127.0.0.1:44025)；超时则输出服务状态和相关日志。
 
-注意：安装成功和本地端口监听成功，不等于远端节点一定连通；仍需从实际使用设备验证代理访问。
+## 手动安装软件包
+
+仅在已经从同一个正式 Release 下载了**匹配架构、匹配包管理器**的客户端包和 LuCI 包，并完成官方 SHA256 校验后使用。不要混用不同版本或不同 ABI 的包。
+
+opkg / IPK：
+
+```sh
+opkg update
+opkg install ./openrung-client_<版本及架构>.ipk
+opkg install ./luci-app-openrung_<版本及架构>.ipk
+uci set openrung.main.enabled='1'
+uci commit openrung
+/etc/init.d/openrung enable
+/etc/init.d/openrung restart
+```
+
+apk-tools v3 / APKv3（仅 x86_64）：
+
+```sh
+apk update
+apk add --allow-untrusted ./openrung-client_<版本及架构>.apk
+apk add --allow-untrusted ./luci-app-openrung_<版本及架构>.apk
+uci set openrung.main.enabled='1'
+uci commit openrung
+/etc/init.d/openrung enable
+/etc/init.d/openrung restart
+```
+
+手动安装前请先核对 Release 中的 SHA256 清单。上面的占位文件名必须替换成 Release 中与设备架构完全匹配的实际文件名。
 
 ## 安装后检查
 
 ```sh
+# 查看已安装的软件包
 opkg list-installed | grep -i openrung
-# apk 系统可使用：
+# apk 系统使用：
 # apk info | grep -i openrung
 
+# 服务状态和日志
 /etc/init.d/openrung status
 logread -e openrung | tail -n 80
 
-# 检查 SOCKS5 TCP 监听
+# 检查 HTTP / SOCKS5 混合代理监听
 ss -lnt 2>/dev/null | grep '127.0.0.1:44025' \
   || netstat -lnt 2>/dev/null | grep '127.0.0.1:44025'
 ```
 
-预期应看到客户端和 LuCI 软件包版本为 `9.9.9.1-r1`（ARM 包名按架构命名），服务处于运行状态，并监听 `127.0.0.1:44025`。如果服务未运行，先查看 `logread`，不要通过删除原配置来尝试修复。
+预期代理监听地址为 `127.0.0.1:44025`。HTTP CONNECT 和 SOCKS5 共用该本地 mixed 端口。端口监听只代表本地服务启动，不代表远端 Broker、节点或真实代理访问一定成功；仍需进行真实网络测试。
+
+## 配置说明
+
+默认 UCI 配置文件：`/etc/config/openrung`。
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `enabled` | `1` | 是否启用客户端服务。 |
+| `mode` | `proxy` | 当前使用代理模式。 |
+| `dns_primary` | `1.1.1.1` | 客户端独立 DNS 主服务器。 |
+| `dns_secondary` | `8.8.8.8` | 客户端独立 DNS 备用服务器。 |
+| `broker_domain` | `broker.openrung.org` | Broker 域名；LuCI 中修改域名时按页面的系统验证流程操作。 |
+
+编辑配置后可执行：
+
+```sh
+uci show openrung
+uci commit openrung
+/etc/init.d/openrung restart
+```
+
+不要通过修改系统默认网关、DHCP、DNS、NAT 或防火墙来解决 OpenRung 客户端问题。
+
+## LuCI 与设备识别码
+
+安装 LuCI 包后，在 OpenWrt 管理界面进入 OpenRung 页面。页面用于查看运行状态、管理服务和配置 Broker 域名。
+
+设备识别码文件位于：
+
+```
+/root/.config/openrung/client-id
+```
+
+LuCI 页面会显示本设备识别码。按照当前实现，**通过 LuCI“重启服务”按钮执行的手动身份重置流程**会调用：
+
+```
+/usr/libexec/openrung-identity-reset
+```
+
+该流程会备份旧身份、停止服务、生成新身份并等待 Broker 注册；如果重置失败且存在旧身份，会尝试回滚。普通系统启动、自动重连和系统触发的服务重启不会主动轮换身份。不要把身份文件当作普通缓存随意删除。
 
 ## 升级、重装与卸载
 
-- **升级：** 再次执行同一条一键安装命令。安装器会按当前设备架构重新选择 9.9.9.1 对应包。
-- **配置：** 安装器启用服务，不应要求用户清空 `/etc/config/openrung`。升级时如包管理器提示配置文件冲突，请保留现有配置并检查生成的 opkg/apk 新配置文件，不要直接覆盖。
-- **卸载：** 请先在 LuCI 或命令行停止服务，再使用设备当前包管理器卸载对应的 `openrung-client` 与 `luci-app-openrung`。卸载前备份配置；不要手动删除不确定归属的系统网络文件。
+- **升级：** 正式发布后重新执行对应版本的一键安装命令。安装器会按设备架构选择软件包。
+- **保留配置：** 客户端包将 `/etc/config/openrung` 声明为配置文件。升级时如包管理器提示配置冲突，先保留现有配置并检查新配置文件，不要直接覆盖。
+- **重装：** 先备份配置，再安装同版本或更新版本的匹配软件包。
+- **卸载：** 先停止服务，再使用设备当前包管理器卸载客户端和 LuCI 包；卸载前备份 `/etc/config/openrung`。不要手动删除不确定归属的系统网络文件。
 
-## Cloudflare Worker 官方域名反代与优选 IP
+opkg 卸载示例：
 
-本节说明的是**可选的 HTTP(S) 反向代理接入方式**，不是安装器必需组件，也不会自动替用户创建 Worker、修改 DNS 或更改 OpenRung 节点配置。
-
-### 工作方式
-
-```text
-OpenRung / 支持 HTTP(S) 代理的客户端
-          |
-          | HTTPS：请求 Worker 自定义域名
-          | DNS 可按需使用 Cloudflare 优选 IP
-          v
-Cloudflare 边缘网络 / Worker
-          |
-          | Worker 按固定上游主机名发起 HTTPS 请求
-          | TLS 校验针对官方上游主机名
-          v
-官方源站域名
+```sh
+/etc/init.d/openrung stop
+opkg remove luci-app-openrung
+opkg remove openrung-client
 ```
 
-- **上游主机名：** Worker 固定转发到官方服务域名，保持官方源站 Host 和 TLS SNI 语义；不要把官方源站域名改成一个未经验证的 IP。
-- **反代入口：** 将 Worker 绑定到自己控制的域名，例如 `proxy.example.com`。使用 Cloudflare 管理的 Worker Custom Domain 或 Route，并确保域名 DNS 记录按 Cloudflare 要求配置。
-- **优选 IP：** 如果你的目的，是让客户端连接 Worker 入口时使用自己测试出的 Cloudflare 边缘优选 IP，应在客户端侧对 Worker 入口域名做受控 DNS 解析/映射，同时保留 URL 主机名、HTTPS 证书校验和 TLS SNI 为 Worker 域名。不要把优选 IP 直接写成 HTTPS URL 的主机名。
-- **源站 IP 与边缘 IP 不同：** 客户端优选的是 Cloudflare 边缘入口 IP；Worker 到官方源站的连接由 Cloudflare Worker 运行环境建立。普通 Worker `fetch()` 并不等于允许用户任意指定官方源站的 TCP 连接 IP。若你想优选的是**官方源站 IP**，需要另行设计并验证受支持的源站解析/路由方式，不能把边缘优选 IP 与源站 IP 混为一谈。
+apk 卸载示例：
 
-### 创建 Worker 的基本步骤
+```sh
+/etc/init.d/openrung stop
+apk del luci-app-openrung
+apk del openrung-client
+```
 
-1. 在 Cloudflare Dashboard 创建 Worker。
-2. 在 Worker 的设置中配置固定上游主机名变量（例如 `ORIGIN_HOST`），值填写官方服务的主机名，不带协议、路径或端口。
-3. 在 Worker 代码中只允许转发到该固定上游；不要把用户传入的任意 URL 直接交给 `fetch()`，否则会形成开放代理并带来 SSRF 风险。
-4. 为 Worker 绑定自己控制的自定义域名，并确认 HTTPS 正常。
-5. 先用普通 HTTP(S) 请求验证状态码、响应内容、重定向、请求方法及必要请求头，再逐步切换客户端入口。
-6. 通过 Cloudflare 优选 IP 测试工具选出可用边缘 IP 后，在客户端 DNS 层为 Worker 域名设置优选解析；保留 Worker 域名作为访问主机名/SNI。优选结果应定期复测，失效时恢复正常 DNS 解析。
+## 生产行为约束
 
-### Worker 适用范围与重要限制
+- HTTP / SOCKS5 mixed 代理固定监听：`127.0.0.1:44025`。
+- Socket mark 使用 `0x4f52`；设置失败必须 fail closed。
+- OpenRung 自身连接应避免被 PassWall 再次代理，防止代理回环。
+- 不擅自修改用户网关、DHCP、默认路由、DNS、NAT 或防火墙配置。
+- 保留现有 LuCI 生产页面布局、Broker 域名编辑及其验证流程。
+- 不把实验性功能或未经验收的功能混入正式生产版本。
 
-- 普通 Worker `fetch()` 适合 HTTP(S) 请求反代。
-- WebSocket 需要单独实现并验证 Upgrade/双向转发；不能因为普通 HTTP 反代成功，就认为 WebSocket 已经可用。
-- Cloudflare Worker 不是任意 TCP/UDP 转发器。不能仅凭此方案宣称 VLESS 原始 TCP、UDP/XUDP、SO_MARK 或 OpenRung 的 SOCKS5 出站已被 Worker 接管。
-- Worker 反代是否可用，取决于官方上游服务是否允许该请求方式、路径、Host、TLS 及 Cloudflare 网络访问；不要绕过上游鉴权或证书校验。
-- 不要将管理接口、密钥、令牌或私人配置写入公开 Worker 源码。必要时使用 Worker Secrets，并限制访问来源/路径。
-- 本 README 的 Worker 说明是网络接入部署指南，不代表 Universal 9.9.9.1 已内置 Worker 客户端或自动切换逻辑。
+## CI 与发布验证
 
-### 故障排查
+- x86_64 工作流负责 Linux amd64 客户端构建、IPK/APKv3 打包及 OpenWrt 24.10.8 x86_64 IPK 安装/升级验证。
+- ARM 工作流分别构建 ARM64、ARMv7、ARMv5 原生 IPK，并验证包内文件、版本和架构。
+- Go 依赖许可证审计独立执行。
+- Actions 上传的构建产物是有保留期限的 CI artifacts，不等同于 GitHub 正式 Release 附件。
+- 发布前必须确认所有架构正式包、对应 SHA256 清单、安装器版本常量及文档版本一致。
 
-- **Worker 返回 404/403：** 检查 Worker 路由、自定义域名、上游路径及上游访问策略。
-- **502/连接失败：** 检查 `ORIGIN_HOST`、上游 TLS 证书、源站可达性和 Worker 日志。
-- **证书或主机名错误：** 确认客户端访问的是 Worker 自定义域名，Worker 转发目标是官方上游主机名；不要用裸 IP 替代 HTTPS URL 主机名。
-- **优选 IP 失效：** 暂时恢复 Worker 域名的正常 DNS 解析，再重新测试边缘 IP。优选 IP 会随网络和时间变化，不保证永久可用。
-- **代理协议无法连接：** 先确认目标流量是否为 HTTP(S)/已实现的 WebSocket。普通 Worker HTTP 反代不能替代原始 TCP/UDP 代理。
+## 常见排查命令
 
-## 不可变的生产行为
+```sh
+# 进程与服务
+/etc/init.d/openrung status
+ps w | grep '[o]penrung'
 
-- SOCKS5 固定监听：`127.0.0.1:44025`。
-- IPv4 / IPv6 双栈（具体可用性取决于网络环境）。
-- SO_MARK 固定为 `0x4f52`，设置失败必须 fail closed。
-- OpenRung 自身连接绕过 PassWall，避免代理回环。
-- 不修改用户网关、DHCP、防火墙、NAT、默认路由和 DNS 行为。
-- 不改 LuCI 页面布局，不增加 Logo，不合并实验性加密 DNS UI。
+# 日志
+logread -e openrung | tail -n 100
 
-## 版本与验收边界
+# 监听端口
+ss -lntp 2>/dev/null | grep ':44025'
 
-Universal 9.9.9.1 是本仓库当前指定的通用安装 Release。资产构建、SHA256 校验与设备运行时验收是不同层次：某个架构有 Release 包，不代表所有该架构设备、第三方固件或所有网络环境都已通过完整测试。请以 [Release 资产](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.1) 和兼容清单为准。
+# 配置
+uci show openrung
+```
+
+若端口未监听，先查看服务日志和包管理器安装结果。不要先删除配置、清空身份目录或修改系统网络规则。
+
+## 相关链接
+
+- [GitHub 仓库](https://github.com/mengxianbo/openwrt-openrung)
+- [正式 Releases](https://github.com/mengxianbo/openwrt-openrung/releases)
+- [问题反馈](https://github.com/mengxianbo/openwrt-openrung/issues)
+- [OpenRung 上游项目](https://github.com/openrung/openrung)
 
 许可证：GPL-3.0-or-later。
