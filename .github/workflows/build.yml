@@ -173,8 +173,8 @@ jobs:
             package/openrung-client/openrung-ipv6-policy \
             work/client/usr/libexec/openrung-ipv6-policy
 
-          install -m 0755 \\
-            package/openrung-client/files/openrung-identity-reset \\
+          install -m 0755 \
+            package/openrung-client/files/openrung-identity-reset \
             work/client/usr/libexec/openrung-identity-reset
 
           # opkg runs this after installation to register the init script.
@@ -406,7 +406,12 @@ jobs:
           sh -n package/openrung-client/files/openrung-identity-reset
           grep -Fq 'installation-key.pem' package/openrung-client/files/openrung-identity-reset
           grep -Fq 'user-id.json' package/openrung-client/files/openrung-identity-reset
-          grep -Fq '重新生成新身份' package/luci-app-openrung/openrung.lua
+          # Identity rotation is available only through the Restart Service button.
+          grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
+          grep -Fq '/etc/init.d/openrung restart' package/luci-app-openrung/openrung.lua
+          ! grep -Fq '_regenerate_identity' package/luci-app-openrung/openrung.lua
+          ! grep -Fq '_identity_confirm' package/luci-app-openrung/openrung.lua
+          ! grep -Fq 'REGENERATE' package/luci-app-openrung/openrung.lua
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
           grep -Fq 'input.type = "password"' package/luci-app-openrung/openrung.lua
