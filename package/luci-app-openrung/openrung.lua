@@ -1,5 +1,6 @@
 local sys = require "luci.sys"
 local http = require "luci.http"
+local dispatcher = require "luci.dispatcher"
 
 local m = Map("openrung", translate("OpenRung"),
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
@@ -135,6 +136,7 @@ refresh.inputstyle = "reload"
 refresh.description = translate("通过客户端验证 Broker 签名并逐个探测节点 TCP 建连延迟；刷新失败不会生成模拟节点或延迟。")
 function refresh.write(self, section)
     sys.call("/usr/libexec/openrung-relays refresh >/dev/null 2>&1")
+    http.redirect(dispatcher.build_url("admin/services/openrung"))
 end
 
 local directory_view = s:option(DummyValue, "_relay_directory", translate("真实节点与延迟"))
