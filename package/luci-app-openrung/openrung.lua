@@ -141,30 +141,6 @@ function identity_id.cfgvalue()
 end
 identity_id.description = translate("这是当前设备的 client-id。安装私钥不会显示。")
 
-local identity_confirm = s:option(Value, "_identity_confirm", translate("身份更换确认"))
-identity_confirm.rmempty = true
-identity_confirm.placeholder = "输入 REGENERATE"
-identity_confirm.description = translate("如需单独更换身份，请输入 REGENERATE，再点击下方按钮。操作会生成新 client-id 和安装密钥，并向 Broker 重新注册。")
-function identity_confirm.cfgvalue()
-    return ""
-end
-function identity_confirm.write(self, section, value)
-    -- Confirmation token is transient and must never be saved to UCI.
-end
-
-local regenerate_identity = s:option(Button, "_regenerate_identity", translate("设备身份管理"))
-regenerate_identity.inputtitle = translate("重新生成新身份")
-regenerate_identity.inputstyle = "reset"
-regenerate_identity.description = translate("仅更换本设备身份，不影响其他设备。需要 Broker 在线完成新注册；失败时自动恢复旧身份。")
-function regenerate_identity.write(self, section)
-    local confirmation = http.formvalue("cbid.openrung.main._identity_confirm")
-    if confirmation ~= "REGENERATE" then
-        self:add_error(section, "invalid", translate("确认内容不正确。请输入 REGENERATE 后再操作。"))
-        return
-    end
-    sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
-end
-
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
 function status.cfgvalue()
