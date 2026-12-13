@@ -42,12 +42,14 @@ COUNT="$(jsonfilter -i "$TMP" -e '@.count' 2>/dev/null || true)"
 case "$COUNT" in
     ''|*[!0-9]*)
         echo "OpenRung client returned invalid relay directory JSON." >"$ERROR"
+        rm -f "$CACHE"
         logger -t openrung "Relay directory JSON validation failed"
         exit 1
         ;;
 esac
 if ! jsonfilter -i "$TMP" -e '@.fetched_at' >/dev/null 2>&1; then
     echo "Relay directory response is missing fetched_at." >"$ERROR"
+    rm -f "$CACHE"
     exit 1
 fi
 
