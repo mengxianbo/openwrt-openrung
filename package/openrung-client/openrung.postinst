@@ -3,22 +3,22 @@
 # Do not modify the target filesystem when opkg is operating on an image root.
 [ -n "$IPKG_INSTROOT" ] && exit 0
 
-# Migrate obsolete settings. PassWall integration is managed by the OpenRung guard helper, not UCI toggles.
+# Migrate only obsolete OpenRung options; preserve all current user settings.
 changed=0
-for option in proxy_port passwall_guard passwall_service log_file; do
+for option in proxy_port passwall_guard passwall_service log_file deployment_mode; do
     if uci -q get "openrung.main.$option" >/dev/null 2>&1; then
-        uci -q delete "openrung.main.$option"
+        uci -q delete "openrung.main.$option" || exit 1
         changed=1
     fi
 done
 [ "$changed" -eq 0 ] || uci -q commit openrung || exit 1
 
 if [ -x /etc/init.d/openrung ]; then
-    /etc/init.d/openrung enable
+    /etc/init.d/openrung enable || exit 1
 
-    # Restart only OpenRung so the upgraded binary and wrapper take effect.
+    # Restart only when the preserved user configuration enables OpenRung.
     if [ "$(uci -q get openrung.main.enabled)" = "1" ]; then
-        /etc/init.d/openrung restart
+        /etc/init.d/openrung restart || exit 1
     fi
 fi
 
