@@ -29,10 +29,7 @@
 请在 OpenWrt SSH 终端中完整复制并执行：
 
 ```sh
-rm -f /tmp/openrung-install.sh && \
-wget -O /tmp/openrung-install.sh \
-https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && \
-sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
 请不要只复制其中一行，也不要删除命令中的 `&&`。如果希望粘贴为单行，等价命令如下：
