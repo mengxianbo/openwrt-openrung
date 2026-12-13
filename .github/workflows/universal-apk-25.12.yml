@@ -93,8 +93,8 @@ jobs:
           cd ../out
           mv openrung-client-*.apk openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk
           mv luci-app-openrung-*.apk luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk
-          CLIENT="openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk"
-          LUCI="luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk"
+          CLIENT="openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk"
+          LUCI="luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk"
           file "$CLIENT" "$LUCI"
           test -s "$CLIENT"
           test -s "$LUCI"
