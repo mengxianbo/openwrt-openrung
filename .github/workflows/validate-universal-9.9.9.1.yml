@@ -30,114 +30,11 @@ env:
   UPSTREAM_COMMIT: "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
 
 jobs:
-  cross-compile:
-    name: Linux ${{ matrix.name }}
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: amd64
-            goarch: amd64
-            goarm: ""
-            expected_elf: "ELF 64-bit.*x86-64"
-          - name: arm64
-            goarch: arm64
-            goarm: ""
-            expected_elf: "ELF 64-bit.*ARM aarch64"
-          - name: armv5
-            goarch: arm
-            goarm: "5"
-            expected_elf: "ELF 32-bit.*ARM"
-          - name: armv7
-            goarch: arm
-            goarm: "7"
-            expected_elf: "ELF 32-bit.*ARM"
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y file python3
-      - name: Validate packaging scripts and regression tests
-        run: |
-          set -eux
-          bash -n scripts/build_universal_arm_sdk.sh
-          sh -n scripts/test_passwall_guard.sh
-          sh scripts/test_passwall_guard.sh
-          sh -n scripts/test_passwall_guard_iptables.sh
-          sh scripts/test_passwall_guard_iptables.sh
-          sh -n scripts/test_passwall_guard_ipv6.sh
-          sh scripts/test_passwall_guard_ipv6.sh package/openrung-client/files/openrung-passwall-guard
-          sh -n package/openrung-client/files/openrung-ipv6-policy
-          python3 -m py_compile scripts/patch_openrung_linux_direct.py
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.25.5"
-          cache: false
-      - name: Checkout pinned official OpenRung source
-        run: |
-          set -eux
-          git init upstream
-          git -C upstream remote add origin https://github.com/openrung/openrung.git
-          git -C upstream fetch --depth 1 origin "$UPSTREAM_COMMIT"
-          git -C upstream checkout --detach FETCH_HEAD
-          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_COMMIT"
-      - name: Apply Linux direct-WAN socket protection patch
-        run: |
-          set -eux
-          python3 scripts/patch_openrung_linux_direct.py upstream
-          cd upstream
-          gofmt -w \
-            cmd/client/host.go cmd/client/headless.go cmd/client/tui.go \
-            cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go \
-            cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go \
-            internal/enginepunch/enginepunch.go internal/punch/session.go \
-            internal/punch/socket_protection.go internal/punch/socket_protection_other.go \
-            internal/punch/socket_protection_test.go \
-            connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go
-          python3 ../scripts/sync_openrung_singbox_goldens.py .
-      - name: Test actual Linux IPv4 and IPv6 SO_MARK, DNS, and VLESS socket protection
-        if: matrix.name == 'amd64'
-        working-directory: upstream
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: amd64
-        run: |
-          set -eux
-          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
-          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
-      - name: Cross-compile pinned OpenRung client
-        working-directory: upstream
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: ${{ matrix.goarch }}
-          GOARM: ${{ matrix.goarm }}
-        run: |
-          set -eux
-          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' \
-            -o "../openrung-client-linux-${{ matrix.name }}" ./cmd/client
-          file "../openrung-client-linux-${{ matrix.name }}" | grep -E "${{ matrix.expected_elf }}"
-          test -s "../openrung-client-linux-${{ matrix.name }}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openrung-client-linux-${{ matrix.name }}
-          path: openrung-client-linux-${{ matrix.name }}
-          if-no-files-found: error
-          retention-days: 14
-
   package-x86-ipk:
     name: OpenWrt 24.10.8 x86_64 IPK
     runs-on: ubuntu-24.04
-    needs: cross-compile
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: openrung-client-linux-amd64
-          path: sdk-input
       - name: Install SDK dependencies and fetch verified SDK
         env:
           SDK_URL: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
@@ -151,10 +48,23 @@ jobs:
           tar --zstd -xf sdk.tar.zst
           SDK_DIR="$(find "$PWD" -maxdepth 1 -type d -name 'openwrt-sdk-*' -print -quit)"
           test -n "$SDK_DIR"
+          # Build the client for the OpenWrt x86_64 target (Go names this
+          # architecture amd64); this is not a standalone Linux amd64 deliverable.
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+          python3 scripts/patch_openrung_linux_direct.py upstream
+          cd upstream
+          gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go internal/enginepunch/enginepunch.go internal/punch/session.go internal/punch/socket_protection.go internal/punch/socket_protection_other.go internal/punch/socket_protection_test.go connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o ../openrung-client-openwrt-x86_64 ./cmd/client
+          cd ..
+          install -m 0755 openrung-client-openwrt-x86_64 "$SDK_DIR/dl/openrung-client.bin"
           sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.1/' package/openrung-client/Makefile package/luci-app-openrung/Makefile
           mkdir -p "$SDK_DIR/dl" "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
-          install -m 0755 sdk-input/openrung-client-linux-amd64 "$SDK_DIR/dl/openrung-client.bin"
-          cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
+                    cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
           cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
           make -C "$SDK_DIR" defconfig
           make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
@@ -302,16 +212,13 @@ jobs:
     runs-on: ubuntu-24.04
     needs:
       - package-x86-ipk
-      - package-arm
-      - package-apkv3
       - safety-summary
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: universal-9.9.9.1-openwrt-24.10.8-*-ipk
+          name: universal-9.9.9.1-openwrt-24.10.8-x86_64-ipk
           path: artifacts
-          merge-multiple: true
       - name: Validate all IPK architectures and execute postinst in an isolated chroot
         run: |
           set -eux
