@@ -6,6 +6,7 @@ on:
       - validate/universal-9.9.9.1-artifacts
     paths:
       - ".github/workflows/validate-universal-9.9.9.1.yml"
+      - "install.sh"
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/patch_openrung_linux_direct.py"
       - "scripts/sync_openrung_singbox_goldens.py"
@@ -210,6 +211,7 @@ jobs:
           test "${#C[@]}" -eq 1 && test "${#L[@]}" -eq 1
           APK_TOOL="$(find "$SDK_DIR/staging_dir/host" -type f -name apk -perm -111 -print -quit)"
           test -n "$APK_TOOL"
+          "$APK_TOOL" add --help 2>&1 | grep -q -- "--force-reinstall"
           "$APK_TOOL" adbdump "${C[0]}" > client.meta
           "$APK_TOOL" adbdump "${L[0]}" > luci.meta
           grep -q 'name: openrung-client' client.meta
@@ -292,6 +294,8 @@ jobs:
           set -eux
           ! grep -Eq 'contents:[[:space:]]*write|gh release|release upload|git push|refs/tags|--clobber' .github/workflows/validate-universal-9.9.9.1.yml
           grep -Fq 'openrung-universal-v9.9.9.1' install.sh
+          grep -Fq 'opkg install --force-reinstall' install.sh
+          grep -Fq 'apk add --allow-untrusted --force-reinstall' install.sh
 
   verify-ipk-install-contract:
     name: Verify IPK metadata and postinst UCI preservation
