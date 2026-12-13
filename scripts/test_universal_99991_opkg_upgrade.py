@@ -118,6 +118,8 @@ exit 0
 """
     config.write_text(fixture)
     before = hashlib.sha256(config.read_bytes()).hexdigest()
+    action_log = tmp / "openrung-rc-common.log"
+    action_log.write_text("")
 
     print("Upgrading isolated OpenWrt rootfs to 9.9.9.1-r1")
     chroot(root, "opkg install /tmp/openrung-client-9.9.9.1-r1.ipk")
@@ -129,9 +131,9 @@ exit 0
     installed = [b for b in blocks if re.search(r"(?m)^Package: openrung-client$", b)]
     if len(installed) != 1 or not re.search(r"(?m)^Version: 9\.9\.9\.1-r1$", installed[0]):
         fail("opkg status does not show openrung-client 9.9.9.1-r1 after upgrade")
-    actions = (tmp / "openrung-rc-common.log").read_text().splitlines()
-    if not actions or not any("enable" in line for line in actions):
-        fail("package postinst did not invoke init enable")
+    actions = action_log.read_text().splitlines()
+    if len(actions) != 1 or "enable" not in actions[0] or "restart" in actions[0]:
+        fail(f"disabled user configuration should only invoke init enable on upgrade, got {actions}")
     print("PASS real opkg install -> upgrade: 9.9.9.0-r1 to 9.9.9.1-r1")
     print("PASS UCI preservation: /etc/config/openrung SHA256 unchanged across upgrade")
     print("PASS postinst: init enable hook executed; service start intentionally suppressed in chroot")
