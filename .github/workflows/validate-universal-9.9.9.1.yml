@@ -8,6 +8,7 @@ on:
       - ".github/workflows/validate-universal-9.9.9.1.yml"
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/patch_openrung_linux_direct.py"
+      - "scripts/sync_openrung_singbox_goldens.py"
       - "package/openrung-client/**"
       - "package/luci-app-openrung/**"
       - "assets/**"
