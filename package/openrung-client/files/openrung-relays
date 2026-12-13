@@ -8,7 +8,7 @@ CACHE=/tmp/openrung-relays.json
 ERROR=/tmp/openrung-relays.error
 LAST=/tmp/openrung-relays.last_refresh
 LOCK=/tmp/openrung-relays.lock
-TMP="/tmp/openrung-relays.$.json"
+TMP="/tmp/openrung-relays.tmp.json"
 mkdir "$LOCK" 2>/dev/null || { echo "A relay directory refresh is already running." >"$ERROR"; exit 1; }
 trap 'rm -f "$TMP"; rmdir "$LOCK" 2>/dev/null || true' EXIT
 trap 'exit 1' HUP INT TERM
