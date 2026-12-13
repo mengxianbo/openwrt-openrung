@@ -107,7 +107,7 @@ def run_postinst_contract(script: bytes) -> None:
         config.write_text(fixture.replace("option enabled '1'", "option enabled '0'"))
         before = hashlib.sha256(config.read_bytes()).hexdigest()
         subprocess.run(["chroot", str(root), "/bin/sh", "/tmp/postinst-pkg"],
-                       check=True, env={"PATH": "/usr/bin:/bin", "IPKG_INSTROOT": ""})
+                       check=True, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "IPKG_INSTROOT": ""})
         actions = (root / "var/log/openrung-actions").read_text().splitlines()
         if actions != ["enable"]:
             fail(f"disabled config should only enable init script, got {actions}")
