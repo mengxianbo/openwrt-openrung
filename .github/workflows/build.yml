@@ -399,6 +399,10 @@ jobs:
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
           sh -n package/openrung-client/openrung-ipv6-policy
+          sh -n package/openrung-client/files/openrung-identity-reset
+          grep -Fq 'installation-key.pem' package/openrung-client/files/openrung-identity-reset
+          grep -Fq 'user-id.json' package/openrung-client/files/openrung-identity-reset
+          grep -Fq '重新生成新身份' package/luci-app-openrung/openrung.lua
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
           grep -Fq 'input.type = "password"' package/luci-app-openrung/openrung.lua
@@ -600,6 +604,7 @@ jobs:
               test -x /usr/libexec/openrung-client.bin
               test -x /usr/libexec/openrung-passwall-guard
               test -x /usr/libexec/openrung-ipv6-policy
+              test -x /usr/libexec/openrung-identity-reset
               test -s /usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
               grep -Fq "option enabled '1'" /etc/config/openrung
               grep -Fq "option dns_primary '1.1.1.1'" /etc/config/openrung
