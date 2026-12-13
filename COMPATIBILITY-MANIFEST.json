@@ -6,7 +6,7 @@
   "baseline_commit": "24670e7f98d880b7e580b21d2c9f246e67b0213f",
   "universal_version": "9.9.9.1",
   "release_tag": "openrung-universal-v9.9.9.1",
-  "status": "unified-release-build-pending",
+  "status": "released-9.9.9.1",
   "scope": {
     "cpu_architectures": [
       "x86_64",
@@ -46,7 +46,7 @@
       "firmware": "Official OpenWrt x86/64",
       "package_manager": "opkg",
       "package_format": "ipk",
-      "status": "previous 9.9.9 assets reused; checksum verified"
+      "status": "9.9.9.1 release assets uploaded; runtime acceptance is device-specific"
     },
     {
       "firmware": "Official OpenWrt x86/64",
@@ -59,7 +59,7 @@
       "package_manager": "opkg",
       "package_format": "ipk",
       "asset_family": "aarch64_generic",
-      "status": "CI package build passed; runtime acceptance pending"
+      "status": "9.9.9.1 release assets uploaded; runtime acceptance pending"
     },
     {
       "firmware": "Official OpenWrt ARMv7",
@@ -92,10 +92,10 @@
     "change_luci_layout": false
   },
   "package_assets": {
-    "x86_64_ipk_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
-    "x86_64_ipk_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
-    "x86_64_apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
-    "x86_64_apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
+    "x86_64_ipk_client": "openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk",
+    "x86_64_ipk_luci": "luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk",
+    "x86_64_apk_client": "openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk",
+    "x86_64_apk_luci": "luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk",
     "arm64_client": "openrung-client_aarch64_generic.ipk",
     "arm64_luci": "luci-app-openrung_all_aarch64_generic.ipk",
     "armv7_client": "openrung-client_arm_cortex-a15_neon-vfpv4.ipk",
