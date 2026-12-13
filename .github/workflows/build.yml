@@ -2,7 +2,13 @@
 name: Build OpenRung OpenWrt IPK
 
 on:
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      package_version:
+        description: "Formal package version for immutable release builds; empty keeps the PR relaytest suffix"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       openrung_ref:
@@ -139,7 +145,10 @@ jobs:
 
           # Feature artifacts must never be mistaken for protected production 9.9.9.2-r1 packages.
           # The monotonically increasing run number makes repeated test builds distinguishable.
-          VERSION="9.9.9.2-r1+relaytest.${GITHUB_RUN_NUMBER}"
+          VERSION="${{ inputs.package_version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="9.9.9.3-r1+relaytest.${GITHUB_RUN_NUMBER}"
+          fi
 
           mkdir -p out \
             work/client/usr/bin \
