@@ -183,7 +183,7 @@ if relay_directory_is_fresh(relay_directory) then
         local name = relay.label
         if not name or name == "" then name = relay.city or relay.country or relay.id end
         relay_id:value(relay.id, string.format("%s - %s - %s", place, name, latency))
-        if relay.id == uci:get("openrung", "main", "relay_id") then seen = true end
+        if relay.id == m.uci:get("openrung", "main", "relay_id") then seen = true end
     end
     configured_relay_id = uci:get("openrung", "main", "relay_id")
     if configured_relay_id and configured_relay_id ~= "" and not seen then
