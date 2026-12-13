@@ -22,7 +22,26 @@ read_value(){
 [ "$(id -u)" = 0 ] || die "请使用 root 用户执行。"
 [ -r /etc/openwrt_release ] || die "当前系统不是可识别的 OpenWrt。"
 ID="$(read_value /etc/openwrt_release DISTRIB_ID)"
-[ "$ID" = OpenWrt ] || die "当前仅开放官方 OpenWrt；检测到 ${ID:-未知}。"
+if [ "$ID" != OpenWrt ]; then
+ OS_ID="$(read_value /etc/os-release ID)"
+ OS_TARGET="$(read_value /etc/os-release OPENWRT_BOARD)"
+ OS_ARCH="$(read_value /etc/os-release OPENWRT_ARCH)"
+ DIST_TARGET="$(read_value /etc/openwrt_release DISTRIB_TARGET)"
+ DIST_ARCH="$(read_value /etc/openwrt_release DISTRIB_ARCH)"
+ DIST_DESC="$(read_value /etc/openwrt_release DISTRIB_DESCRIPTION)"
+ case "$ID" in
+  1004)
+   [ "$OS_ID" = openwrt ] &&
+   [ -n "$DIST_DESC" ] &&
+   case "$DIST_DESC" in OpenWrt*) true ;; *) false ;; esac &&
+   [ -n "$DIST_TARGET" ] && [ "$DIST_TARGET" = "$OS_TARGET" ] &&
+   [ -n "$DIST_ARCH" ] && [ "$DIST_ARCH" = "$OS_ARCH" ] ||
+    die "定制系统标识 1004 未通过 OpenWrt 身份、目标平台和架构一致性检查。"
+   say "已识别经核验的 OpenWrt 定制发行版：$DIST_DESC"
+   ;;
+  *) die "当前仅开放官方 OpenWrt 或经过核验的定制 OpenWrt；检测到 ${ID:-未知}。" ;;
+ esac
+fi
 MACHINE="$(uname -m 2>/dev/null || echo unknown)"
 [ -n "$(command -v sha256sum 2>/dev/null || true)" ] || die "缺少 sha256sum。"
 if command -v apk >/dev/null 2>&1 && command -v opkg >/dev/null 2>&1; then die "同时检测到 apk 和 opkg，拒绝猜测包管理器。"
