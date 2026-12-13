@@ -291,3 +291,31 @@ jobs:
           set -eux
           ! grep -Eq 'contents:[[:space:]]*write|gh release|release upload|git push|refs/tags|--clobber' .github/workflows/validate-universal-9.9.9.1.yml
           grep -Fq 'openrung-universal-v9.9.9.1' install.sh
+
+  verify-ipk-install-contract:
+    name: Verify IPK metadata and upgrade configuration preservation
+    runs-on: ubuntu-24.04
+    needs:
+      - package-x86-ipk
+      - package-arm
+      - package-apkv3
+      - safety-summary
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: universal-9.9.9.1-openwrt-24.10.3-*-ipk
+          path: artifacts
+          merge-multiple: true
+      - name: Validate all IPK architectures and execute postinst in an isolated chroot
+        run: |
+          set -eux
+          python3 -m py_compile scripts/test_universal_99991_ipk_contract.py
+          sudo python3 scripts/test_universal_99991_ipk_contract.py
+          cat artifacts/IPK-SHA256SUMS-verified
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-9.9.9.1-verified-ipk-sha256
+          path: artifacts/IPK-SHA256SUMS-verified
+          if-no-files-found: error
+          retention-days: 14
