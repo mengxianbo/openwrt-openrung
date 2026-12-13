@@ -160,20 +160,8 @@ function directory_view.cfgvalue()
         html[#html + 1] = '<p style="color:#c00">' .. translate("已获取的签名节点目录确实过期，请重新刷新。") .. '</p>'
         return table.concat(html)
     end
-    html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
-    html[#html + 1] = '<div style="overflow-x:auto"><table class="table">'
-    html[#html + 1] = '<tr><th>' .. translate("国家/地区") .. '</th><th>' .. translate("节点名称") .. '</th><th>Relay ID</th><th>' .. translate("TCP 建连延迟") .. '</th><th>' .. translate("目录状态") .. '</th><th>' .. translate("节点来源") .. '</th></tr>'
-    for _, relay in ipairs(data.relays) do
-        local place = relay.country or relay.country_code or "-"
-        if relay.city and relay.city ~= "" then place = place .. " / " .. relay.city end
-        local name = relay.label
-        if not name or name == "" then name = relay.city or relay.country or relay.id end
-        local latency = "探测失败"
-        if type(relay.probe_ms) == "number" then latency = tostring(relay.probe_ms) .. " ms" end
-        local source = relay.node_class == "foundation" and "Foundation" or "Volunteer"
-        html[#html + 1] = '<tr><td>' .. html_escape(place) .. '</td><td>' .. html_escape(name) .. '</td><td><code>' .. html_escape(relay.id) .. '</code></td><td>' .. html_escape(latency) .. '</td><td>' .. translate("有效") .. '</td><td>' .. html_escape(source) .. '</td></tr>'
-    end
-    html[#html + 1] = '</table></div>'
+    html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个真实可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
+    html[#html + 1] = '<p>' .. translate("节点明细已收起，请在下方“手动选择 Relay”中选择节点；选项显示真实 TCP 建连延迟。") .. '</p>'
     return table.concat(html)
 end
 
@@ -277,10 +265,8 @@ status.rawhtml = false
 function status.cfgvalue()
     local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:ABF9\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
     local process = sys.call("pidof openrung-client.bin >/dev/null 2>&1") == 0
-    local recent = sys.exec("logread -e openrung 2>/dev/null | tail -n 4")
-    if listening then return translate("本地代理已监听：127.0.0.1:44025；最近连接日志：") .. (recent or "") end
-    if process then return translate("服务运行中，正在自动发现/连接节点；SOCKS5 尚未监听。") .. (recent or "") end
-    if recent and recent ~= "" then return translate("服务未运行或正在等待自动重试：") .. recent end
+    if listening then return translate("本地代理已监听：127.0.0.1:44025。") end
+    if process then return translate("服务运行中，正在自动发现/连接节点；SOCKS5 尚未监听。") end
     return translate("服务未运行。请开启服务，或执行 /etc/init.d/openrung restart。")
 end
 
