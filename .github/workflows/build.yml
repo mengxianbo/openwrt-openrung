@@ -173,6 +173,10 @@ jobs:
             package/openrung-client/openrung-ipv6-policy \
             work/client/usr/libexec/openrung-ipv6-policy
 
+          install -m 0755 \\
+            package/openrung-client/files/openrung-identity-reset \\
+            work/client/usr/libexec/openrung-identity-reset
+
           # opkg runs this after installation to register the init script.
           install -m 0755 \
             package/openrung-client/openrung.postinst \
