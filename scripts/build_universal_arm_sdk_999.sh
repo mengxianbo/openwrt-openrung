@@ -52,6 +52,7 @@ tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/bin/openrun
 tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './etc/init.d/openrung'
 tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/libexec/openrung-passwall-guard'
 tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/libexec/openrung-ipv6-policy'
+tar -xOzf "$CLIENT_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/libexec/openrung-identity-reset'
 tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/lib/lua/luci/controller/openrung.lua'
 tar -xOzf "$LUCI_IPK" ./data.tar.gz | tar -tzf - | grep -Fx './usr/lib/lua/luci/model/cbi/openrung/main.lua'
 
