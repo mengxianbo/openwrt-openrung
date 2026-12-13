@@ -65,7 +65,7 @@ done
 old_client_id=""
 old_user_id=""
 [ ! -f "$BACKUP/client-id" ] || old_client_id="$(cat "$BACKUP/client-id")"
-[ ! -f "$BACKUP/user-id.json" ] || old_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$BACKUP/user-id.json" | head -n 1)"
+[ ! -f "$BACKUP/user-id.json" ] || old_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BACKUP/user-id.json" | head -n 1)"
 
 log "Starting identity regeneration"
 "$INIT" stop
@@ -87,7 +87,7 @@ while [ "$attempt" -lt 120 ]; do
        [ -s "$STATE_DIR/user-id.json" ] &&
        grep -q '"user_id"[[:space:]]*:' "$STATE_DIR/user-id.json"; then
         new_client_id="$(cat "$STATE_DIR/client-id")"
-        new_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$STATE_DIR/user-id.json" | head -n 1)"
+        new_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$STATE_DIR/user-id.json" | head -n 1)"
         if [ -n "$new_client_id" ] &&
            [ -n "$new_user_id" ] &&
            [ "$new_client_id" != "$old_client_id" ] &&
