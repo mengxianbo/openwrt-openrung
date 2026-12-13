@@ -177,8 +177,33 @@ def main() -> None:
                 fail(f"{filename}: forbidden legacy logo included")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         manifest.append(f"{digest}  {filename}")
+        luci_filename = {
+            "x86_64": "luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk",
+            "aarch64_generic": "luci-app-openrung_all_aarch64_generic.ipk",
+            "arm_cortex-a15_neon-vfpv4": "luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk",
+            "arm_xscale": "luci-app-openrung_all_arm_xscale.ipk",
+        }[arch]
+        luci_path = ARTIFACTS / luci_filename
+        if not luci_path.is_file():
+            fail(f"missing expected LuCI IPK: {luci_filename}")
+        with tarfile.open(luci_path, "r:gz") as luci_outer:
+            luci_control = nested_tar(luci_outer, "./control.tar.gz")
+            luci_member = luci_control.extractfile("./control")
+            if luci_member is None:
+                fail(f"{luci_filename}: missing control metadata")
+            luci_meta = parse_control(luci_member.read())
+            if luci_meta.get("Package") != "luci-app-openrung":
+                fail(f"{luci_filename}: wrong package name")
+            if luci_meta.get("Version") != "9.9.9.1-r1" or luci_meta.get("Architecture") != "all":
+                fail(f"{luci_filename}: wrong LuCI version or architecture")
+            luci_data = nested_tar(luci_outer, "./data.tar.gz")
+            luci_members = {m.name for m in luci_data.getmembers() if m.isfile()}
+            if any("xiejianxian-logo.svg" in name for name in luci_members):
+                fail(f"{luci_filename}: forbidden legacy logo included")
+        luci_digest = hashlib.sha256(luci_path.read_bytes()).hexdigest()
+        manifest.append(f"{luci_digest}  {luci_filename}")
         found.add(arch)
-        print(f"PASS IPK {arch}: {filename} sha256={digest}")
+        print(f"PASS IPK {arch}: client={digest} luci={luci_digest}")
     if found != set(EXPECTED):
         fail("not all expected architectures were inspected")
     if script_reference is None:
