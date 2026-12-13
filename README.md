@@ -89,56 +89,82 @@ ss -lnt 2>/dev/null | grep '127.0.0.1:44025' \
 - **配置：** 安装器启用服务，不应要求用户清空 `/etc/config/openrung`。升级时如包管理器提示配置文件冲突，请保留现有配置并检查生成的 opkg/apk 新配置文件，不要直接覆盖。
 - **卸载：** 请先在 LuCI 或命令行停止服务，再使用设备当前包管理器卸载对应的 `openrung-client` 与 `luci-app-openrung`。卸载前备份配置；不要手动删除不确定归属的系统网络文件。
 
-## Cloudflare Worker 官方域名反代与优选 IP
+## Cloudflare Worker 官方 Broker 反向代理与优选 IP
 
-本节说明的是**可选的 HTTP(S) 反向代理接入方式**，不是安装器必需组件，也不会自动替用户创建 Worker、修改 DNS 或更改 OpenRung 节点配置。
+仓库已同步提供 Worker 反代源码：[cloudflare-worker/openrung-broker-proxy.js](cloudflare-worker/openrung-broker-proxy.js)。
 
-### 工作方式
+### 固定上游反代代码
 
-```text
-OpenRung / 支持 HTTP(S) 代理的客户端
-          |
-          | HTTPS：请求 Worker 自定义域名
-          | DNS 可按需使用 Cloudflare 优选 IP
-          v
-Cloudflare 边缘网络 / Worker
-          |
-          | Worker 按固定上游主机名发起 HTTPS 请求
-          | TLS 校验针对官方上游主机名
-          v
-官方源站域名
+Worker 将客户端请求固定转发到官方 Broker 主机 `broker.openrung.org`，不接受客户端传入的任意上游主机名。原始请求路径、查询参数、方法、请求头、请求正文和 WebSocket Upgrade 请求属性通过 `Request` 传递；上游使用 HTTPS。
+
+```javascript
+const UPSTREAM_HOST = "broker.openrung.org";
+
+export default {
+  async fetch(request, env, ctx) {
+    try {
+      // 获取客户端原始请求地址
+      const incomingUrl = new URL(request.url);
+
+      // 构造官方 Broker 上游地址
+      const upstreamUrl = new URL(incomingUrl);
+
+      upstreamUrl.protocol = "https:";
+      upstreamUrl.hostname = UPSTREAM_HOST;
+      upstreamUrl.port = "";
+
+      // 保留原始路径、查询参数、请求方法、
+      // 请求头、请求正文及 WebSocket 请求属性
+      const upstreamRequest = new Request(
+        upstreamUrl.toString(),
+        request
+      );
+
+      // 转发到官方 Broker
+      const response = await fetch(upstreamRequest);
+
+      // 原样返回上游响应
+      return response;
+
+    } catch (error) {
+      return new Response(
+        "OpenRung Reverse Proxy Error: " + error.message,
+        {
+          status: 502,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        }
+      );
+    }
+  }
+};
 ```
 
-- **上游主机名：** Worker 固定转发到官方服务域名，保持官方源站 Host 和 TLS SNI 语义；不要把官方源站域名改成一个未经验证的 IP。
-- **反代入口：** 将 Worker 绑定到自己控制的域名，例如 `proxy.example.com`。使用 Cloudflare 管理的 Worker Custom Domain 或 Route，并确保域名 DNS 记录按 Cloudflare 要求配置。
-- **优选 IP：** 如果你的目的，是让客户端连接 Worker 入口时使用自己测试出的 Cloudflare 边缘优选 IP，应在客户端侧对 Worker 入口域名做受控 DNS 解析/映射，同时保留 URL 主机名、HTTPS 证书校验和 TLS SNI 为 Worker 域名。不要把优选 IP 直接写成 HTTPS URL 的主机名。
-- **源站 IP 与边缘 IP 不同：** 客户端优选的是 Cloudflare 边缘入口 IP；Worker 到官方源站的连接由 Cloudflare Worker 运行环境建立。普通 Worker `fetch()` 并不等于允许用户任意指定官方源站的 TCP 连接 IP。若你想优选的是**官方源站 IP**，需要另行设计并验证受支持的源站解析/路由方式，不能把边缘优选 IP 与源站 IP 混为一谈。
-
-### 创建 Worker 的基本步骤
+### 部署步骤
 
 1. 在 Cloudflare Dashboard 创建 Worker。
-2. 在 Worker 的设置中配置固定上游主机名变量（例如 `ORIGIN_HOST`），值填写官方服务的主机名，不带协议、路径或端口。
-3. 在 Worker 代码中只允许转发到该固定上游；不要把用户传入的任意 URL 直接交给 `fetch()`，否则会形成开放代理并带来 SSRF 风险。
-4. 为 Worker 绑定自己控制的自定义域名，并确认 HTTPS 正常。
-5. 先用普通 HTTP(S) 请求验证状态码、响应内容、重定向、请求方法及必要请求头，再逐步切换客户端入口。
-6. 通过 Cloudflare 优选 IP 测试工具选出可用边缘 IP 后，在客户端 DNS 层为 Worker 域名设置优选解析；保留 Worker 域名作为访问主机名/SNI。优选结果应定期复测，失效时恢复正常 DNS 解析。
+2. 将上面的完整代码部署到 Worker；也可以直接使用仓库中的源码文件。
+3. 为 Worker 绑定自己控制的自定义域名，并确认 HTTPS 访问正常。
+4. 客户端使用该 Worker 自定义域名作为反代入口；路径和查询参数会原样传给官方 Broker。
+5. 先验证普通 HTTPS 请求，再验证实际 Broker 请求和 WebSocket 双向连接。只有实际握手及业务请求成功，才算反代可用。
 
-### Worker 适用范围与重要限制
+### Cloudflare 优选 IP
 
-- 普通 Worker `fetch()` 适合 HTTP(S) 请求反代。
-- WebSocket 需要单独实现并验证 Upgrade/双向转发；不能因为普通 HTTP 反代成功，就认为 WebSocket 已经可用。
-- Cloudflare Worker 不是任意 TCP/UDP 转发器。不能仅凭此方案宣称 VLESS 原始 TCP、UDP/XUDP、SO_MARK 或 OpenRung 的 SOCKS5 出站已被 Worker 接管。
-- Worker 反代是否可用，取决于官方上游服务是否允许该请求方式、路径、Host、TLS 及 Cloudflare 网络访问；不要绕过上游鉴权或证书校验。
-- 不要将管理接口、密钥、令牌或私人配置写入公开 Worker 源码。必要时使用 Worker Secrets，并限制访问来源/路径。
-- 本 README 的 Worker 说明是网络接入部署指南，不代表 Universal 9.9.9.1 已内置 Worker 客户端或自动切换逻辑。
+- 优选 IP 应用于客户端连接 Worker 自定义域名时使用的 Cloudflare 边缘 IP。
+- 即使客户端通过优选 IP 建立连接，URL 主机名仍应保持 Worker 自定义域名，以便 HTTPS 证书校验和 TLS SNI 正确。
+- Worker 到官方 Broker 的连接仍由 Cloudflare Worker 运行环境发起，目标固定为 `broker.openrung.org`；客户端侧的边缘优选 IP 不会改变官方源站解析。
+- 优选 IP 可能随网络和时间变化，失效时恢复正常 DNS 解析并重新测试。
 
-### 故障排查
+### 适用范围与限制
 
-- **Worker 返回 404/403：** 检查 Worker 路由、自定义域名、上游路径及上游访问策略。
-- **502/连接失败：** 检查 `ORIGIN_HOST`、上游 TLS 证书、源站可达性和 Worker 日志。
-- **证书或主机名错误：** 确认客户端访问的是 Worker 自定义域名，Worker 转发目标是官方上游主机名；不要用裸 IP 替代 HTTPS URL 主机名。
-- **优选 IP 失效：** 暂时恢复 Worker 域名的正常 DNS 解析，再重新测试边缘 IP。优选 IP 会随网络和时间变化，不保证永久可用。
-- **代理协议无法连接：** 先确认目标流量是否为 HTTP(S)/已实现的 WebSocket。普通 Worker HTTP 反代不能替代原始 TCP/UDP 代理。
+- 此 Worker 是固定官方 Broker 主机的 HTTP(S) 反向代理，不是通用任意 URL 代理。
+- 代码通过 `fetch()` 转发请求；WebSocket 是否能正常工作仍需在 Cloudflare Worker 实际部署后验证 Upgrade 握手和双向数据。
+- Worker 不能因此被视为任意 TCP/UDP 转发器，也不能据此宣称 VLESS 原始 TCP、UDP/XUDP、SO_MARK 或 OpenRung SOCKS5 出站已由 Worker 接管。
+- 此 Worker 仅提供 Broker 请求入口，不会自动修改 OpenRung 客户端配置，也不会更改网关、DHCP、防火墙、NAT 或 DNS。
+- 反代是否可用取决于官方 Broker 对请求路径、鉴权、请求方法及 Cloudflare 网络访问的支持情况。
+- 502 表示 Worker 转发过程发生异常；请同时检查 Worker 日志和官方 Broker 可达性。
 
 ## 不可变的生产行为
 
