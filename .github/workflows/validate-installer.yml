@@ -44,4 +44,4 @@ jobs:
           grep -Fq 'arm_cortex-a15_neon-vfpv4' install.sh
           grep -Fq 'arm_xscale' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
-          ! grep -Eq 'openrung-universal-v(1\\.2\\.6|5\\.6\\.5)' install.sh
+          ! grep -Eq 'openrung-universal-v(1\.2\.6|5\.6\.5)' install.sh
