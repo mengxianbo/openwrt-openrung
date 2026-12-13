@@ -10,6 +10,7 @@ define Package/openrung-client
   SECTION:=net
   CATEGORY:=Network
   TITLE:=OpenRung CLI client
+  DEPENDS:=+jsonfilter
   URL:=https://github.com/openrung/openrung
   LICENSE:=GPL-3.0-or-later
 endef
