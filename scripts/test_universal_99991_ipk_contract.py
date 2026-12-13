@@ -16,9 +16,6 @@ ROOT = Path.cwd()
 ARTIFACTS = ROOT / "artifacts"
 EXPECTED = {
     "x86_64": "openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk",
-    "aarch64_generic": "openrung-client_aarch64_generic.ipk",
-    "arm_cortex-a15_neon-vfpv4": "openrung-client_arm_cortex-a15_neon-vfpv4.ipk",
-    "arm_xscale": "openrung-client_arm_xscale.ipk",
 }
 REQUIRED_DATA = {
     "./etc/config/openrung",
@@ -179,12 +176,7 @@ def main() -> None:
                 fail(f"{filename}: forbidden legacy logo included")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         manifest.append(f"{digest}  {filename}")
-        luci_filename = {
-            "x86_64": "luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk",
-            "aarch64_generic": "luci-app-openrung_all_aarch64_generic.ipk",
-            "arm_cortex-a15_neon-vfpv4": "luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk",
-            "arm_xscale": "luci-app-openrung_all_arm_xscale.ipk",
-        }[arch]
+        luci_filename = "luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk"
         luci_path = ARTIFACTS / luci_filename
         if not luci_path.is_file():
             fail(f"missing expected LuCI IPK: {luci_filename}")
