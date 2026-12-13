@@ -172,6 +172,9 @@ replace_once("connectcore/client/singbox_config_test.go",
 \t}
 \tif proxy["routing_mark"].(float64) != 20306 {
 \t\tt.Fatalf("VLESS upstream must use routing_mark 0x4f52, got %+v", proxy["routing_mark"])
+\t}
+\tif proxy["tcp_fast_open"] != true {
+\t\tt.Fatalf("VLESS upstream must enable TCP Fast Open, got %+v", proxy["tcp_fast_open"])
 \t}''')
 
 # The OpenWrt package runs in proxy mode. sing-box's default "info" level
