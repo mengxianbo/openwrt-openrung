@@ -2,7 +2,7 @@
 # Fetch the broker's signed relay directory through the OpenRung client.
 # The client verifies the signed response and applies SO_MARK=0x4f52 to
 # broker requests and TCP latency probes. Never call the Broker from LuCI JS.
-set -eu
+set -e
 
 # OpenWrt /lib/functions.sh references this variable under set -u.
 # It is normally provided by opkg maintainer scripts, but not at runtime.
