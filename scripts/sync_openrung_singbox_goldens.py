@@ -26,14 +26,6 @@ for path in sorted(golden_dir.glob("*.golden.json")):
             checked_vless += 1
             outbound["routing_mark"] = 20306
 
-    # The pinned upstream generator emits these DNS cache defaults in every
-    # generated configuration. Mirror the actual upstream output in fixtures;
-    # this changes test goldens only, never runtime configuration.
-    dns_config = data.setdefault("dns", {})
-    if dns_config:
-        dns_config["cache_capacity"] = 4096
-        dns_config["disable_cache"] = False
-        dns_config["disable_expire"] = False
     dns_servers = dns_config.get("servers", [])
     fakeip_enabled = any(
         isinstance(server, dict)
