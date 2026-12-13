@@ -1,0 +1,291 @@
+name: Validate OpenRung Universal 9.9.9.1 artifacts
+
+on:
+  push:
+    branches:
+      - validate/universal-9.9.9.1-artifacts
+    paths:
+      - ".github/workflows/validate-universal-9.9.9.1.yml"
+      - "scripts/build_universal_arm_sdk.sh"
+      - "scripts/patch_openrung_linux_direct.py"
+      - "package/openrung-client/**"
+      - "package/luci-app-openrung/**"
+      - "assets/**"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: universal-99991-validation-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  OPENRUNG_VERSION: "9.9.9.1"
+  OPENRUNG_EXPECTED_VERSION: "9.9.9.1"
+  UPSTREAM_COMMIT: "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
+
+jobs:
+  cross-compile:
+    name: Linux ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: amd64
+            goarch: amd64
+            goarm: ""
+            expected_elf: "ELF 64-bit.*x86-64"
+          - name: arm64
+            goarch: arm64
+            goarm: ""
+            expected_elf: "ELF 64-bit.*ARM aarch64"
+          - name: armv5
+            goarch: arm
+            goarm: "5"
+            expected_elf: "ELF 32-bit.*ARM"
+          - name: armv7
+            goarch: arm
+            goarm: "7"
+            expected_elf: "ELF 32-bit.*ARM"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y file python3
+      - name: Validate packaging scripts and regression tests
+        run: |
+          set -eux
+          bash -n scripts/build_universal_arm_sdk.sh
+          sh -n scripts/test_passwall_guard.sh
+          sh scripts/test_passwall_guard.sh
+          sh -n scripts/test_passwall_guard_iptables.sh
+          sh scripts/test_passwall_guard_iptables.sh
+          sh -n scripts/test_passwall_guard_ipv6.sh
+          sh scripts/test_passwall_guard_ipv6.sh package/openrung-client/files/openrung-passwall-guard
+          sh -n package/openrung-client/files/openrung-ipv6-policy
+          python3 -m py_compile scripts/patch_openrung_linux_direct.py
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+      - name: Checkout pinned official OpenRung source
+        run: |
+          set -eux
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin "$UPSTREAM_COMMIT"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_COMMIT"
+      - name: Apply Linux direct-WAN socket protection patch
+        run: |
+          set -eux
+          python3 scripts/patch_openrung_linux_direct.py upstream
+          cd upstream
+          gofmt -w \
+            cmd/client/host.go cmd/client/headless.go cmd/client/tui.go \
+            cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go \
+            cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go \
+            internal/enginepunch/enginepunch.go internal/punch/session.go \
+            internal/punch/socket_protection.go internal/punch/socket_protection_other.go \
+            internal/punch/socket_protection_test.go \
+            connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
+      - name: Test actual Linux IPv4 and IPv6 SO_MARK, DNS, and VLESS socket protection
+        if: matrix.name == 'amd64'
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          set -eux
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+      - name: Cross-compile pinned OpenRung client
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          set -eux
+          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' \
+            -o "../openrung-client-linux-${{ matrix.name }}" ./cmd/client
+          file "../openrung-client-linux-${{ matrix.name }}" | grep -E "${{ matrix.expected_elf }}"
+          test -s "../openrung-client-linux-${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-client-linux-${{ matrix.name }}
+          path: openrung-client-linux-${{ matrix.name }}
+          if-no-files-found: error
+          retention-days: 14
+
+  package-x86-ipk:
+    name: OpenWrt 24.10.3 x86_64 IPK
+    runs-on: ubuntu-24.04
+    needs: cross-compile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openrung-client-linux-amd64
+          path: sdk-input
+      - name: Install SDK dependencies and fetch verified SDK
+        env:
+          SDK_URL: https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-sdk-24.10.3-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+          SDK_SHA256: 5e189d938c2320c4c86a9565133970436a7ddf684ef8d01ee1c18c561c4ed643
+        run: |
+          set -eux
+          sudo apt-get update
+          sudo apt-get install -y file make gcc g++ zstd python3 rsync unzip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
+          curl -fL "$SDK_URL" -o sdk.tar.zst
+          echo "$SDK_SHA256  sdk.tar.zst" | sha256sum -c -
+          tar --zstd -xf sdk.tar.zst
+          SDK_DIR="$(find "$PWD" -maxdepth 1 -type d -name 'openwrt-sdk-*' -print -quit)"
+          test -n "$SDK_DIR"
+          sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.1/' package/openrung-client/Makefile package/luci-app-openrung/Makefile
+          mkdir -p "$SDK_DIR/dl" "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
+          install -m 0755 sdk-input/openrung-client-linux-amd64 "$SDK_DIR/dl/openrung-client.bin"
+          cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
+          cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
+          make -C "$SDK_DIR" defconfig
+          make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
+          mapfile -t C < <(find "$SDK_DIR/bin/packages" -type f -name 'openrung-client_*.ipk')
+          mapfile -t L < <(find "$SDK_DIR/bin/packages" -type f -name 'luci-app-openrung_*.ipk')
+          test "${#C[@]}" -eq 1 && test "${#L[@]}" -eq 1
+          CONTROL="$(mktemp)"
+          tar -xOzf "${C[0]}" ./control.tar.gz | tar -xzOf - ./control > "$CONTROL"
+          grep -Fx 'Version: 9.9.9.1-r1' "$CONTROL"
+          grep -Fx 'Architecture: x86_64' "$CONTROL"
+          tar -xOzf "${L[0]}" ./control.tar.gz | tar -xzOf - ./control | grep -Fx 'Version: 9.9.9.1-r1'
+          mkdir -p output
+          cp "${C[0]}" output/openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk
+          cp "${L[0]}" output/luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-9.9.9.1-openwrt-24.10.3-x86_64-ipk
+          path: output/*
+          if-no-files-found: error
+          retention-days: 14
+
+  package-apkv3:
+    name: OpenWrt 25.12.6 x86_64 APKv3
+    runs-on: ubuntu-24.04
+    needs: cross-compile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openrung-client-linux-amd64
+          path: sdk-input
+      - name: Build and verify APKv3 packages
+        env:
+          SDK_URL: https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          SDK_SHA256: 1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc
+        run: |
+          set -eux
+          sudo apt-get update
+          sudo apt-get install -y file make gcc g++ zstd python3 rsync unzip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
+          curl -fL "$SDK_URL" -o sdk.tar.zst
+          echo "$SDK_SHA256  sdk.tar.zst" | sha256sum -c -
+          tar --zstd -xf sdk.tar.zst
+          SDK_DIR="$(find "$PWD" -maxdepth 1 -type d -name 'openwrt-sdk-*' -print -quit)"
+          test -n "$SDK_DIR"
+          sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.1/' package/openrung-client/Makefile package/luci-app-openrung/Makefile
+          mkdir -p "$SDK_DIR/dl" "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
+          install -m 0755 sdk-input/openrung-client-linux-amd64 "$SDK_DIR/dl/openrung-client.bin"
+          cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
+          cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
+          make -C "$SDK_DIR" defconfig
+          make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
+          mapfile -t C < <(find "$SDK_DIR/bin/packages" -type f -name 'openrung-client-*.apk')
+          mapfile -t L < <(find "$SDK_DIR/bin/packages" -type f -name 'luci-app-openrung-*.apk')
+          test "${#C[@]}" -eq 1 && test "${#L[@]}" -eq 1
+          APK_TOOL="$(find "$SDK_DIR/staging_dir/host" -type f -name apk -perm -111 -print -quit)"
+          test -n "$APK_TOOL"
+          "$APK_TOOL" adbdump "${C[0]}" > client.meta
+          "$APK_TOOL" adbdump "${L[0]}" > luci.meta
+          grep -q 'name: openrung-client' client.meta
+          grep -q 'version: 9.9.9.1-r1' client.meta
+          grep -Eq '^[[:space:]]*arch:[[:space:]]*x86_64[[:space:]]*$' client.meta
+          grep -q 'version: 9.9.9.1-r1' luci.meta
+          mkdir -p output
+          cp "${C[0]}" output/openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk
+          cp "${L[0]}" output/luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-9.9.9.1-openwrt-25.12.6-x86_64-apkv3
+          path: output/*
+          if-no-files-found: error
+          retention-days: 14
+
+  package-arm:
+    name: OpenWrt 24.10.3 ${{ matrix.name }} IPK
+    runs-on: ubuntu-24.04
+    needs: cross-compile
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: armv5
+            artifact: openrung-client-linux-armv5
+            url: https://downloads.openwrt.org/releases/24.10.3/targets/kirkwood/generic/openwrt-sdk-24.10.3-kirkwood-generic_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst
+            sha256: 1af5a039a64b439fca411b7c67a34dc3218028d70272c3dc6217567208d23370
+            arch: arm_xscale
+            elf: "ELF 32-bit.*ARM"
+          - name: arm64
+            artifact: openrung-client-linux-arm64
+            url: https://downloads.openwrt.org/releases/24.10.3/targets/armsr/armv8/openwrt-sdk-24.10.3-armsr-armv8_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+            sha256: c9f107f07ce74bd85998f1e08541aeaff882e8c6084477d268ba857fe22ebdf7
+            arch: aarch64_generic
+            elf: "ELF 64-bit.*ARM aarch64"
+          - name: armv7
+            artifact: openrung-client-linux-armv7
+            url: https://downloads.openwrt.org/releases/24.10.3/targets/armsr/armv7/openwrt-sdk-24.10.3-armsr-armv7_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst
+            sha256: b4daa31ef8b7d41d0a1270e36d38eab01312478ebc9bab8f3c9757c6e6aa6d02
+            arch: arm_cortex-a15_neon-vfpv4
+            elf: "ELF 32-bit.*ARM"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: sdk-input
+      - name: Build and verify version-pinned ARM IPK
+        env:
+          SDK_URL: ${{ matrix.url }}
+          SDK_SHA256: ${{ matrix.sha256 }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          EXPECTED_ELF: ${{ matrix.elf }}
+          CLIENT_BINARY: sdk-input/${{ matrix.artifact }}
+          OPENRUNG_EXPECTED_VERSION: "9.9.9.1"
+        run: |
+          set -eux
+          sudo apt-get update
+          sudo apt-get install -y file make gcc g++ zstd python3 rsync unzip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
+          sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.1/' package/openrung-client/Makefile package/luci-app-openrung/Makefile
+          bash scripts/build_universal_arm_sdk.sh "$SDK_URL" "$SDK_SHA256" "$EXPECTED_ARCH" "$EXPECTED_ELF" "$CLIENT_BINARY"
+          mkdir -p output
+          cp "arm-package-output/openrung-client_${EXPECTED_ARCH}.ipk" "output/openrung-client_${EXPECTED_ARCH}.ipk"
+          cp "arm-package-output/luci-app-openrung_${EXPECTED_ARCH}.ipk" "output/luci-app-openrung_all_${EXPECTED_ARCH}.ipk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-9.9.9.1-openwrt-24.10.3-${{ matrix.name }}-ipk
+          path: output/*
+          if-no-files-found: error
+          retention-days: 14
+
+  safety-summary:
+    name: Verify no release mutation is possible
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce artifact-only workflow
+        run: |
+          set -eux
+          ! grep -Eq 'contents:[[:space:]]*write|gh release|release upload|git push|refs/tags|--clobber' .github/workflows/validate-universal-9.9.9.1.yml
+          grep -Fq 'openrung-universal-v9.9.9.1' install.sh
