@@ -133,6 +133,17 @@ function restart.write(self, section)
     sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
 end
 
+local device_identity = s:option(DummyValue, "_device_identity", translate("本设备识别码（身份）"))
+device_identity.rawhtml = false
+function device_identity.cfgvalue()
+    local identity = sys.exec("cat /root/.config/openrung/client-id 2>/dev/null | tr -d '\r\n'")
+    if identity and identity ~= "" and identity:match("^[%w%-_]+$") then
+        return identity
+    end
+    return translate("尚未生成（启用服务后自动生成）")
+end
+device_identity.description = translate("此识别码用于区分当前设备；点击上方“重启服务”并成功注册新身份后会自动更新。")
+
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
 function status.cfgvalue()
