@@ -106,7 +106,6 @@ broker_domain.onchange = [[
 })(this, ]] .. original_domain_js .. [[);
 ]]
 
-
 local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
 relay_country.rmempty = true
 function relay_country.validate(self, value)
@@ -120,17 +119,17 @@ relay_country.description = translate("填写两位 ISO 国家代码，例如 us
 local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
 reconnect.inputtitle = translate("按当前选择重新连接")
 reconnect.inputstyle = "apply"
-reconnect.description = translate("保存上方节点条件后，重启 OpenRung 连接进程并重新建立上游连接；本地 SOCKS5 端口保持 127.0.0.1:44025。")
+reconnect.description = translate("保存上方节点条件后，重新建立上游连接；保留当前设备身份。")
 function reconnect.write(self, section)
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
 local restart = s:option(Button, "_restart_service", translate("重启服务"))
-restart.inputtitle = translate("重启 OpenRung 服务")
+restart.inputtitle = translate("重启服务并更换设备身份")
 restart.inputstyle = "reload"
-restart.description = translate("重新启动 OpenRung 服务；保留当前所有配置，不清除或更改任何设置。")
+restart.description = translate("仅点击此按钮时更换本设备身份，然后重新启动服务。普通开机、自动重连和系统自动重启服务均保留原身份。")
 function restart.write(self, section)
-    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
+    sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
 end
 
 local identity_id = s:option(DummyValue, "_identity_id", translate("当前设备身份"))
@@ -145,7 +144,7 @@ identity_id.description = translate("这是当前设备的 client-id。安装私
 local identity_confirm = s:option(Value, "_identity_confirm", translate("身份更换确认"))
 identity_confirm.rmempty = true
 identity_confirm.placeholder = "输入 REGENERATE"
-identity_confirm.description = translate("如需更换身份，请输入 REGENERATE，再点击下方按钮。操作会生成新 client-id 和安装密钥，并向 Broker 重新注册。")
+identity_confirm.description = translate("如需单独更换身份，请输入 REGENERATE，再点击下方按钮。操作会生成新 client-id 和安装密钥，并向 Broker 重新注册。")
 function identity_confirm.cfgvalue()
     return ""
 end
