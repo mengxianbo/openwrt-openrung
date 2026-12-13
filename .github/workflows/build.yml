@@ -616,6 +616,7 @@ jobs:
               test -x /usr/libexec/openrung-client.bin
               test -x /usr/libexec/openrung-passwall-guard
               test -x /usr/libexec/openrung-ipv6-policy
+              test -x /usr/libexec/openrung-relays
               test -s /usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
               grep -Fq "option enabled '1'" /etc/config/openrung
               grep -Fq "option dns_primary '1.1.1.1'" /etc/config/openrung
