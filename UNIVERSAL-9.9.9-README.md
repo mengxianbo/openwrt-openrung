@@ -1,4 +1,4 @@
-# OpenRung Universal 9.9.9（开发中）
+# OpenRung Universal 9.9.9.1（正式 Release）
 
 ## 基线
 
@@ -16,7 +16,7 @@
 - 不再固定 OpenWrt 版本白名单；运行时自动识别官方 OpenWrt x86/64、CPU 架构与原生包管理器。
 - opkg 固件使用统一 x86_64 IPK 包族；apk-tools v3 固件使用独立 APKv3 包族；两种格式绝不混装。
 - 新版本识别成功不等于自动宣称兼容；必须验证包 ABI、依赖、安装升级卸载和运行行为。
-- Debian、Ubuntu、generic Linux、ARM/ARM64/ARMv7 不在本版范围。
+- Debian、Ubuntu、generic Linux、ARMv6、Big-endian ARM 和 ARM APKv3 不在本版范围。
 - ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件需要各自 SDK 与真实 rootfs 验收，完成前不自动放行。
 
 ## 自动识别与安装安全
@@ -29,7 +29,7 @@
 5. 下载对应包管理器家族的软件包与 SHA256 清单并校验。
 6. 未识别的包管理器、架构冲突、ABI/依赖不满足时立即停止，不猜测兼容性。
 
-Universal Release 使用独立固定标签 `openrung-universal-v9.9.9`，不读取历史正式版 `releases/latest`。
+Universal Release 使用独立固定标签 `openrung-universal-v9.9.9.1`，不读取历史正式版 `releases/latest`。
 
 ## 不可变生产行为
 
@@ -42,7 +42,7 @@ Universal Release 使用独立固定标签 `openrung-universal-v9.9.9`，不读�
 
 ## 发布门槛
 
-本分支当前为开发状态，**没有可供一键安装的 Universal Release**。CI 的 SDK 编译和 IPK 元数据检查不代表系统兼容验收。
+Universal 9.9.9.1 已发布，统一安装入口见 [README.md](./README.md)。Release 资产与 SHA256 清单已上传；CI 构建和资产校验不代表所有设备的系统兼容验收。
 
 每个版本必须完成：
 - 匹配 SDK 原生构建与 IPK/APKv3 格式、元数据检查；
