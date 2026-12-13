@@ -2,13 +2,13 @@
 
 OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包含客户端打包、LuCI 页面、架构构建脚本、统一安装器、兼容性测试和发布工作流。
 
-> **当前正式版本：OpenRung Universal 9.9.9.2**  
-> Release：[`openrung-universal-v9.9.9.2`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.2)  
-> 9.9.9.2 已正式发布，包含 x86_64（opkg/IPK、apk/APKv3）及 ARM64、ARMv7、ARMv5（opkg/IPK）。9.9.9.1 的正式标签和 Release 资产保持不变。
+> **当前正式版本：OpenRung Universal 9.9.9.3**  
+> Release：[`openrung-universal-v9.9.9.3`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3)  
+> 9.9.9.3 已正式发布，包含 x86_64（opkg/IPK、apk/APKv3）及 ARM64、ARMv7、ARMv5（opkg/IPK）。9.9.9.1 的正式标签和 Release 资产保持不变。
 
 ## 支持架构与包格式
 
-9.9.9.2 的构建目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
+9.9.9.3 的构建目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
 
 | CPU 架构 | OpenWrt 包管理器 | 软件包格式 | 包架构 |
 |---|---|---|---|
@@ -24,7 +24,7 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 ## 一键安装 / 升级命令
 
-当前正式版为 **9.9.9.2**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.2` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.2-r1)。
+当前正式版为 **9.9.9.3**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.3` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.3-r1`。
 
 ### 方法一：自动选择下载工具（推荐）
 
@@ -104,7 +104,7 @@ ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep
 logread -e openrung | tail -n 80
 ```
 
-预期客户端和 LuCI 插件版本均为 `9.9.9.2-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
+预期客户端和 LuCI 插件版本均为 `9.9.9.3-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
 
 ## 安装器会执行什么
 
@@ -312,7 +312,7 @@ apk del openrung-client
 
 ## CI 与发布验证
 
-- 正式 Release：[`OpenRung Universal 9.9.9.2`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.2)。
+- 正式 Release：[`OpenRung Universal 9.9.9.2`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3)。
 - x86_64：opkg/IPK 与 apk-tools v3/APKv3。
 - ARM64、ARMv7、ARMv5：原生 opkg/IPK。
 - Release 附件包含对应软件包及 SHA256 清单；安装器下载后先校验再安装。
