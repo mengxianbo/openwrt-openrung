@@ -22,7 +22,7 @@ install -m 0755 "$CLIENT_BINARY" "$SDK_DIR/dl/openrung-client.bin"
 mkdir -p "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
 cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
 cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
-sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.2/; s/^PKG_RELEASE:=.*/PKG_RELEASE:=r1/" "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
+sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.2/; s/^PKG_RELEASE:=.*/PKG_RELEASE:=1/" "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
 
 make -C "$SDK_DIR" defconfig
 make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
