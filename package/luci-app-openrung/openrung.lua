@@ -148,8 +148,16 @@ function directory_view.cfgvalue()
     if error_text and error_text ~= "" then
         html[#html + 1] = '<p style="color:#c00">' .. html_escape(error_text) .. '</p>'
     end
-    if not relay_directory_is_fresh(data) then
-        html[#html + 1] = '<p>' .. translate("尚无有效的签名节点目录（目录可能已过期），请点击“刷新真实节点列表”。") .. '</p>'
+    if not data then
+        html[#html + 1] = '<p>' .. translate("尚未获取到节点目录。请查看上方刷新错误，确认客户端请求和签名验证结果。") .. '</p>'
+        return table.concat(html)
+    end
+    if type(data.not_after_unix) ~= "number" then
+        html[#html + 1] = '<p style="color:#c00">' .. translate("节点目录缺少有效的签名过期时间，不能使用。请重新刷新。") .. '</p>'
+        return table.concat(html)
+    end
+    if data.not_after_unix <= os.time() then
+        html[#html + 1] = '<p style="color:#c00">' .. translate("已获取的签名节点目录确实过期，请重新刷新。") .. '</p>'
         return table.concat(html)
     end
     html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
