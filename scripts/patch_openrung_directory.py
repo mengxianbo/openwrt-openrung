@@ -59,6 +59,7 @@ import (
     "flag"
     "fmt"
     "os"
+    "sort"
     "time"
 
     "github.com/openrung/openrung/connectcore"
@@ -87,6 +88,11 @@ type directoryListOutput struct {
 
 func buildDirectoryOutput(relays []connectcore.DirectoryRelay, notAfter time.Time, now time.Time) directoryListOutput {
     out := directoryListOutput{FetchedAt: now.UTC().Format(time.RFC3339), NotAfterUnix: notAfter.Unix(), Relays: make([]directoryEntry, 0, len(relays))}
+    sort.SliceStable(relays, func(i, j int) bool {
+        if relays[i].ProbeMS == nil { return false }
+        if relays[j].ProbeMS == nil { return true }
+        return *relays[i].ProbeMS < *relays[j].ProbeMS
+    })
     for _, item := range relays {
         r := item.Relay
         out.Relays = append(out.Relays, directoryEntry{
