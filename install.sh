@@ -72,12 +72,12 @@ awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 if [ "$PM" = opkg ]; then
  opkg update || die "opkg update 失败。"
- opkg install "./$CLIENT" || die "openrung-client 安装失败。"
- opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
+ opkg install --force-reinstall "./$CLIENT" || die "openrung-client 安装失败。"
+ opkg install --force-reinstall "./$LUCI" || die "luci-app-openrung 安装失败。"
 else
  apk update || die "apk update 失败。"
- apk add --allow-untrusted "./$CLIENT" || die "openrung-client 安装失败。"
- apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 安装失败。"
+ apk add --allow-untrusted --force-reinstall "./$CLIENT" || die "openrung-client 安装失败。"
+ apk add --allow-untrusted --force-reinstall "./$LUCI" || die "luci-app-openrung 安装失败。"
 fi
 [ -x /etc/init.d/openrung ] || die "安装后未找到服务脚本。"
 uci set openrung.main.enabled='1'; uci commit openrung
