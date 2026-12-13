@@ -82,10 +82,20 @@ fi
 [ -x /etc/init.d/openrung ] || die "安装后未找到服务脚本。"
 uci set openrung.main.enabled='1'; uci commit openrung
 /etc/init.d/openrung enable; /etc/init.d/openrung restart
-sleep 5
-if command -v ss >/dev/null 2>&1; then LISTEN="$(ss -lnt 2>/dev/null | grep -F '127.0.0.1:44025' || true)"
-elif command -v netstat >/dev/null 2>&1; then LISTEN="$(netstat -lnt 2>/dev/null | grep -F '127.0.0.1:44025' || true)"
-else LISTEN=""; fi
-[ -n "$LISTEN" ] || { /etc/init.d/openrung status 2>/dev/null || true; die "软件包已安装，但未检测到 127.0.0.1:44025 监听。"; }
+# Wait for the proxy listener; startup can take longer on slower devices.
+LISTEN=""
+WAIT=0
+while [ "$WAIT" -lt 30 ]; do
+ if command -v ss >/dev/null 2>&1; then
+  LISTEN="$(ss -lnt 2>/dev/null | grep -F '127.0.0.1:44025' || true)"
+ fi
+ if [ -z "$LISTEN" ] && command -v netstat >/dev/null 2>&1; then
+  LISTEN="$(netstat -lnt 2>/dev/null | grep -F '127.0.0.1:44025' || true)"
+ fi
+ [ -n "$LISTEN" ] && break
+ sleep 1
+ WAIT=$((WAIT + 1))
+done
+[ -n "$LISTEN" ] || { /etc/init.d/openrung status 2>/dev/null || true; logread 2>/dev/null | grep -iE 'openrung|44025|error|failed' | tail -40 || true; die "软件包已安装，但等待 30 秒仍未检测到 127.0.0.1:44025 监听。"; }
 say "安装完成：已检测到 SOCKS5 监听 127.0.0.1:44025。"
 say "注意：本地监听不等于远端节点连通，仍需实际代理访问验收。"
