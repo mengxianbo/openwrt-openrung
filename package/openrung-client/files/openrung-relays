@@ -33,6 +33,7 @@ if [ "$broker_domain" != "broker.openrung.org" ]; then
 fi
 
 if ! "$@" >"$TMP" 2>"$ERROR"; then
+    rm -f "$CACHE"
     logger -t openrung "Relay directory refresh failed; see $ERROR"
     exit 1
 fi
@@ -47,6 +48,21 @@ case "$COUNT" in
 esac
 if ! jsonfilter -i "$TMP" -e '@.fetched_at' >/dev/null 2>&1; then
     echo "Relay directory response is missing fetched_at." >"$ERROR"
+    exit 1
+fi
+
+NOT_AFTER="$(jsonfilter -i "$TMP" -e '@.not_after_unix' 2>/dev/null || true)"
+NOW="$(date +%s)"
+case "$NOT_AFTER" in
+    ''|*[!0-9]*)
+        echo "Signed relay directory is missing its expiry." >"$ERROR"
+        rm -f "$CACHE"
+        exit 1
+        ;;
+esac
+if [ "$NOT_AFTER" -le "$NOW" ]; then
+    echo "Signed relay directory has expired." >"$ERROR"
+    rm -f "$CACHE"
     exit 1
 fi
 
