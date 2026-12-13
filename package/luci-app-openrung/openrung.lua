@@ -183,7 +183,7 @@ if relay_directory_is_fresh(relay_directory) then
         local name = relay.label
         if not name or name == "" then name = relay.city or relay.country or relay.id end
         relay_id:value(relay.id, string.format("%s - %s - %s", place, name, latency))
-        if relay.id == m.m.uci:get("openrung", "main", "relay_id") then seen = true end
+        if relay.id == m.uci:get("openrung", "main", "relay_id") then seen = true end
     end
     configured_relay_id = m.uci:get("openrung", "main", "relay_id")
     if configured_relay_id and configured_relay_id ~= "" and not seen then
@@ -248,9 +248,9 @@ end
 local restart = s:option(Button, "_restart_service", translate("重启服务"))
 restart.inputtitle = translate("重启 OpenRung 服务")
 restart.inputstyle = "reload"
-restart.description = translate("仅点击此按钮时更换本设备身份，然后重新启动服务。普通开机、自动重连和系统自动重启服务均保留原身份。")
+restart.description = translate("仅重启 OpenRung 服务以重新建立连接；不会重置或更换本设备身份。")
 function restart.write(self, section)
-    sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
 local device_identity = s:option(DummyValue, "_device_identity", translate("本设备识别码（身份）"))
@@ -262,7 +262,7 @@ function device_identity.cfgvalue()
     end
     return translate("尚未生成（启用服务后自动生成）")
 end
-device_identity.description = translate("此识别码用于区分当前设备；点击上方“重启服务”并成功注册新身份后会自动更新。")
+device_identity.description = translate("此识别码用于区分当前设备；重启服务和切换节点均保留原身份。")
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
