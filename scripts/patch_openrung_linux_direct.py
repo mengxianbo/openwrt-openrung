@@ -173,6 +173,55 @@ replace_once("connectcore/client/singbox_config_test.go",
 \t\tt.Fatalf("VLESS upstream must use routing_mark 0x4f52, got %+v", proxy["routing_mark"])
 \t}''')
 
+# The OpenWrt package runs in proxy mode. sing-box's default "info" level
+# logs every flow and DNS query; use "warn" only for this headless proxy mode
+# to reduce hot-path logging overhead. Keep TUN/desktop defaults unchanged.
+replace_once("connectcore/client/singbox_config.go",
+'''\tlogLevel := input.LogLevel
+\tif logLevel == "" {
+\t\tlogLevel = "info"
+\t}''',
+'''\tlogLevel := input.LogLevel
+\tif logLevel == "" {
+\t\tlogLevel = "info"
+\t\tif input.Mode == ModeProxy {
+\t\t\tlogLevel = "warn"
+\t\t}
+\t}''')
+
+replace_once("connectcore/client/singbox_config_test.go",
+'''func TestBuildSingBoxProxyModeRequiresPort(t *testing.T) {''',
+'''func TestBuildSingBoxProxyModeUsesWarnLogWithoutChangingTUNDefault(t *testing.T) {
+\tnow := time.Date(2026, 6, 11, 12, 0, 0, 0, time.UTC)
+\tproxyConfig, err := BuildSingBoxConfig(SingBoxConfigInput{
+\t\tRelay: validRelay(now), Mode: ModeProxy, ProxyListenPort: 44025,
+\t})
+\tif err != nil {
+\t\tt.Fatalf("build proxy config: %v", err)
+\t}
+\tvar proxyDecoded map[string]any
+\tif err := json.Unmarshal(proxyConfig, &proxyDecoded); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif got := proxyDecoded["log"].(map[string]any)["level"]; got != "warn" {
+\t\tt.Fatalf("OpenWrt proxy log level = %v, want warn", got)
+\t}
+
+\ttunConfig, err := BuildSingBoxConfig(SingBoxConfigInput{Relay: validRelay(now)})
+\tif err != nil {
+\t\tt.Fatalf("build TUN config: %v", err)
+\t}
+\tvar tunDecoded map[string]any
+\tif err := json.Unmarshal(tunConfig, &tunDecoded); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif got := tunDecoded["log"].(map[string]any)["level"]; got != "info" {
+\t\tt.Fatalf("TUN default log level = %v, want info", got)
+\t}
+}
+
+func TestBuildSingBoxProxyModeRequiresPort(t *testing.T) {''')
+
 write_new("cmd/client/socket_protection_linux.go", r'''//go:build linux
 
 package main
