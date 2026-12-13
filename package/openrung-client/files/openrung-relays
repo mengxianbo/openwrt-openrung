@@ -1,0 +1,56 @@
+#!/bin/sh
+# Fetch the broker's signed relay directory through the OpenRung client.
+# The client verifies the signed response and applies SO_MARK=0x4f52 to
+# broker requests and TCP latency probes. Never call the Broker from LuCI JS.
+set -eu
+
+CACHE=/tmp/openrung-relays.json
+ERROR=/tmp/openrung-relays.error
+TMP="/tmp/openrung-relays.$$.json"
+trap 'rm -f "$TMP"' EXIT HUP INT TERM
+umask 077
+
+[ "${1:-refresh}" = "refresh" ] || {
+    echo "usage: $0 refresh" >&2
+    exit 2
+}
+
+. /lib/functions.sh
+config_load openrung
+config_get dns_primary main dns_primary "1.1.1.1"
+config_get dns_secondary main dns_secondary "8.8.8.8"
+config_get broker_domain main broker_domain "broker.openrung.org"
+
+export HOME=/root
+export XDG_CONFIG_HOME=/root/.config
+export OPENRUNG_DNS_PRIMARY="$dns_primary"
+export OPENRUNG_DNS_SECONDARY="$dns_secondary"
+export OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"
+
+set -- /usr/bin/openrung-client list
+if [ "$broker_domain" != "broker.openrung.org" ]; then
+    set -- "$@" -broker "https://$broker_domain"
+fi
+
+if ! "$@" >"$TMP" 2>"$ERROR"; then
+    logger -t openrung "Relay directory refresh failed; see $ERROR"
+    exit 1
+fi
+
+COUNT="$(jsonfilter -i "$TMP" -e '@.count' 2>/dev/null || true)"
+case "$COUNT" in
+    ''|*[!0-9]*)
+        echo "OpenRung client returned invalid relay directory JSON." >"$ERROR"
+        logger -t openrung "Relay directory JSON validation failed"
+        exit 1
+        ;;
+esac
+if ! jsonfilter -i "$TMP" -e '@.fetched_at' >/dev/null 2>&1; then
+    echo "Relay directory response is missing fetched_at." >"$ERROR"
+    exit 1
+fi
+
+mv -f "$TMP" "$CACHE"
+rm -f "$ERROR"
+logger -t openrung "Verified relay directory refreshed: $COUNT usable relays"
+echo "$COUNT"
