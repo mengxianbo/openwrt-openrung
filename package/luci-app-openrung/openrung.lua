@@ -107,15 +107,98 @@ broker_domain.onchange = [[
 ]]
 
 
-local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
-relay_country.rmempty = true
-function relay_country.validate(self, value)
-    if value == "" or (#value == 2 and value:match("^[A-Za-z][A-Za-z]$")) then
-        return value
+-- The directory cache is populated only by the root-owned helper. That helper
+-- invokes the upstream client's signed-directory verifier and protected
+-- TCP probes; the browser never contacts the Broker directly.
+local jsonc = require "luci.jsonc"
+local fs = require "nixio.fs"
+local function read_relay_directory()
+    local raw = fs.readfile("/tmp/openrung-relays.json")
+    if not raw then return nil end
+    local ok, decoded = pcall(jsonc.parse, raw)
+    if not ok or type(decoded) ~= "table" or type(decoded.relays) ~= "table" then
+        return nil
     end
-    return nil, translate("请输入两位 ISO 国家代码，例如 us、jp、sg。")
+    return decoded
 end
-relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg")
+local function html_escape(value)
+    return tostring(value or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;")
+end
+local relay_directory = read_relay_directory()
+
+local refresh = s:option(Button, "_refresh_relays", translate("刷新真实节点列表"))
+refresh.inputtitle = translate("从 Broker 获取并测速")
+refresh.inputstyle = "reload"
+refresh.description = translate("通过客户端验证 Broker 签名并逐个探测节点 TCP 建连延迟；刷新失败不会生成模拟节点或延迟。")
+function refresh.write(self, section)
+    sys.call("/usr/libexec/openrung-relays refresh >/dev/null 2>&1")
+end
+
+local directory_view = s:option(DummyValue, "_relay_directory", translate("真实节点与延迟"))
+directory_view.rawhtml = true
+function directory_view.cfgvalue()
+    local data = read_relay_directory()
+    local error_text = fs.readfile("/tmp/openrung-relays.error")
+    local html = {}
+    if error_text and error_text ~= "" then
+        html[#html + 1] = '<p style="color:#c00">' .. html_escape(error_text) .. '</p>'
+    end
+    if not data then
+        html[#html + 1] = '<p>' .. translate("尚无经过签名验证的节点目录，请点击“刷新真实节点列表”。") .. '</p>'
+        return table.concat(html)
+    end
+    html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
+    html[#html + 1] = '<div style="overflow-x:auto"><table class="table">'
+    html[#html + 1] = '<tr><th>' .. translate("国家/地区") .. '</th><th>' .. translate("节点名称") .. '</th><th>Relay ID</th><th>' .. translate("TCP 延迟") .. '</th><th>' .. translate("节点来源") .. '</th></tr>'
+    for _, relay in ipairs(data.relays) do
+        local place = relay.country or relay.country_code or "-"
+        if relay.city and relay.city ~= "" then place = place .. " / " .. relay.city end
+        local name = relay.label
+        if not name or name == "" then name = relay.city or relay.country or relay.id end
+        local latency = "探测失败"
+        if type(relay.probe_ms) == "number" then latency = tostring(relay.probe_ms) .. " ms" end
+        local source = relay.node_class == "foundation" and "Foundation" or "Volunteer"
+        html[#html + 1] = '<tr><td>' .. html_escape(place) .. '</td><td>' .. html_escape(name) .. '</td><td><code>' .. html_escape(relay.id) .. '</code></td><td>' .. html_escape(latency) .. '</td><td>' .. html_escape(source) .. '</td></tr>'
+    end
+    html[#html + 1] = '</table></div>'
+    return table.concat(html)
+end
+
+local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay"))
+relay_id:value("", translate("自动选择（由客户端自动排名）"))
+relay_id.rmempty = true
+if relay_directory then
+    for _, relay in ipairs(relay_directory.relays) do
+        local place = relay.country or relay.country_code or "?"
+        if relay.city and relay.city ~= "" then place = place .. " / " .. relay.city end
+        local latency = type(relay.probe_ms) == "number" and (tostring(relay.probe_ms) .. " ms") or translate("探测失败")
+        local name = relay.label
+        if not name or name == "" then name = relay.city or relay.country or relay.id end
+        relay_id:value(relay.id, string.format("%s - %s - %s", place, name, latency))
+    end
+end
+relay_id.description = translate("只能选择当前已验证目录中的真实 Relay ID。选择“自动选择”会清除固定节点，恢复客户端自动排名。")
+function relay_id.write(self, section, value)
+    value = value or ""
+    if value ~= "" then
+        local valid = false
+        local data = read_relay_directory()
+        if data then
+            for _, relay in ipairs(data.relays) do
+                if relay.id == value then valid = true; break end
+            end
+        end
+        if not valid or not value:match("^[%w_-]+$") then
+            self:add_error(section, "invalid", translate("所选 Relay ID 不在当前经过验证的节点目录中，请先刷新节点列表。"))
+            return
+        end
+        self.map.uci:set("openrung", section, "relay_id", value)
+    else
+        self.map.uci:delete("openrung", section, "relay_id")
+    end
+    self.map.uci:delete("openrung", section, "relay_label")
+    self.map.uci:delete("openrung", section, "relay_country")
+end
 
 local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
 reconnect.inputtitle = translate("按当前选择重新连接")
