@@ -1,10 +1,15 @@
-name: OpenRung Universal 9.9.9.1 unified x86_64 + ARM official build and release
+name: OpenRung Universal 9.9.9.2 ARM build validation
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/build_universal_arm_sdk_999.sh"
+      - "package/**"
+      - ".github/workflows/universal-9.9.9-arm.yml"
   push:
     branches:
-      - universal/9.9.9-arm-adaptation
+      - release/openrung-universal-v9.9.9.2-build-validation
     paths:
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/build_universal_arm_sdk_999.sh"
@@ -16,10 +21,10 @@ on:
       - ".github/workflows/universal-9.9.9-arm.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: openrung-universal-9.9.9-arm-${{ github.ref }}-${{ github.sha }}
+  group: openrung-universal-9.9.9.2-arm-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -53,8 +58,10 @@ jobs:
             package_arch: "arm_xscale"
     steps:
       - uses: actions/checkout@v4
-      - name: Validate unified installer contract
-        run: sh scripts/test_universal_installer_contract.sh
+      - name: Validate unified installer contract and identity helper
+        run: |
+          sh scripts/test_universal_installer_contract.sh
+          sh -n package/openrung-client/files/openrung-identity-reset
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -103,7 +110,7 @@ jobs:
           test -s "../openrung-client-linux-${{ matrix.name }}"
       - name: Build native OpenWrt IPK for ARM ABI
         env:
-          OPENRUNG_PACKAGE_VERSION: "9.9.9.1-r1"
+          OPENRUNG_PACKAGE_VERSION: "9.9.9.2-r1"
         run: |
           set -euxo pipefail
           bash scripts/build_universal_arm_sdk_999.sh \
@@ -113,66 +120,8 @@ jobs:
       - name: Upload ARM package artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-universal-9.9.9.1-${{ matrix.name }}-ipk
+          name: openrung-universal-9.9.9.2-${{ matrix.name }}-ipk
           path: arm-package-output/*
           if-no-files-found: error
           retention-days: 30
 
-  publish-arm-release:
-    name: Publish OpenRung Universal 9.9.9.1 unified release
-    needs: build-arm
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download all ARM IPK artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: openrung-universal-9.9.9.1-*-ipk
-          path: release-assets
-          merge-multiple: true
-      - name: Add verified x86_64 assets and verify all packages
-        run: |
-          set -euxo pipefail
-          for asset in \
-            openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk \
-            luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk \
-            openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk \
-            luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk \
-            SHA256SUMS; do
-            curl -fL --retry 3 "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-universal-v9.9.9/$asset" -o "release-assets/$asset"
-          done
-          (cd release-assets && sha256sum -c SHA256SUMS)
-          grep -E 'openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk|luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk' release-assets/SHA256SUMS > release-assets/IPK-SHA256SUMS-x86_64
-          grep -E 'openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk|luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk' release-assets/SHA256SUMS > release-assets/APK-SHA256SUMS-x86_64
-          test -s release-assets/IPK-SHA256SUMS-x86_64
-          test -s release-assets/APK-SHA256SUMS-x86_64
-          (cd release-assets && sha256sum -c IPK-SHA256SUMS-x86_64 && sha256sum -c APK-SHA256SUMS-x86_64)
-          test -s release-assets/openrung-client_aarch64_generic.ipk
-          test -s release-assets/openrung-client_arm_cortex-a15_neon-vfpv4.ipk
-          test -s release-assets/openrung-client_arm_xscale.ipk
-          test -s release-assets/luci-app-openrung_all_aarch64_generic.ipk
-          test -s release-assets/luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk
-          test -s release-assets/luci-app-openrung_all_arm_xscale.ipk
-          (cd release-assets && sha256sum -c SHA256SUMS-aarch64_generic SHA256SUMS-arm_cortex-a15_neon-vfpv4 SHA256SUMS-arm_xscale)
-      - name: Publish unified x86_64 + ARM release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euxo pipefail
-          gh release create openrung-universal-v9.9.9.1 release-assets/* \
-            --target "${GITHUB_SHA}" \
-            --title "OpenRung Universal 9.9.9.1 — OpenWrt x86_64 + ARM" \
-            --notes "## OpenRung Universal 9.9.9.1 — Unified OpenWrt x86_64 + ARM
-
-          One release and one install command. The previous 9.9.9 release remains available and unchanged.
-
-          - x86_64 — OpenWrt IPK and APKv3
-          - ARM64 / aarch64_generic — OpenWrt IPK
-          - ARMv7 / arm_cortex-a15_neon-vfpv4 — OpenWrt IPK
-          - ARMv5 / arm_xscale — OpenWrt IPK
-          - Based on OpenRung 1.2.7+766 production logic.
-          - All packages include SHA256 verification manifests.
-          - APKv3 is currently x86_64 only; ARMv6 is not included.
-          - CI validates package builds and checksums; device-level runtime acceptance is not independently reproduced by CI.
-
-          The installer detects CPU architecture and native package manager, verifies checksums, and refuses unsupported or mismatched targets."
