@@ -34,17 +34,28 @@ export OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"
 # The upstream cache is process-local. Keep the same 30-second request floor
 # across LuCI invocations so repeated taps cannot multiply Broker requests.
 NOW="$(date +%s)"
-if [ -s "$CACHE" ] && [ -s "$LAST" ]; then
-    CACHED_UNTIL="$(jsonfilter -i "$CACHE" -e '@.not_after_unix' 2>/dev/null || true)"
+if [ -s "$LAST" ]; then
     LAST_AT="$(cat "$LAST" 2>/dev/null || true)"
-    case "$CACHED_UNTIL:$LAST_AT" in
-        *[!0-9:]*|:*) ;;
+    case "$LAST_AT" in
+        ''|*[!0-9]*) ;;
         *)
-            if [ "$CACHED_UNTIL" -gt "$NOW" ] && [ $((NOW - LAST_AT)) -lt 30 ]; then
-                COUNT="$(jsonfilter -i "$CACHE" -e '@.count' 2>/dev/null || echo 0)"
-                logger -t openrung "Serving recently verified relay directory to respect Broker refresh interval"
-                echo "$COUNT"
-                exit 0
+            if [ $((NOW - LAST_AT)) -lt 30 ]; then
+                if [ -s "$CACHE" ]; then
+                    CACHED_UNTIL="$(jsonfilter -i "$CACHE" -e '@.not_after_unix' 2>/dev/null || true)"
+                    case "$CACHED_UNTIL" in
+                        ''|*[!0-9]*) ;;
+                        *)
+                            if [ "$CACHED_UNTIL" -gt "$NOW" ]; then
+                                COUNT="$(jsonfilter -i "$CACHE" -e '@.count' 2>/dev/null || echo 0)"
+                                logger -t openrung "Serving recently verified relay directory to respect Broker refresh interval"
+                                echo "$COUNT"
+                                exit 0
+                            fi
+                            ;;
+                    esac
+                fi
+                echo "Broker refresh is rate-limited; wait at least 30 seconds before retrying." >"$ERROR"
+                exit 1
             fi
             ;;
     esac
