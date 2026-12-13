@@ -10,6 +10,7 @@ on:
       - "scripts/patch_openrung_linux_direct.py"
       - "scripts/sync_openrung_singbox_goldens.py"
       - "scripts/test_universal_99991_ipk_contract.py"
+      - "scripts/test_universal_99991_opkg_upgrade.py"
       - "package/openrung-client/**"
       - "package/luci-app-openrung/**"
       - "assets/**"
