@@ -21,8 +21,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: universal-99991-validation-${{ github.sha }}
-  cancel-in-progress: false
+  group: universal-99991-validation
+  cancel-in-progress: true
 
 env:
   OPENRUNG_VERSION: "9.9.9.1"
