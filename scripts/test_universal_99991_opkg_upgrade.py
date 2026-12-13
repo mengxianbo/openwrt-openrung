@@ -125,9 +125,9 @@ exit 0
     if before != after:
         fail("opkg upgrade modified the user's /etc/config/openrung")
     status = (root / "usr/lib/opkg/status").read_text(errors="replace")
-    blocks = re.split(r"\\n\\s*\\n", status)
+    blocks = re.split(r"\n\s*\n", status)
     installed = [b for b in blocks if re.search(r"(?m)^Package: openrung-client$", b)]
-    if len(installed) != 1 or not re.search(r"(?m)^Version: 9\\.9\\.9\\.1-r1$", installed[0]):
+    if len(installed) != 1 or not re.search(r"(?m)^Version: 9\.9\.9\.1-r1$", installed[0]):
         fail("opkg status does not show openrung-client 9.9.9.1-r1 after upgrade")
     actions = (tmp / "openrung-rc-common.log").read_text().splitlines()
     if not actions or not any("enable" in line for line in actions):
