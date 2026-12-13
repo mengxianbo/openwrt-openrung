@@ -91,13 +91,22 @@ awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 if [ "$PM" = opkg ]; then
  opkg update || say "警告：opkg update 未完全成功；继续尝试安装本地已校验的软件包。"
- opkg install "./$CLIENT" || die "openrung-client 安装失败。"
- opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
+ opkg --force-downgrade --force-reinstall install "./$CLIENT" || die "openrung-client 9.9.9.2 安装失败。"
+ opkg --force-downgrade --force-reinstall install "./$LUCI" || die "luci-app-openrung 9.9.9.2 安装失败。"
 else
  apk update || say "警告：apk update 未完全成功；继续尝试安装本地已校验的软件包。"
- apk add --allow-untrusted "./$CLIENT" || die "openrung-client 安装失败。"
- apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 安装失败。"
+ apk add --allow-untrusted "./$CLIENT" || die "openrung-client 9.9.9.2 安装失败。"
+ apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 9.9.9.2 安装失败。"
 fi
+if [ "$PM" = opkg ]; then
+ CLIENT_VER="$(opkg status openrung-client 2>/dev/null | awk -F ": " "/^Version: /{print \$2; exit}")"
+ LUCI_VER="$(opkg status luci-app-openrung 2>/dev/null | awk -F ": " "/^Version: /{print \$2; exit}")"
+else
+ CLIENT_VER="$(apk list -I 2>/dev/null | awk "/^openrung-client-/{sub(/^openrung-client-/,\"\"); sub(/ .*/,\"\"); print; exit}")"
+ LUCI_VER="$(apk list -I 2>/dev/null | awk "/^luci-app-openrung-/{sub(/^luci-app-openrung-/,\"\"); sub(/ .*/,\"\"); print; exit}")"
+fi
+[ "$CLIENT_VER" = "9.9.9.2-r1" ] || die "客户端版本校验失败：检测到 ${CLIENT_VER:-未安装}，要求 9.9.9.2-r1。"
+[ "$LUCI_VER" = "9.9.9.2-r1" ] || die "LuCI 插件版本校验失败：检测到 ${LUCI_VER:-未安装}，要求 9.9.9.2-r1。"
 [ -x /etc/init.d/openrung ] || die "安装后未找到服务脚本。"
 uci set openrung.main.enabled='1'; uci commit openrung
 /etc/init.d/openrung enable; /etc/init.d/openrung restart
