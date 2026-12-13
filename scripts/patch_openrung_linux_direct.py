@@ -160,6 +160,7 @@ replace_once("connectcore/client/singbox_config.go",
 				"packet_encoding": "xudp",''',
 '''				"network":         "tcp",
 				"routing_mark":    20306,
+				"tcp_fast_open":   true,
 				"packet_encoding": "xudp",''')
 
 replace_once("connectcore/client/singbox_config_test.go",
