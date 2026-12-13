@@ -169,7 +169,8 @@ end
 
 local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay"))
 relay_id:value("", translate("自动选择（由客户端自动排名）"))
-relay_id.rmempty = true
+relay_id.rmempty = false
+relay_id.default = ""
 if relay_directory_is_fresh(relay_directory) then
     for _, relay in ipairs(relay_directory.relays) do
         local place = relay.country or relay.country_code or "?"
