@@ -4,13 +4,6 @@ on:
   push:
     tags:
       - "openrung-universal-v9.9.9.2"
-  workflow_dispatch:
-    inputs:
-      confirm_tag:
-        description: "Must be openrung-universal-v9.9.9.2"
-        required: true
-        type: string
-
 permissions:
   actions: read
   contents: write
@@ -26,17 +19,9 @@ jobs:
       - name: Require the exact release tag
         env:
           REF: ${{ github.ref }}
-          INPUT_TAG: ${{ inputs.confirm_tag }}
         run: |
           set -euo pipefail
-          test "$REF" = "refs/tags/openrung-universal-v9.9.9.2" || {
-            test "$INPUT_TAG" = "openrung-universal-v9.9.9.2"
-            echo "Manual dispatch must run against the exact release tag ref." >&2
-            exit 1
-          }
-          if [ -n "${INPUT_TAG:-}" ]; then
-            test "$INPUT_TAG" = "openrung-universal-v9.9.9.2"
-          fi
+          test "$REF" = "refs/tags/openrung-universal-v9.9.9.2"
 
   build-x86_64:
     needs: validate
