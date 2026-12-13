@@ -1,7 +1,6 @@
 #!/bin/sh
 # Safely rotate this OpenRung installation identity and register a new one.
-# The previous identity is kept in a root-only temporary backup until the
-# Broker confirms the new installation identity.
+# A root-only backup is retained until the Broker accepts the new identity.
 set -eu
 
 STATE_DIR="/root/.config/openrung"
@@ -22,11 +21,31 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 
 BACKUP=""
+ROTATED=0
+SUCCESS=0
+HAD_OLD=0
+FILES="client-id installation-key.pem installation-key.lock user-id.json"
+
+restore_previous_identity() {
+    "$INIT" stop >/dev/null 2>&1 || true
+    for file in $FILES; do rm -f "$STATE_DIR/$file"; done
+    for file in $FILES; do
+        [ ! -f "$BACKUP/$file" ] || cp -p "$BACKUP/$file" "$STATE_DIR/$file"
+    done
+    "$INIT" start >/dev/null 2>&1 || true
+    log "Previous device identity restored"
+}
+
 cleanup() {
+    if [ "$ROTATED" -eq 1 ] && [ "$SUCCESS" -ne 1 ] &&
+       [ "$HAD_OLD" -eq 1 ] && [ -n "$BACKUP" ] && [ -d "$BACKUP" ]; then
+        restore_previous_identity
+    fi
     [ -z "$BACKUP" ] || rm -rf "$BACKUP"
     rmdir "$LOCK_DIR" 2>/dev/null || true
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 umask 077
 mkdir -p "$STATE_DIR"
@@ -34,38 +53,33 @@ chmod 700 "$STATE_DIR"
 BACKUP="$(mktemp -d /tmp/openrung-identity.XXXXXX)"
 chmod 700 "$BACKUP"
 
-FILES="client-id installation-key.pem installation-key.lock user-id.json"
 for file in $FILES; do
     if [ -f "$STATE_DIR/$file" ]; then
         cp -p "$STATE_DIR/$file" "$BACKUP/$file"
+        case "$file" in
+            client-id|installation-key.pem|user-id.json) HAD_OLD=1 ;;
+        esac
     fi
 done
 
 old_client_id=""
 old_user_id=""
 [ ! -f "$BACKUP/client-id" ] || old_client_id="$(cat "$BACKUP/client-id")"
-[ ! -f "$BACKUP/user-id.json" ] || old_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BACKUP/user-id.json" | head -n 1)"
+[ ! -f "$BACKUP/user-id.json" ] || old_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$BACKUP/user-id.json" | head -n 1)"
 
 log "Starting identity regeneration"
 "$INIT" stop
 sleep 1
-
-for file in $FILES; do
-    rm -f "$STATE_DIR/$file"
-done
+for file in $FILES; do rm -f "$STATE_DIR/$file"; done
+ROTATED=1
 
 if ! "$INIT" start; then
-    log "Could not start OpenRung after clearing identity; restoring previous identity"
-    for file in $FILES; do rm -f "$STATE_DIR/$file"; done
-    for file in $FILES; do
-        [ ! -f "$BACKUP/$file" ] || cp -p "$BACKUP/$file" "$STATE_DIR/$file"
-    done
-    "$INIT" start || true
+    log "Could not start OpenRung after clearing identity"
     exit 1
 fi
 
-# Wait for a fresh client ID, installation key, and successful Broker
-# registration. A new key is what causes the Broker to assign a new user ID.
+# The client creates a new UUID and installation key, then saves user-id
+# only after successful Broker authentication with that new key.
 attempt=0
 while [ "$attempt" -lt 120 ]; do
     if [ -s "$STATE_DIR/client-id" ] &&
@@ -73,11 +87,13 @@ while [ "$attempt" -lt 120 ]; do
        [ -s "$STATE_DIR/user-id.json" ] &&
        grep -q '"user_id"[[:space:]]*:' "$STATE_DIR/user-id.json"; then
         new_client_id="$(cat "$STATE_DIR/client-id")"
-        new_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$STATE_DIR/user-id.json" | head -n 1)"
+        new_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$STATE_DIR/user-id.json" | head -n 1)"
         if [ -n "$new_client_id" ] &&
+           [ -n "$new_user_id" ] &&
            [ "$new_client_id" != "$old_client_id" ] &&
            [ "$new_user_id" != "$old_user_id" ] &&
            ! cmp -s "$BACKUP/installation-key.pem" "$STATE_DIR/installation-key.pem" 2>/dev/null; then
+            SUCCESS=1
             log "New device identity generated and Broker registration completed"
             exit 0
         fi
@@ -86,11 +102,9 @@ while [ "$attempt" -lt 120 ]; do
     attempt=$((attempt + 1))
 done
 
-log "New identity registration did not complete; restoring the previous identity"
-"$INIT" stop || true
-for file in $FILES; do rm -f "$STATE_DIR/$file"; done
-for file in $FILES; do
-    [ ! -f "$BACKUP/$file" ] || cp -p "$BACKUP/$file" "$STATE_DIR/$file"
-done
-"$INIT" start || true
+if [ "$HAD_OLD" -eq 1 ]; then
+    log "New Broker registration did not complete; restoring the previous identity"
+else
+    log "New local identity was generated, but Broker registration is pending; keeping it for retry"
+fi
 exit 1
