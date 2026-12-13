@@ -23,10 +23,10 @@
     "excluded": ["Debian", "Ubuntu", "generic Linux", "ARMv6", "Big-endian ARM", "ARM APKv3", "unknown or mismatched package ABI", "unvalidated third-party firmware distributions"]
   },
   "package_assets": {
-    "x86_64_ipk_client": "openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk",
-    "x86_64_ipk_luci": "luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk",
-    "x86_64_apk_client": "openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk",
-    "x86_64_apk_luci": "luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk",
+    "x86_64_ipk_client": "openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk",
+    "x86_64_ipk_luci": "luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk",
+    "x86_64_apk_client": "openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk",
+    "x86_64_apk_luci": "luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk",
     "arm64_client": "openrung-client_aarch64_generic.ipk",
     "arm64_luci": "luci-app-openrung_all_aarch64_generic.ipk",
     "armv7_client": "openrung-client_arm_cortex-a15_neon-vfpv4.ipk",
