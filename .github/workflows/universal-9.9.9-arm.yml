@@ -54,8 +54,10 @@ jobs:
             package_arch: "arm_xscale"
     steps:
       - uses: actions/checkout@v4
-      - name: Validate unified installer contract
-        run: sh scripts/test_universal_installer_contract.sh
+      - name: Validate unified installer contract and identity helper
+        run: |
+          sh scripts/test_universal_installer_contract.sh
+          sh -n package/openrung-client/files/openrung-identity-reset
       - name: Install build dependencies
         run: |
           sudo apt-get update
