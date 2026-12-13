@@ -78,7 +78,10 @@ def main() -> None:
     if not new_ipk.is_file():
         fail("new 9.9.9.1 IPK not found")
     tmp = root / "tmp"
-    tmp.mkdir(exist_ok=True)
+    tmp.mkdir(parents=True, exist_ok=True)
+    # Minimal OpenWrt runtime directories required by opkg inside the disposable rootfs.
+    for directory in ("var/lock", "var/run", "tmp", "dev"):
+        (root / directory).mkdir(parents=True, exist_ok=True)
     old_ipk = tmp / "openrung-client-9.9.9.0-r1.ipk"
     target_new = tmp / "openrung-client-9.9.9.1-r1.ipk"
     make_old_version(new_ipk, old_ipk)
