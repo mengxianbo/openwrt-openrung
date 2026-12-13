@@ -178,18 +178,6 @@ function status.cfgvalue()
     return translate("服务未运行。请开启服务，或执行 /etc/init.d/openrung restart。")
 end
 
-local mode = s:option(DummyValue, "_mode", translate("运行模式"))
-mode.rawhtml = false
-function mode.cfgvalue()
-    return translate("HTTP / SOCKS5 混合本地代理（同一监听端口）")
-end
-mode.description = translate("HTTP CONNECT 与 SOCKS5 共用本地 mixed 入站，供 PassWall 等代理客户端接入。")
-
-local endpoint = s:option(DummyValue, "_endpoint", translate("本地代理监听地址（HTTP / SOCKS5）"))
-endpoint.rawhtml = false
-function endpoint.cfgvalue() return "127.0.0.1:44025" end
-endpoint.description = translate("固定回环监听；HTTP 和 SOCKS5 均使用此地址，不开放 LAN 访问。PassWall 请选择 SOCKS5。")
-
 local log = s:option(DummyValue, "_log", translate("日志查看命令"))
 log.rawhtml = false
 function log.cfgvalue() return "logread -e openrung" end
