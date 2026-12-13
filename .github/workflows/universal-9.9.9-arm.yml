@@ -1,4 +1,4 @@
-name: OpenRung Universal 9.9.9.2 ARM build validation
+name: OpenRung Universal 9.9.9.3 ARM build validation
 
 on:
   workflow_call: {}
@@ -10,7 +10,7 @@ on:
       - ".github/workflows/universal-9.9.9-arm.yml"
   push:
     branches:
-      - release/openrung-universal-v9.9.9.2-build-validation
+      - release/openrung-universal-v9.9.9.3-build-validation
     paths:
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/build_universal_arm_sdk_999.sh"
@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: openrung-universal-9.9.9.2-arm-validation-${{ github.ref }}-${{ github.sha }}
+  group: openrung-universal-9.9.9.3-arm-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -84,11 +84,13 @@ jobs:
           set -euxo pipefail
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_dns_cache.py upstream
+          python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           python3 ../scripts/patch_openrung_dns.py
           gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go \
             cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go \
+            cmd/client/directory_list.go cmd/client/directory_list_test.go \
             connectcore/client/dns_cache_test.go brokerapi/relay_schema.go \
             internal/enginepunch/enginepunch.go internal/punch/session.go \
             internal/punch/socket_protection.go internal/punch/socket_protection_other.go \
@@ -111,7 +113,7 @@ jobs:
           test -s "../openrung-client-linux-${{ matrix.name }}"
       - name: Build native OpenWrt IPK for ARM ABI
         env:
-          OPENRUNG_PACKAGE_VERSION: "9.9.9.2-r1"
+          OPENRUNG_PACKAGE_VERSION: "9.9.9.3-r1"
         run: |
           set -euxo pipefail
           bash scripts/build_universal_arm_sdk_999.sh \
@@ -121,7 +123,7 @@ jobs:
       - name: Upload ARM package artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-universal-9.9.9.2-${{ matrix.name }}-ipk
+          name: openrung-universal-9.9.9.3-${{ matrix.name }}-ipk
           path: arm-package-output/*
           if-no-files-found: error
           retention-days: 30

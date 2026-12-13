@@ -1,5 +1,6 @@
 local sys = require "luci.sys"
 local http = require "luci.http"
+local dispatcher = require "luci.dispatcher"
 
 local m = Map("openrung", translate("OpenRung"),
     translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
@@ -107,30 +108,148 @@ broker_domain.onchange = [[
 ]]
 
 
-local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
-relay_country.rmempty = true
-function relay_country.validate(self, value)
-    if value == "" or (#value == 2 and value:match("^[A-Za-z][A-Za-z]$")) then
-        return value
+-- The directory cache is populated only by the root-owned helper. That helper
+-- invokes the upstream client's signed-directory verifier and protected
+-- TCP probes; the browser never contacts the Broker directly.
+local jsonc = require "luci.jsonc"
+local fs = require "nixio.fs"
+local function read_relay_directory()
+    local raw = fs.readfile("/tmp/openrung-relays.json")
+    if not raw then return nil end
+    local ok, decoded = pcall(jsonc.parse, raw)
+    if not ok or type(decoded) ~= "table" or type(decoded.relays) ~= "table" then
+        return nil
     end
-    return nil, translate("请输入两位 ISO 国家代码，例如 us、jp、sg。")
+    return decoded
 end
-relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg")
+local function html_escape(value)
+    return tostring(value or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;")
+end
+local relay_directory = read_relay_directory()
+local function relay_directory_is_fresh(data)
+    return data and type(data.not_after_unix) == "number" and data.not_after_unix > os.time()
+end
 
-local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
-reconnect.inputtitle = translate("按当前选择重新连接")
+local refresh = s:option(Button, "_refresh_relays", translate("刷新真实节点列表"))
+refresh.inputtitle = translate("从 Broker 获取并测速")
+refresh.inputstyle = "reload"
+refresh.description = translate("通过客户端验证 Broker 签名并逐个探测节点 TCP 建连延迟；刷新失败不会生成模拟节点或延迟。")
+function refresh.write(self, section)
+    sys.call("/usr/libexec/openrung-relays refresh >/dev/null 2>&1")
+    http.redirect(dispatcher.build_url("admin/services/openrung"))
+end
+
+local directory_view = s:option(DummyValue, "_relay_directory", "")
+directory_view.rawhtml = true
+function directory_view.cfgvalue()
+    local data = read_relay_directory()
+    local error_text = fs.readfile("/tmp/openrung-relays.error")
+    if error_text and error_text ~= "" then
+        return '<p style="color:#c00">' .. html_escape(error_text) .. '</p>'
+    end
+    if not data then return "" end
+    if type(data.not_after_unix) ~= "number" then
+        return '<p style="color:#c00">' .. translate("节点目录签名有效期无效，请重新刷新。") .. '</p>'
+    end
+    if data.not_after_unix <= os.time() then
+        return '<p style="color:#c00">' .. translate("节点目录已过期，请重新刷新。") .. '</p>'
+    end
+    return ""
+end
+
+local function relay_location(relay)
+    local parts = {}
+    local country = tostring(relay.country or relay.country_code or "")
+    local city = tostring(relay.city or "")
+    local label = tostring(relay.label or "")
+    if country ~= "" then parts[#parts + 1] = country end
+    if city ~= "" then parts[#parts + 1] = city end
+    if label ~= "" and label ~= city and label ~= country then
+        parts[#parts + 1] = label
+    end
+    if #parts == 0 then return translate("未知节点") end
+    return table.concat(parts, " · ")
+end
+
+local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay"))
+relay_id:value("", translate("自动选择（由客户端自动排名）"))
+relay_id.rmempty = false
+relay_id.default = ""
+local configured_relay_id = nil
+if relay_directory_is_fresh(relay_directory) then
+    local seen = false
+    for _, relay in ipairs(relay_directory.relays) do
+        local place = relay_location(relay)
+        local latency = type(relay.probe_ms) == "number" and (tostring(relay.probe_ms) .. " 毫秒") or translate("探测失败")
+        relay_id:value(relay.id, string.format("%s - 延迟：%s", place, latency))
+        if relay.id == m.uci:get("openrung", "main", "relay_id") then seen = true end
+    end
+    configured_relay_id = m.uci:get("openrung", "main", "relay_id")
+    if configured_relay_id and configured_relay_id ~= "" and not seen then
+        relay_id:value(configured_relay_id, translate("已保存的 Relay ID（当前目录中未找到）") .. ": " .. configured_relay_id)
+    end
+else
+    configured_relay_id = m.uci:get("openrung", "main", "relay_id")
+    if configured_relay_id and configured_relay_id ~= "" then
+        relay_id:value(configured_relay_id, translate("已保存的 Relay ID（刷新目录后验证）") .. ": " .. configured_relay_id)
+    end
+end
+relay_id.description = translate("只能选择当前已验证目录中的真实 Relay ID。选择“自动选择”会清除固定节点，恢复客户端自动排名。")
+function relay_id.write(self, section, value)
+    value = value or ""
+    local current = self.map.uci:get("openrung", section, "relay_id") or ""
+    if value ~= "" then
+        if value ~= current then
+            local valid = false
+            local data = read_relay_directory()
+            if relay_directory_is_fresh(data) then
+                for _, relay in ipairs(data.relays) do
+                    if relay.id == value then valid = true; break end
+                end
+            end
+            if not valid then
+                self:add_error(section, "invalid", translate("新选择的 Relay ID 不在当前经过验证的节点目录中，请先刷新节点列表。"))
+                return
+            end
+        end
+        self.map.uci:set("openrung", section, "relay_id", value)
+    else
+        self.map.uci:delete("openrung", section, "relay_id")
+    end
+    self.map.uci:delete("openrung", section, "relay_label")
+    self.map.uci:delete("openrung", section, "relay_country")
+end
+
+local reconnect = s:option(Button, "_reconnect", translate("连接所选节点"))
+reconnect.inputtitle = translate("连接当前选择的 Relay")
 reconnect.inputstyle = "apply"
 reconnect.description = translate("保存上方节点条件后，重启 OpenRung 连接进程并重新建立上游连接；本地 SOCKS5 端口保持 127.0.0.1:44025。")
 function reconnect.write(self, section)
+    local selected = self.map.uci:get("openrung", section, "relay_id") or ""
+    if selected ~= "" then
+        sys.call("/usr/libexec/openrung-relays refresh >/dev/null 2>&1")
+        local data = read_relay_directory()
+        local valid = false
+        if relay_directory_is_fresh(data) then
+            for _, relay in ipairs(data.relays) do
+                if relay.id == selected then valid = true; break end
+            end
+        end
+        if not valid then
+            self:add_error(section, "invalid", translate("指定节点未通过最新 Broker 目录验证，未执行连接。请刷新节点列表后重试。"))
+            return
+        end
+    end
+    self.map.uci:commit("openrung")
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
 local restart = s:option(Button, "_restart_service", translate("重启服务"))
 restart.inputtitle = translate("重启 OpenRung 服务")
 restart.inputstyle = "reload"
-restart.description = translate("仅点击此按钮时更换本设备身份，然后重新启动服务。普通开机、自动重连和系统自动重启服务均保留原身份。")
+restart.description = translate("仅重启 OpenRung 服务以重新建立连接；不会重置或更换本设备身份。")
 function restart.write(self, section)
-    sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
 local device_identity = s:option(DummyValue, "_device_identity", translate("本设备识别码（身份）"))
@@ -142,17 +261,15 @@ function device_identity.cfgvalue()
     end
     return translate("尚未生成（启用服务后自动生成）")
 end
-device_identity.description = translate("此识别码用于区分当前设备；点击上方“重启服务”并成功注册新身份后会自动更新。")
+device_identity.description = translate("此识别码用于区分当前设备；重启服务和切换节点均保留原身份。")
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
 function status.cfgvalue()
     local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:ABF9\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
     local process = sys.call("pidof openrung-client.bin >/dev/null 2>&1") == 0
-    local recent = sys.exec("logread -e openrung 2>/dev/null | tail -n 4")
-    if listening then return translate("HTTP / SOCKS5 混合代理已监听：127.0.0.1:44025") end
-    if process then return translate("服务运行中，正在自动发现/连接节点；SOCKS5 尚未监听。") .. (recent or "") end
-    if recent and recent ~= "" then return translate("服务未运行或正在等待自动重试：") .. recent end
+    if listening then return translate("本地代理已监听：127.0.0.1:44025。") end
+    if process then return translate("服务运行中，正在自动发现/连接节点；SOCKS5 尚未监听。") end
     return translate("服务未运行。请开启服务，或执行 /etc/init.d/openrung restart。")
 end
 

@@ -31,7 +31,7 @@ jobs:
           path: packaging
       - name: Install host build tools
         run: |
-          sudo apt-get update
+          sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           sudo apt-get install -y build-essential file python3 zstd
       - uses: actions/setup-go@v5
         with:
@@ -61,9 +61,10 @@ jobs:
           set -euxo pipefail
           python3 packaging/scripts/patch_openrung_linux_direct.py upstream
           python3 packaging/scripts/patch_openrung_dns_cache.py upstream
+          python3 packaging/scripts/patch_openrung_directory.py upstream
           cd upstream
           python3 ../packaging/scripts/patch_openrung_dns.py
-          gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go connectcore/client/dns_cache_test.go brokerapi/relay_schema.go internal/enginepunch/enginepunch.go internal/punch/session.go internal/punch/socket_protection.go internal/punch/socket_protection_other.go internal/punch/socket_protection_test.go connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go connectcore/client/openwrt_dns_failover_test.go connectcore/engine.go
+          gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go cmd/client/directory_list.go cmd/client/directory_list_test.go connectcore/client/dns_cache_test.go brokerapi/relay_schema.go internal/enginepunch/enginepunch.go internal/punch/session.go internal/punch/socket_protection.go internal/punch/socket_protection_other.go internal/punch/socket_protection_test.go connectcore/client/singbox_config.go connectcore/client/singbox_config_test.go connectcore/client/openwrt_dns_failover_test.go connectcore/engine.go
           python3 ../packaging/scripts/sync_openrung_singbox_goldens.py .
       - name: Build pinned Linux amd64 client
         working-directory: upstream
@@ -83,7 +84,7 @@ jobs:
           set -euxo pipefail
           cp -a packaging/package/openrung-client sdk/package/
           cp -a packaging/package/luci-app-openrung sdk/package/
-          sed -i 's/^PKG_VERSION:=1.2.7$/PKG_VERSION:=9.9.9.2/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          sed -i 's/^PKG_VERSION:=9.9.9.2$/PKG_VERSION:=9.9.9.3/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
           install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
           cd sdk
           make defconfig
@@ -96,10 +97,10 @@ jobs:
           test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
           cd ../out
-          mv openrung-client-*.apk openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk
-          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk
-          CLIENT="openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk"
-          LUCI="luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk"
+          mv openrung-client-*.apk openrung-client_9.9.9.3-r1_openwrt-apkv3_x86_64.apk
+          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9.3-r1_openwrt-apkv3_all.apk
+          CLIENT="openrung-client_9.9.9.3-r1_openwrt-apkv3_x86_64.apk"
+          LUCI="luci-app-openrung_9.9.9.3-r1_openwrt-apkv3_all.apk"
           file "$CLIENT" "$LUCI"
           test -s "$CLIENT"
           test -s "$LUCI"
@@ -117,8 +118,8 @@ jobs:
               packages = list(packages.values())
           by_name = {item["name"]: item for item in packages}
           expected = {
-              "openrung-client": ("9.9.9.2-r1", "x86_64"),
-              "luci-app-openrung": ("9.9.9.2-r1", "noarch"),
+              "openrung-client": ("9.9.9.3-r1", "x86_64"),
+              "luci-app-openrung": ("9.9.9.3-r1", "noarch"),
           }
           for name, (version, arch) in expected.items():
               item = by_name.get(name)
@@ -132,7 +133,7 @@ jobs:
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-universal-9.9.9.2-apkv3-x86_64
+          name: openrung-universal-9.9.9.3-apkv3-x86_64
           path: out/*
           if-no-files-found: error
           retention-days: 30

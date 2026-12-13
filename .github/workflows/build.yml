@@ -2,7 +2,13 @@
 name: Build OpenRung OpenWrt IPK
 
 on:
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      package_version:
+        description: "Formal package version for immutable release builds; empty keeps the PR relaytest suffix"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       openrung_ref:
@@ -71,6 +77,7 @@ jobs:
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_dns_cache.py upstream
+          python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           python3 ../scripts/patch_openrung_dns.py
           gofmt -w \
@@ -81,6 +88,8 @@ jobs:
             cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go \
             cmd/client/singbox_socket_mark_linux_test.go \
+            cmd/client/directory_list.go \
+            cmd/client/directory_list_test.go \
             connectcore/client/dns_cache_test.go \
             brokerapi/relay_schema.go \
             internal/enginepunch/enginepunch.go \
@@ -134,9 +143,12 @@ jobs:
         run: |
           set -eux
 
-          # opkg compares package versions; commit hashes are not monotonic.
-          # Use a monotonically increasing Actions workflow run number.
-          VERSION="9.9.9.2-r1"
+          # Feature artifacts must never be mistaken for protected production 9.9.9.2-r1 packages.
+          # The monotonically increasing run number makes repeated test builds distinguishable.
+          VERSION="${{ inputs.package_version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="9.9.9.3-r1+relaytest.${GITHUB_RUN_NUMBER}"
+          fi
 
           mkdir -p out \
             work/client/usr/bin \
@@ -173,6 +185,10 @@ jobs:
           install -m 0755 \
             package/openrung-client/openrung-ipv6-policy \
             work/client/usr/libexec/openrung-ipv6-policy
+
+          install -m 0755 \
+            package/openrung-client/files/openrung-relays \
+            work/client/usr/libexec/openrung-relays
 
           install -m 0755 \
             package/openrung-client/files/openrung-identity-reset \
@@ -261,6 +277,7 @@ jobs:
           Package: openrung-client
           Version: ${VERSION}
           Architecture: x86_64
+          Depends: jsonfilter
           Maintainer: OpenWrt OpenRung Community
           License: GPL-3.0-or-later
           Description: OpenRung CLI client for OpenWrt x86_64
@@ -404,8 +421,10 @@ jobs:
           sh -n package/openrung-client/openrung.prerm
           sh -n package/openrung-client/openrung-passwall-guard
           sh -n package/openrung-client/openrung-ipv6-policy
+          sh -n package/openrung-client/files/openrung-relays
           sh -n package/openrung-client/files/openrung-identity-reset
-          grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
+          grep -Fq 'sys.call("/etc/init.d/openrung restart' package/luci-app-openrung/openrung.lua
+          ! grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
           ! grep -Fq 'REGENERATE' package/luci-app-openrung/openrung.lua
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
@@ -494,6 +513,9 @@ jobs:
           conffiles = client_control.get("conffiles", b"").decode("utf-8", "replace").splitlines()
           if "/etc/config/openrung" not in conffiles:
               raise SystemExit("FAIL: production openrung-client conffiles metadata missing /etc/config/openrung")
+          if "usr/libexec/openrung-relays" not in client_data or not client_data["usr/libexec/openrung-relays"].strip():
+              raise SystemExit("FAIL: openrung-client IPK is missing /usr/libexec/openrung-relays")
+          print("PASS: final openrung-client IPK contains relay directory helper")
           if "etc/config/openrung" not in client_data:
               raise SystemExit("FAIL: production openrung-client default config missing from data archive")
           print("PASS: production IPK includes /etc/config/openrung and declares it as a conffile")
@@ -608,6 +630,7 @@ jobs:
               test -x /usr/libexec/openrung-client.bin
               test -x /usr/libexec/openrung-passwall-guard
               test -x /usr/libexec/openrung-ipv6-policy
+              test -x /usr/libexec/openrung-relays
               test -s /usr/lib/lua/luci/view/cbi/openrung_broker_domain.htm
               grep -Fq "option enabled '1'" /etc/config/openrung
               grep -Fq "option dns_primary '1.1.1.1'" /etc/config/openrung
