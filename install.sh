@@ -1,8 +1,8 @@
 #!/bin/sh
-# OpenRung Universal 9.9.9.2 — one installer for OpenWrt x86_64 and ARM.
+# OpenRung Universal 9.9.9.3 — one installer for OpenWrt x86_64 and ARM.
 set -eu
 REPO="mengxianbo/openwrt-openrung"
-RELEASE_TAG="openrung-universal-v9.9.9.2"
+RELEASE_TAG="openrung-universal-v9.9.9.3"
 BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
 WORK="/tmp/openrung-universal-install"
 say(){ printf '%s\n' "[OpenRung] $*"; }
@@ -55,14 +55,14 @@ case "$MACHINE" in
   if [ "$PM" = apk ]; then
    APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
    case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不匹配：${APK_ARCH:-未知}";; esac
-   CLIENT="openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk"
-   LUCI="luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk"
+   CLIENT="openrung-client_9.9.9.3-r1_openwrt-apkv3_x86_64.apk"
+   LUCI="luci-app-openrung_9.9.9.3-r1_openwrt-apkv3_all.apk"
    SUM="APK-SHA256SUMS-x86_64"
   else
    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
    printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux"){ok=1} END{exit !ok}' || die "opkg 未声明 x86_64 包架构。"
-   CLIENT="openrung-client_9.9.9.2-r1_openwrt-opkg_x86_64.ipk"
-   LUCI="luci-app-openrung_9.9.9.2-r1_openwrt-opkg_all.ipk"
+   CLIENT="openrung-client_9.9.9.3-r1_openwrt-opkg_x86_64.ipk"
+   LUCI="luci-app-openrung_9.9.9.3-r1_openwrt-opkg_all.ipk"
    SUM="IPK-SHA256SUMS-x86_64"
   fi
  ;;
@@ -91,12 +91,12 @@ awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 if [ "$PM" = opkg ]; then
  opkg update || say "警告：opkg update 未完全成功；继续尝试安装本地已校验的软件包。"
- opkg --force-downgrade --force-reinstall install "./$CLIENT" || die "openrung-client 9.9.9.2 安装失败。"
- opkg --force-downgrade --force-reinstall install "./$LUCI" || die "luci-app-openrung 9.9.9.2 安装失败。"
+ opkg --force-downgrade --force-reinstall install "./$CLIENT" || die "openrung-client 9.9.9.3 安装失败。"
+ opkg --force-downgrade --force-reinstall install "./$LUCI" || die "luci-app-openrung 9.9.9.3 安装失败。"
 else
  apk update || say "警告：apk update 未完全成功；继续尝试安装本地已校验的软件包。"
- apk add --allow-untrusted "./$CLIENT" || die "openrung-client 9.9.9.2 安装失败。"
- apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 9.9.9.2 安装失败。"
+ apk add --allow-untrusted "./$CLIENT" || die "openrung-client 9.9.9.3 安装失败。"
+ apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 9.9.9.3 安装失败。"
 fi
 if [ "$PM" = opkg ]; then
  CLIENT_VER="$(opkg status openrung-client 2>/dev/null | awk -F ": " "/^Version: /{print \$2; exit}")"
@@ -105,8 +105,8 @@ else
  CLIENT_VER="$(apk list -I 2>/dev/null | awk "/^openrung-client-/{sub(/^openrung-client-/,\"\"); sub(/ .*/,\"\"); print; exit}")"
  LUCI_VER="$(apk list -I 2>/dev/null | awk "/^luci-app-openrung-/{sub(/^luci-app-openrung-/,\"\"); sub(/ .*/,\"\"); print; exit}")"
 fi
-[ "$CLIENT_VER" = "9.9.9.2-r1" ] || die "客户端版本校验失败：检测到 ${CLIENT_VER:-未安装}，要求 9.9.9.2-r1。"
-[ "$LUCI_VER" = "9.9.9.2-r1" ] || die "LuCI 插件版本校验失败：检测到 ${LUCI_VER:-未安装}，要求 9.9.9.2-r1。"
+[ "$CLIENT_VER" = "9.9.9.3-r1" ] || die "客户端版本校验失败：检测到 ${CLIENT_VER:-未安装}，要求 9.9.9.3-r1。"
+[ "$LUCI_VER" = "9.9.9.3-r1" ] || die "LuCI 插件版本校验失败：检测到 ${LUCI_VER:-未安装}，要求 9.9.9.3-r1。"
 [ -x /etc/init.d/openrung ] || die "安装后未找到服务脚本。"
 uci set openrung.main.enabled='1'; uci commit openrung
 /etc/init.d/openrung enable; /etc/init.d/openrung restart
