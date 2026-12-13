@@ -36,14 +36,14 @@ case "$MACHINE" in
   if [ "$PM" = apk ]; then
    APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
    case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不匹配：${APK_ARCH:-未知}";; esac
-   CLIENT="openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk"
-   LUCI="luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk"
+   CLIENT="openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk"
+   LUCI="luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk"
    SUM="APK-SHA256SUMS-x86_64"
   else
    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
    printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux"){ok=1} END{exit !ok}' || die "opkg 未声明 x86_64 包架构。"
-   CLIENT="openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk"
-   LUCI="luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk"
+   CLIENT="openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk"
+   LUCI="luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk"
    SUM="IPK-SHA256SUMS-x86_64"
   fi
  ;;
