@@ -27,6 +27,7 @@ for path in sorted(golden_dir.glob("*.golden.json")):
         if outbound.get("tag") == "proxy" and outbound.get("type") == "vless":
             checked_vless += 1
             outbound["routing_mark"] = 20306
+            outbound["tcp_fast_open"] = True
 
     # The OpenWrt proxy-mode performance patch defaults mixed inbound configs
     # to warn logging. TUN fixtures intentionally retain the upstream info
