@@ -136,6 +136,32 @@ exit 0
         fail(f"disabled user configuration should only invoke init enable on upgrade, got {actions}")
     print("PASS real opkg install -> upgrade: 9.9.9.0-r1 to 9.9.9.1-r1")
     print("PASS UCI preservation: /etc/config/openrung SHA256 unchanged across upgrade")
+
+    # Reinstall the exact same package version, as the public installer must refresh
+    # corrected assets even when 9.9.9.1-r1 is already installed.
+    with tarfile.open(new_ipk, "r:gz") as package:
+        data_member = package.extractfile("./data.tar.gz")
+        if data_member is None:
+            fail("new IPK is missing data.tar.gz")
+        with tarfile.open(fileobj=io.BytesIO(data_member.read()), mode="r:gz") as data_tar:
+            binary_member = data_tar.extractfile("./usr/libexec/openrung-client.bin")
+            if binary_member is None:
+                fail("new IPK is missing the client executable")
+            expected_binary_hash = hashlib.sha256(binary_member.read()).hexdigest()
+    binary_path = root / "usr/libexec/openrung-client.bin"
+    binary_path.write_bytes(b"same-version-reinstall-sentinel")
+    action_log.write_text("")
+    chroot(root, "opkg install --force-reinstall /tmp/openrung-client-9.9.9.1-r1.ipk")
+    actual_binary_hash = hashlib.sha256(binary_path.read_bytes()).hexdigest()
+    if actual_binary_hash != expected_binary_hash:
+        fail("opkg --force-reinstall did not replace the installed client binary")
+    if hashlib.sha256(config.read_bytes()).hexdigest() != before:
+        fail("same-version reinstall modified the user's UCI configuration")
+    actions = action_log.read_text().splitlines()
+    if len(actions) != 1 or "enable" not in actions[0] or "restart" in actions[0]:
+        fail(f"same-version reinstall should only invoke init enable for disabled config, got {actions}")
+    print("PASS same-version reinstall: installed 9.9.9.1-r1 binary refreshed")
+    print("PASS same-version reinstall: user UCI configuration preserved")
     print("PASS postinst: init enable hook executed; service start intentionally suppressed in chroot")
     print("CONFIG_SHA256=" + after)
 
