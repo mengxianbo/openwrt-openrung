@@ -31,13 +31,17 @@ jobs:
           printf 'client' > openrung-client_x86_64.ipk
           printf 'luci' > luci-app-openrung_all.ipk
           sha256sum ./openrung-client_x86_64.ipk ./luci-app-openrung_all.ipk > IPK-SHA256SUMS
-          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' IPK-SHA256SUMS > selected.sha256
+          awk -v a='openrung-client_x86_64.ipk' -v b='luci-app-openrung_all.ipk' '{n=$2; sub(/^\\*/,"",n); sub(/^\\.\\//,"",n); if(n==a || n==b){print; found[n]=1}} END{if(!found[a] || !found[b]) exit 2}' IPK-SHA256SUMS > selected.sha256
           sha256sum -c selected.sha256
-      - name: Verify exact supported target guards
+      - name: Verify Universal 9.9.9.1 production pin and supported targets
         run: |
-          grep -Fq '[ "$RELEASE" = "24.10.8" ]' install.sh
-          grep -Fq 'x86_64|amd64' install.sh
-          grep -Fq 'opkg print-architecture' install.sh
-          grep -Fq 'openrung-universal-v5.6.5' install.sh
-          grep -Fq 'releases/tags/' install.sh
-          grep -Fq 'sha256sum -c "$CHECKSUMS"' install.sh
+          set -euo pipefail
+          grep -Fq 'RELEASE_TAG="openrung-universal-v9.9.9.1"' install.sh
+          grep -Fq 'openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk' install.sh
+          grep -Fq 'luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk' install.sh
+          grep -Fq 'openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk' install.sh
+          grep -Fq 'aarch64_generic' install.sh
+          grep -Fq 'arm_cortex-a15_neon-vfpv4' install.sh
+          grep -Fq 'arm_xscale' install.sh
+          grep -Fq 'sha256sum -c selected.sha256' install.sh
+          ! grep -Eq 'openrung-universal-v(1\\.2\\.6|5\\.6\\.5)' install.sh
