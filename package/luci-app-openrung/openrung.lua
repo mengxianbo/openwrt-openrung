@@ -125,6 +125,9 @@ local function html_escape(value)
     return tostring(value or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;")
 end
 local relay_directory = read_relay_directory()
+local function relay_directory_is_fresh(data)
+    return data and type(data.not_after_unix) == "number" and data.not_after_unix > os.time()
+end
 
 local refresh = s:option(Button, "_refresh_relays", translate("刷新真实节点列表"))
 refresh.inputtitle = translate("从 Broker 获取并测速")
@@ -143,8 +146,8 @@ function directory_view.cfgvalue()
     if error_text and error_text ~= "" then
         html[#html + 1] = '<p style="color:#c00">' .. html_escape(error_text) .. '</p>'
     end
-    if not data then
-        html[#html + 1] = '<p>' .. translate("尚无经过签名验证的节点目录，请点击“刷新真实节点列表”。") .. '</p>'
+    if not relay_directory_is_fresh(data) then
+        html[#html + 1] = '<p>' .. translate("尚无有效的签名节点目录（目录可能已过期），请点击“刷新真实节点列表”。") .. '</p>'
         return table.concat(html)
     end
     html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
@@ -167,7 +170,7 @@ end
 local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay"))
 relay_id:value("", translate("自动选择（由客户端自动排名）"))
 relay_id.rmempty = true
-if relay_directory then
+if relay_directory_is_fresh(relay_directory) then
     for _, relay in ipairs(relay_directory.relays) do
         local place = relay.country or relay.country_code or "?"
         if relay.city and relay.city ~= "" then place = place .. " / " .. relay.city end
@@ -183,7 +186,7 @@ function relay_id.write(self, section, value)
     if value ~= "" then
         local valid = false
         local data = read_relay_directory()
-        if data then
+        if relay_directory_is_fresh(data) then
             for _, relay in ipairs(data.relays) do
                 if relay.id == value then valid = true; break end
             end
