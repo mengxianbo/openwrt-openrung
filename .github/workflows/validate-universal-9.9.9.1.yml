@@ -9,6 +9,7 @@ on:
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/patch_openrung_linux_direct.py"
       - "scripts/sync_openrung_singbox_goldens.py"
+      - "scripts/test_universal_99991_ipk_contract.py"
       - "package/openrung-client/**"
       - "package/luci-app-openrung/**"
       - "assets/**"
