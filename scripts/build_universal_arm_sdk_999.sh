@@ -6,7 +6,7 @@ SDK_SHA256="$2"
 EXPECTED_ARCH="$3"
 EXPECTED_ELF="$4"
 CLIENT_BINARY="$5"
-PACKAGE_VERSION="${OPENRUNG_PACKAGE_VERSION:-9.9.9.2-r1}"
+PACKAGE_VERSION="${OPENRUNG_PACKAGE_VERSION:-9.9.9.3-r1}"
 
 test -s "$CLIENT_BINARY"
 curl -fL --retry 3 --retry-all-errors "$SDK_URL" -o openwrt-arm-sdk.tar.zst
@@ -22,7 +22,8 @@ install -m 0755 "$CLIENT_BINARY" "$SDK_DIR/dl/openrung-client.bin"
 mkdir -p "$SDK_DIR/package/openrung-client" "$SDK_DIR/package/luci-app-openrung"
 cp -a package/openrung-client/. "$SDK_DIR/package/openrung-client/"
 cp -a package/luci-app-openrung/. "$SDK_DIR/package/luci-app-openrung/"
-sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=9.9.9.2/; s/^PKG_RELEASE:=.*/PKG_RELEASE:=1/" "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
+PKG_VERSION="${PACKAGE_VERSION%-r1}"
+sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=$PKG_VERSION/; s/^PKG_RELEASE:=.*/PKG_RELEASE:=1/" "$SDK_DIR/package/openrung-client/Makefile" "$SDK_DIR/package/luci-app-openrung/Makefile"
 
 make -C "$SDK_DIR" defconfig
 make -C "$SDK_DIR" package/openrung-client/compile package/luci-app-openrung/compile V=s
