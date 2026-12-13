@@ -41,7 +41,9 @@ func (s *Engine) RankedDirectoryAll(ctx context.Context, brokerURL string) ([]Di
     }
     candidates := usableRelays(resp)
     if len(candidates) == 1 {
-        ms, probeErr := s.relayDialer()(ctx, candidates[0].PublicHost, candidates[0].PublicPort)
+        probeCtx, cancel := context.WithTimeout(ctx, RelayRankProbeTimeout)
+        defer cancel()
+        ms, probeErr := s.relayDialer()(probeCtx, candidates[0].PublicHost, candidates[0].PublicPort)
         var measured *int64
         if probeErr == nil { measured = &ms }
         return []DirectoryRelay{{Relay: candidates[0], ProbeMS: measured}}, nil
