@@ -204,11 +204,12 @@ function relay_id.write(self, section, value)
     self.map.uci:delete("openrung", section, "relay_country")
 end
 
-local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
-reconnect.inputtitle = translate("按当前选择重新连接")
+local reconnect = s:option(Button, "_reconnect", translate("连接所选节点"))
+reconnect.inputtitle = translate("连接当前选择的 Relay")
 reconnect.inputstyle = "apply"
 reconnect.description = translate("保存上方节点条件后，重启 OpenRung 连接进程并重新建立上游连接；本地 SOCKS5 端口保持 127.0.0.1:44025。")
 function reconnect.write(self, section)
+    self.map.uci:commit("openrung")
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
