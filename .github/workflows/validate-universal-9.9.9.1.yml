@@ -293,7 +293,7 @@ jobs:
           grep -Fq 'openrung-universal-v9.9.9.1' install.sh
 
   verify-ipk-install-contract:
-    name: Verify IPK metadata and upgrade configuration preservation
+    name: Verify IPK metadata and postinst UCI preservation
     runs-on: ubuntu-24.04
     needs:
       - package-x86-ipk
