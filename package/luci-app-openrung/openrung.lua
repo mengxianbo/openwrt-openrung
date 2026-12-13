@@ -139,7 +139,7 @@ function status.cfgvalue()
     local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:ABF9\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
     local process = sys.call("pidof openrung-client.bin >/dev/null 2>&1") == 0
     local recent = sys.exec("logread -e openrung 2>/dev/null | tail -n 4")
-    if listening then return translate("服务运行正常，本地代理已就绪。") end
+    if listening then return translate("HTTP / SOCKS5 混合代理已监听：127.0.0.1:44025") end
     if process then return translate("服务运行中，正在自动发现/连接节点；SOCKS5 尚未监听。") .. (recent or "") end
     if recent and recent ~= "" then return translate("服务未运行或正在等待自动重试：") .. recent end
     return translate("服务未运行。请开启服务，或执行 /etc/init.d/openrung restart。")
