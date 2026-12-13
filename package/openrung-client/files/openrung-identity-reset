@@ -44,7 +44,7 @@ done
 old_client_id=""
 old_user_id=""
 [ ! -f "$BACKUP/client-id" ] || old_client_id="$(cat "$BACKUP/client-id")"
-[ ! -f "$BACKUP/user-id.json" ] || old_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BACKUP/user-id.json" | head -n 1)""
+[ ! -f "$BACKUP/user-id.json" ] || old_user_id="$(sed -n 's/.*"user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BACKUP/user-id.json" | head -n 1)"
 
 log "Starting identity regeneration"
 "$INIT" stop
