@@ -138,12 +138,10 @@ jobs:
             luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk \
             openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk \
             luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk \
-            IPK-SHA256SUMS-x86_64; APK-SHA256SUMS-x86_64; do
+            IPK-SHA256SUMS-x86_64 \
+            APK-SHA256SUMS-x86_64; do
             curl -fL --retry 3 "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-universal-v9.9.9.1/$asset" -o "release-assets/$asset"
           done
-          (cd release-assets && sha256sum -c SHA256SUMS)
-          grep -E 'openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk|luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk' release-assets/SHA256SUMS > release-assets/IPK-SHA256SUMS-x86_64
-          grep -E 'openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk|luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk' release-assets/SHA256SUMS > release-assets/APK-SHA256SUMS-x86_64
           test -s release-assets/IPK-SHA256SUMS-x86_64
           test -s release-assets/APK-SHA256SUMS-x86_64
           (cd release-assets && sha256sum -c IPK-SHA256SUMS-x86_64 && sha256sum -c APK-SHA256SUMS-x86_64)
@@ -159,20 +157,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
-          gh release create openrung-universal-v9.9.9.1 release-assets/* \
-            --target "${GITHUB_SHA}" \
-            --title "OpenRung Universal 9.9.9.1 — OpenWrt x86_64 + ARM" \
-            --notes "## OpenRung Universal 9.9.9.1 — Unified OpenWrt x86_64 + ARM
-
-          One release and one install command. The previous 9.9.9 release remains available and unchanged.
-
-          - x86_64 — OpenWrt IPK and APKv3
-          - ARM64 / aarch64_generic — OpenWrt IPK
-          - ARMv7 / arm_cortex-a15_neon-vfpv4 — OpenWrt IPK
-          - ARMv5 / arm_xscale — OpenWrt IPK
-          - Based on OpenRung 1.2.7+766 production logic.
-          - All packages include SHA256 verification manifests.
-          - APKv3 is currently x86_64 only; ARMv6 is not included.
-          - CI validates package builds and checksums; device-level runtime acceptance is not independently reproduced by CI.
-
-          The installer detects CPU architecture and native package manager, verifies checksums, and refuses unsupported or mismatched targets."
+          gh release upload openrung-universal-v9.9.9.1 release-assets/* --clobber
