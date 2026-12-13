@@ -36,14 +36,14 @@ case "$MACHINE" in
   if [ "$PM" = apk ]; then
    APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
    case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不匹配：${APK_ARCH:-未知}";; esac
-   CLIENT="openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk"
-   LUCI="luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk"
+   CLIENT="openrung-client_9.9.9.1-r1_openwrt-apkv3_x86_64.apk"
+   LUCI="luci-app-openrung_9.9.9.1-r1_openwrt-apkv3_all.apk"
    SUM="APK-SHA256SUMS-x86_64"
   else
    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
    printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux"){ok=1} END{exit !ok}' || die "opkg 未声明 x86_64 包架构。"
-   CLIENT="openrung-client_9.9.9-r1_openwrt-opkg_x86_64.ipk"
-   LUCI="luci-app-openrung_9.9.9-r1_openwrt-opkg_all.ipk"
+   CLIENT="openrung-client_9.9.9.1-r1_openwrt-opkg_x86_64.ipk"
+   LUCI="luci-app-openrung_9.9.9.1-r1_openwrt-opkg_all.ipk"
    SUM="IPK-SHA256SUMS-x86_64"
   fi
  ;;
@@ -71,11 +71,11 @@ download "$BASE/$LUCI" "$LUCI"
 awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a||n==b){print; found[n]=1}} END{if(!found[a]||!found[b])exit 2}' "$SUM" > selected.sha256 || die "SHA256 清单缺少当前设备对应软件包。"
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 if [ "$PM" = opkg ]; then
- opkg update || die "opkg update 失败。"
+ opkg update || say "警告：opkg update 未完全成功；继续尝试安装本地已校验的软件包。"
  opkg install "./$CLIENT" || die "openrung-client 安装失败。"
  opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
 else
- apk update || die "apk update 失败。"
+ apk update || say "警告：apk update 未完全成功；继续尝试安装本地已校验的软件包。"
  apk add --allow-untrusted "./$CLIENT" || die "openrung-client 安装失败。"
  apk add --allow-untrusted "./$LUCI" || die "luci-app-openrung 安装失败。"
 fi
