@@ -2,7 +2,13 @@ name: OpenRung Universal generic x86_64 APKv3 family
 # The pinned SDK is a reproducible build toolchain, not an OpenWrt runtime-version allowlist.
 
 on:
+  workflow_call: {}
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "package/**"
+      - "scripts/**"
+      - ".github/workflows/universal-apk-25.12.yml"
   push:
     branches: ["universal/9.9.9-clean-start"]
     paths:
@@ -77,7 +83,7 @@ jobs:
           set -euxo pipefail
           cp -a packaging/package/openrung-client sdk/package/
           cp -a packaging/package/luci-app-openrung sdk/package/
-          sed -i 's/^PKG_VERSION:=1.2.7$/PKG_VERSION:=9.9.9/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          sed -i 's/^PKG_VERSION:=1.2.7$/PKG_VERSION:=9.9.9.2/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
           install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
           cd sdk
           make defconfig
@@ -90,10 +96,10 @@ jobs:
           test "$(find ../out -maxdepth 1 -name 'openrung-client-*.apk' | wc -l)" -eq 1
           test "$(find ../out -maxdepth 1 -name 'luci-app-openrung-*.apk' | wc -l)" -eq 1
           cd ../out
-          mv openrung-client-*.apk openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk
-          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk
-          CLIENT="openrung-client_9.9.9-r1_openwrt-apkv3_x86_64.apk"
-          LUCI="luci-app-openrung_9.9.9-r1_openwrt-apkv3_all.apk"
+          mv openrung-client-*.apk openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk
+          mv luci-app-openrung-*.apk luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk
+          CLIENT="openrung-client_9.9.9.2-r1_openwrt-apkv3_x86_64.apk"
+          LUCI="luci-app-openrung_9.9.9.2-r1_openwrt-apkv3_all.apk"
           file "$CLIENT" "$LUCI"
           test -s "$CLIENT"
           test -s "$LUCI"
@@ -111,8 +117,8 @@ jobs:
               packages = list(packages.values())
           by_name = {item["name"]: item for item in packages}
           expected = {
-              "openrung-client": ("9.9.9-r1", "x86_64"),
-              "luci-app-openrung": ("9.9.9-r1", "noarch"),
+              "openrung-client": ("9.9.9.2-r1", "x86_64"),
+              "luci-app-openrung": ("9.9.9.2-r1", "noarch"),
           }
           for name, (version, arch) in expected.items():
               item = by_name.get(name)
@@ -126,7 +132,7 @@ jobs:
       - name: Upload APKv3 build artifacts (not a public Release)
         uses: actions/upload-artifact@v4
         with:
-          name: openrung-universal-9.9.9-apkv3-x86_64
+          name: openrung-universal-9.9.9.2-apkv3-x86_64
           path: out/*
           if-no-files-found: error
           retention-days: 30
