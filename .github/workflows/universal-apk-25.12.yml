@@ -84,7 +84,7 @@ jobs:
           set -euxo pipefail
           cp -a packaging/package/openrung-client sdk/package/
           cp -a packaging/package/luci-app-openrung sdk/package/
-          sed -i 's/^PKG_VERSION:=1.2.7$/PKG_VERSION:=9.9.9.3/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
+          sed -i 's/^PKG_VERSION:=9.9.9.2$/PKG_VERSION:=9.9.9.3/' sdk/package/openrung-client/Makefile sdk/package/luci-app-openrung/Makefile
           install -D -m 0755 openrung-client sdk/dl/openrung-client.bin
           cd sdk
           make defconfig
