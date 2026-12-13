@@ -16,10 +16,7 @@
 请通过 SSH 登录 OpenWrt，使用具有管理员权限的 `root` 账户执行以下完整命令：
 
 ```sh
-rm -f /tmp/openrung-install.sh && \
-wget -O /tmp/openrung-install.sh \
-https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && \
-sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
 **这是一条完整命令**，请从第一行复制到最后一行，在 SSH 终端中一次性粘贴执行。命令中的 `&&` 表示前一步成功后才继续执行，避免脚本下载失败时仍然运行旧文件。
