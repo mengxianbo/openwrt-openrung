@@ -192,7 +192,7 @@ function relay_id.write(self, section, value)
                 if relay.id == value then valid = true; break end
             end
         end
-        if not valid or not value:match("^[%w_-]+$") then
+        if not valid then
             self:add_error(section, "invalid", translate("所选 Relay ID 不在当前经过验证的节点目录中，请先刷新节点列表。"))
             return
         end
