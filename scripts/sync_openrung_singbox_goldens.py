@@ -26,6 +26,7 @@ for path in sorted(golden_dir.glob("*.golden.json")):
             checked_vless += 1
             outbound["routing_mark"] = 20306
 
+    dns_config = data.get("dns", {})
     dns_servers = dns_config.get("servers", [])
     fakeip_enabled = any(
         isinstance(server, dict)
