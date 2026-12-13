@@ -161,7 +161,7 @@ function directory_view.cfgvalue()
         local latency = "探测失败"
         if type(relay.probe_ms) == "number" then latency = tostring(relay.probe_ms) .. " ms" end
         local source = relay.node_class == "foundation" and "Foundation" or "Volunteer"
-        html[#html + 1] = '<tr><td>' .. html_escape(place) .. '</td><td>' .. html_escape(name) .. '</td><td><code>' .. html_escape(relay.id) .. '</code></td><td>' .. html_escape(latency) .. '</td><td>' .. html_escape(source) .. '</td></tr>'
+        html[#html + 1] = '<tr><td>' .. html_escape(place) .. '</td><td>' .. html_escape(name) .. '</td><td><code>' .. html_escape(relay.id) .. '</code></td><td>' .. html_escape(latency) .. '</td><td>' .. translate("有效") .. '</td><td>' .. html_escape(source) .. '</td></tr>'
     end
     html[#html + 1] = '</table></div>'
     return table.concat(html)
