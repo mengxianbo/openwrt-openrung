@@ -152,7 +152,7 @@ function directory_view.cfgvalue()
     end
     html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
     html[#html + 1] = '<div style="overflow-x:auto"><table class="table">'
-    html[#html + 1] = '<tr><th>' .. translate("国家/地区") .. '</th><th>' .. translate("节点名称") .. '</th><th>Relay ID</th><th>' .. translate("TCP 延迟") .. '</th><th>' .. translate("节点来源") .. '</th></tr>'
+    html[#html + 1] = '<tr><th>' .. translate("国家/地区") .. '</th><th>' .. translate("节点名称") .. '</th><th>Relay ID</th><th>' .. translate("TCP 建连延迟") .. '</th><th>' .. translate("目录状态") .. '</th><th>' .. translate("节点来源") .. '</th></tr>'
     for _, relay in ipairs(data.relays) do
         local place = relay.country or relay.country_code or "-"
         if relay.city and relay.city ~= "" then place = place .. " / " .. relay.city end
