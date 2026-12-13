@@ -268,6 +268,7 @@ jobs:
           Package: openrung-client
           Version: ${VERSION}
           Architecture: x86_64
+          Depends: jsonfilter
           Maintainer: OpenWrt OpenRung Community
           License: GPL-3.0-or-later
           Description: OpenRung CLI client for OpenWrt x86_64
