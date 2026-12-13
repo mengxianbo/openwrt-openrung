@@ -28,6 +28,12 @@ directory_source += r'''
 // individual client-side TCP connect measurement. DirectoryRelayLimit bounds
 // the broker page at 20, so this fan-out remains bounded. A nil ProbeMS means
 // the TCP probe timed out or failed; callers must display that as unavailable.
+func (s *Engine) DirectoryNotAfter(ctx context.Context, brokerURL string) (time.Time, error) {
+    resp, err := s.fetchDirectory(ctx, brokerURL)
+    if err != nil { return time.Time{}, err }
+    return resp.NotAfter, nil
+}
+
 func (s *Engine) RankedDirectoryAll(ctx context.Context, brokerURL string) ([]DirectoryRelay, error) {
     resp, err := s.fetchDirectory(ctx, brokerURL)
     if err != nil {
@@ -75,11 +81,12 @@ type directoryEntry struct {
 type directoryListOutput struct {
     Count int TAGjson:"count"TAG
     FetchedAt string TAGjson:"fetched_at"TAG
+    NotAfterUnix int64 TAGjson:"not_after_unix"TAG
     Relays []directoryEntry TAGjson:"relays"TAG
 }
 
-func buildDirectoryOutput(relays []connectcore.DirectoryRelay, now time.Time) directoryListOutput {
-    out := directoryListOutput{FetchedAt: now.UTC().Format(time.RFC3339), Relays: make([]directoryEntry, 0, len(relays))}
+func buildDirectoryOutput(relays []connectcore.DirectoryRelay, notAfter time.Time, now time.Time) directoryListOutput {
+    out := directoryListOutput{FetchedAt: now.UTC().Format(time.RFC3339), NotAfterUnix: notAfter.Unix(), Relays: make([]directoryEntry, 0, len(relays))}
     for _, item := range relays {
         r := item.Relay
         out.Relays = append(out.Relays, directoryEntry{
@@ -106,11 +113,13 @@ func runList(args []string) error {
     }
     ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
     defer cancel()
-    relays, err := host.engine.RankedDirectoryAll(ctx, *brokerURL)
+    notAfter, err := host.engine.DirectoryNotAfter(ctx, *brokerURL)
     if err != nil { return fmt.Errorf("fetch signed relay directory: %w", err) }
+    relays, err := host.engine.RankedDirectoryAll(ctx, *brokerURL)
+    if err != nil { return fmt.Errorf("probe signed relay directory: %w", err) }
     encoder := json.NewEncoder(os.Stdout)
     encoder.SetEscapeHTML(true)
-    if err := encoder.Encode(buildDirectoryOutput(relays, time.Now())); err != nil {
+    if err := encoder.Encode(buildDirectoryOutput(relays, notAfter, time.Now())); err != nil {
         return fmt.Errorf("encode relay directory: %w", err)
     }
     return nil
@@ -139,7 +148,7 @@ func TestDirectoryOutputDoesNotExposeRelayCredentials(t *testing.T) {
             ExpiresAt: time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC),
         },
         ProbeMS: &latency,
-    }}, time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC))
+    }}, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2029, 1, 1, 0, 0, 0, 0, time.UTC))
 
     data, err := json.Marshal(got)
     if err != nil { t.Fatal(err) }
@@ -147,7 +156,7 @@ func TestDirectoryOutputDoesNotExposeRelayCredentials(t *testing.T) {
     for _, secret := range []string{"must-never-leak", "client_id", "reality_public_key"} {
         if strings.Contains(encoded, secret) { t.Fatalf("directory output leaked %q: %s", secret, encoded) }
     }
-    for _, field := range []string{"relay_test", "Test City", "country_code", "probe_ms"} {
+    for _, field := range []string{"relay_test", "Test City", "country_code", "probe_ms", "not_after_unix"} {
         if !strings.Contains(encoded, field) { t.Fatalf("directory output missing %q: %s", field, encoded) }
     }
     if got.Count != 1 || len(got.Relays) != 1 { t.Fatalf("unexpected count: %+v", got) }
