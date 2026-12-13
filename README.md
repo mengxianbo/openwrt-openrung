@@ -6,32 +6,6 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 > Release：[`openrung-universal-v9.9.9.2`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.2)  
 > 9.9.9.2 已正式发布，包含 x86_64（opkg/IPK、apk/APKv3）及 ARM64、ARMv7、ARMv5（opkg/IPK）。9.9.9.1 的正式标签和 Release 资产保持不变。
 
-## 目录与文件说明
-
-| 路径 | 用途 |
-|---|---|
-| `install.sh` | 统一在线安装器：检查 OpenWrt 身份、CPU 架构和包管理器，选择匹配包并校验 SHA256 后安装。注意：当前仓库中的脚本仍固定指向 9.9.9.1，9.9.9.2 正式发布前必须同步升级其版本标签和资产文件名。 |
-| `INSTALL-GUIDE.md` | 安装器使用说明及兼容架构简表；当前文档仍有 9.9.9.1 旧版本信息。 |
-| `COMPATIBILITY-MANIFEST.json` | 机器可读的架构、包管理器、ABI、运行行为和验收状态清单；当前文件仍记录 9.9.9.1，发布 9.9.9.2 时应同步更新。 |
-| `package/openrung-client/Makefile` | OpenRung 客户端 OpenWrt 软件包定义、版本号、依赖及安装布局。 |
-| `package/openrung-client/openrung.config` | 默认 UCI 配置：服务开关、运行模式、独立 DNS 和 Broker 域名。 |
-| `package/openrung-client/openrung.init` | procd 服务管理脚本：启动客户端、固定代理端口、PassWall 防回环守护及 IPv6 策略守护。 |
-| `package/openrung-client/openrung-client-wrapper` | 客户端启动包装脚本。 |
-| `package/openrung-client/openrung-passwall-guard` | 维护 OpenRung 流量绕过 PassWall 的防回环规则。 |
-| `package/openrung-client/openrung-ipv6-policy` | 管理 OpenRung 标记流量所需的 IPv6 策略路由。 |
-| `package/openrung-client/files/openrung-identity-reset` | 手动重启服务时执行身份轮换、备份、注册等待及失败回滚。 |
-| `package/luci-app-openrung/Makefile` | LuCI 管理插件的软件包定义及安装文件清单。 |
-| `package/luci-app-openrung/controller.lua` | LuCI 菜单入口和控制器。 |
-| `package/luci-app-openrung/openrung.lua` | LuCI 服务配置、状态展示和操作逻辑。 |
-| `package/luci-app-openrung/luasrc/view/cbi/openrung_broker_domain.htm` | Broker 域名编辑相关视图。 |
-| `scripts/build_universal_arm_sdk_999.sh` | 使用指定 OpenWrt SDK 构建 ARM 原生 IPK，并核对包架构、版本及包内文件。 |
-| `scripts/build_universal_arm_sdk.sh` | ARM SDK 构建辅助脚本（如被工作流调用）。 |
-| `scripts/test_universal_installer_contract.sh` | 检查统一安装器与架构资产选择约定。 |
-| `scripts/test_passwall_guard*.sh` | PassWall 防回环规则测试。 |
-| `.github/workflows/build.yml` | x86_64 客户端编译、IPK/APKv3 打包、安装/升级验证及 Actions 构建产物上传。 |
-| `.github/workflows/universal-9.9.9-arm.yml` | ARM64、ARMv7、ARMv5 交叉编译和原生 IPK 构建验证；当前是验证工作流，不会创建 Release 或上传正式 Release 资产。 |
-| `LICENSE`、`COPYRIGHT.md`、`THIRD_PARTY_NOTICES.md`、`DISTRIBUTION-NOTICE-ADDENDUM.md` | 项目许可证、版权和第三方组件声明。 |
-
 ## 支持架构与包格式
 
 9.9.9.2 的构建目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
@@ -50,19 +24,87 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 ## 一键安装 / 升级命令
 
-当前正式版为 **9.9.9.2**。在 OpenWrt 设备上以 root 用户执行以下命令；该命令从仓库 `main` 下载当前统一安装器，安装器固定从 9.9.9.2 Release 获取软件包并校验 SHA256：
+当前正式版为 **9.9.9.2**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.2` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.2-r1)。
+
+### 方法一：自动选择下载工具（推荐）
+
+整段复制到 OpenWrt SSH 终端执行。脚本会按 curl、wget、uclient-fetch 的顺序下载统一安装器：
 
 ```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
+INSTALL_URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
+INSTALL_FILE="/tmp/openrung-install.sh"
+
+rm -f "$INSTALL_FILE"
+
+if command -v curl >/dev/null 2>&1; then
+    curl -fL --retry 3 --connect-timeout 15 "$INSTALL_URL" -o "$INSTALL_FILE" || exit 1
+elif command -v wget >/dev/null 2>&1; then
+    wget -O "$INSTALL_FILE" "$INSTALL_URL" || exit 1
+elif command -v uclient-fetch >/dev/null 2>&1; then
+    uclient-fetch -O "$INSTALL_FILE" "$INSTALL_URL" || exit 1
+else
+    echo "错误：系统没有 curl、wget 或 uclient-fetch，无法下载安装器。"
+    exit 1
+fi
+
+test -s "$INSTALL_FILE" || {
+    echo "错误：安装器下载失败或文件为空。"
+    exit 1
+}
+
+chmod 755 "$INSTALL_FILE"
+sh "$INSTALL_FILE"
 ```
 
-如果设备没有 wget，可使用 curl：
+### 方法二：wget 一行安装
 
 ```sh
-curl -fL --retry 3 https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh -o /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
-**支持范围：** x86_64 使用 opkg/IPK 或 apk-tools v3/APKv3；ARM64、ARMv7、ARMv5 使用 opkg/IPK。ARMv6、Big-endian ARM 和 ARM APKv3 不在当前支持范围。安装器会同时核对 CPU 架构、包管理器和 ABI，不匹配时停止安装。
+### 方法三：curl 一行安装
+
+```sh
+rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+```
+
+### 安装前检查（可选）
+
+```sh
+# 确认系统发行版
+cat /etc/openwrt_release
+
+# 确认 CPU 架构
+uname -m
+
+# 确认当前包管理器
+command -v opkg
+command -v apk
+
+# 查看 opkg 声明的包架构（opkg 系统执行）
+opkg print-architecture 2>/dev/null
+```
+
+### 安装完成后检查
+
+```sh
+# 查看服务状态
+/etc/init.d/openrung status
+
+# 查看已安装版本（opkg 系统）
+opkg status openrung-client luci-app-openrung | grep -E '^(Package|Version):'
+
+# 查看已安装版本（apk 系统）
+apk list -I 2>/dev/null | grep -E '^(openrung-client|luci-app-openrung)-'
+
+# 查看本地代理监听
+ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep '127.0.0.1:44025'
+
+# 查看最近日志
+logread -e openrung | tail -n 80
+```
+
+预期客户端和 LuCI 插件版本均为 `9.9.9.2-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
 
 ## 安装器会执行什么
 
