@@ -64,15 +64,12 @@ if [ -s "$LAST" ]; then
             ;;
     esac
 fi
-printf '%s\n' "$NOW" >"$LAST"
-
 set -- /usr/bin/openrung-client list
 if [ "$broker_domain" != "broker.openrung.org" ]; then
     set -- "$@" -broker "https://$broker_domain"
 fi
 
 if ! "$@" >"$TMP" 2>"$ERROR"; then
-    rm -f "$CACHE"
     logger -t openrung "Relay directory refresh failed; see $ERROR"
     exit 1
 fi
@@ -81,14 +78,12 @@ COUNT="$(jsonfilter -i "$TMP" -e '@.count' 2>/dev/null || true)"
 case "$COUNT" in
     ''|*[!0-9]*)
         echo "OpenRung client returned invalid relay directory JSON." >"$ERROR"
-        rm -f "$CACHE"
         logger -t openrung "Relay directory JSON validation failed"
         exit 1
         ;;
 esac
 if ! jsonfilter -i "$TMP" -e '@.fetched_at' >/dev/null 2>&1; then
     echo "Relay directory response is missing fetched_at." >"$ERROR"
-    rm -f "$CACHE"
     exit 1
 fi
 
@@ -97,7 +92,6 @@ NOW="$(date +%s)"
 case "$NOT_AFTER" in
     ''|*[!0-9]*)
         echo "Signed relay directory is missing its expiry." >"$ERROR"
-        rm -f "$CACHE"
         exit 1
         ;;
 esac
@@ -108,6 +102,7 @@ if [ "$NOT_AFTER" -le "$NOW" ]; then
 fi
 
 mv -f "$TMP" "$CACHE"
+printf '%s\n' "$(date +%s)" >"$LAST"
 rm -f "$ERROR"
 logger -t openrung "Verified relay directory refreshed: $COUNT usable relays"
 echo "$COUNT"
