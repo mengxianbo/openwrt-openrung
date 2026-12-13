@@ -136,6 +136,8 @@ def run_postinst_contract(script: bytes) -> None:
         shutil.rmtree(root)
 
 def main() -> None:
+    if os.geteuid() != 0:
+        fail("run this chroot-based contract test as root")
     if not ARTIFACTS.is_dir():
         fail("artifacts/ directory not found")
     found: set[str] = set()
