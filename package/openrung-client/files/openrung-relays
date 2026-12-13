@@ -6,8 +6,12 @@ set -eu
 
 CACHE=/tmp/openrung-relays.json
 ERROR=/tmp/openrung-relays.error
-TMP="/tmp/openrung-relays.$$.json"
-trap 'rm -f "$TMP"' EXIT HUP INT TERM
+LAST=/tmp/openrung-relays.last_refresh
+LOCK=/tmp/openrung-relays.lock
+TMP="/tmp/openrung-relays.$.json"
+mkdir "$LOCK" 2>/dev/null || { echo "A relay directory refresh is already running." >"$ERROR"; exit 1; }
+trap 'rm -f "$TMP"; rmdir "$LOCK" 2>/dev/null || true' EXIT
+trap 'exit 1' HUP INT TERM
 umask 077
 
 [ "${1:-refresh}" = "refresh" ] || {
@@ -26,6 +30,26 @@ export XDG_CONFIG_HOME=/root/.config
 export OPENRUNG_DNS_PRIMARY="$dns_primary"
 export OPENRUNG_DNS_SECONDARY="$dns_secondary"
 export OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"
+
+# The upstream cache is process-local. Keep the same 30-second request floor
+# across LuCI invocations so repeated taps cannot multiply Broker requests.
+NOW="$(date +%s)"
+if [ -s "$CACHE" ] && [ -s "$LAST" ]; then
+    CACHED_UNTIL="$(jsonfilter -i "$CACHE" -e '@.not_after_unix' 2>/dev/null || true)"
+    LAST_AT="$(cat "$LAST" 2>/dev/null || true)"
+    case "$CACHED_UNTIL:$LAST_AT" in
+        *[!0-9:]*|:*) ;;
+        *)
+            if [ "$CACHED_UNTIL" -gt "$NOW" ] && [ $((NOW - LAST_AT)) -lt 30 ]; then
+                COUNT="$(jsonfilter -i "$CACHE" -e '@.count' 2>/dev/null || echo 0)"
+                logger -t openrung "Serving recently verified relay directory to respect Broker refresh interval"
+                echo "$COUNT"
+                exit 0
+            fi
+            ;;
+    esac
+fi
+printf '%s\n' "$NOW" >"$LAST"
 
 set -- /usr/bin/openrung-client list
 if [ "$broker_domain" != "broker.openrung.org" ]; then
