@@ -14,6 +14,36 @@ if source.count(anchor) != 1:
 source = source.replace(anchor, anchor + '\tcase "list":\n\t\treturn runList(args[1:])\n')
 main.write_text(source, encoding="utf-8")
 
+# The upstream interactive ranker intentionally probes only its first eight
+# candidates. LuCI must show a measured TCP-connect latency for every relay in
+# the signed directory (the protocol caps this page at 20), so add a bounded
+# directory-only method without changing connect-ladder ranking policy.
+directory = root / "connectcore/directory.go"
+directory_source = directory.read_text(encoding="utf-8")
+if "func (s *Engine) RankedDirectoryAll(" in directory_source:
+    raise SystemExit("RankedDirectoryAll already exists; refusing duplicate patch")
+directory_source += r'''
+
+// RankedDirectoryAll returns every usable signed directory relay with an
+// individual client-side TCP connect measurement. DirectoryRelayLimit bounds
+// the broker page at 20, so this fan-out remains bounded. A nil ProbeMS means
+// the TCP probe timed out or failed; callers must display that as unavailable.
+func (s *Engine) RankedDirectoryAll(ctx context.Context, brokerURL string) ([]DirectoryRelay, error) {
+    resp, err := s.fetchDirectory(ctx, brokerURL)
+    if err != nil {
+        return nil, err
+    }
+    candidates := usableRelays(resp)
+    ranked := rankByTCPLatency(ctx, candidates, len(candidates), RelayRankProbeTimeout, RelayRankBucketMS, s.relayDialer())
+    out := make([]DirectoryRelay, 0, len(ranked))
+    for _, item := range ranked {
+        out = append(out, DirectoryRelay{Relay: item.relay, ProbeMS: item.probeMS})
+    }
+    return out, nil
+}
+'''
+directory.write_text(directory_source, encoding="utf-8")
+
 tag = chr(96)
 go = r'''package main
 
@@ -76,7 +106,7 @@ func runList(args []string) error {
     }
     ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
     defer cancel()
-    relays, err := host.engine.RankedDirectory(ctx, *brokerURL)
+    relays, err := host.engine.RankedDirectoryAll(ctx, *brokerURL)
     if err != nil { return fmt.Errorf("fetch signed relay directory: %w", err) }
     encoder := json.NewEncoder(os.Stdout)
     encoder.SetEscapeHTML(true)
