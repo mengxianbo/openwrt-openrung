@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Synchronize intentional Linux socket-routing, proxy-log, DNS-cache, and fake-IP deltas.
 
-Every VLESS proxy outbound receives routing_mark=0x4f52. OpenWrt mixed-proxy
-configs default to warn logging; TUN configs keep info. TCP DNS configs use
+Every VLESS proxy outbound receives routing_mark=0x4f52 and enables TCP Fast Open.
+OpenWrt mixed-proxy configs default to warn logging; TUN configs keep info. TCP DNS configs use
 the bounded TTL-respecting cache. Fake-IP rejection is emitted only when the
 config actually has a fakeip server.
 """
