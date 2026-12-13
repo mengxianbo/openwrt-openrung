@@ -4,6 +4,11 @@ name: OpenRung Universal generic x86_64 APKv3 family
 on:
   workflow_call: {}
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "package/**"
+      - "scripts/**"
+      - ".github/workflows/universal-apk-25.12.yml"
   push:
     branches: ["universal/9.9.9-clean-start"]
     paths:
