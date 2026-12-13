@@ -139,30 +139,22 @@ function refresh.write(self, section)
     http.redirect(dispatcher.build_url("admin/services/openrung"))
 end
 
-local directory_view = s:option(DummyValue, "_relay_directory", translate("真实节点与延迟"))
+local directory_view = s:option(DummyValue, "_relay_directory", "")
 directory_view.rawhtml = true
 function directory_view.cfgvalue()
     local data = read_relay_directory()
     local error_text = fs.readfile("/tmp/openrung-relays.error")
-    local html = {}
     if error_text and error_text ~= "" then
-        html[#html + 1] = '<p style="color:#c00">' .. html_escape(error_text) .. '</p>'
+        return '<p style="color:#c00">' .. html_escape(error_text) .. '</p>'
     end
-    if not data then
-        html[#html + 1] = '<p>' .. translate("尚未获取到节点目录。请查看上方刷新错误，确认客户端请求和签名验证结果。") .. '</p>'
-        return table.concat(html)
-    end
+    if not data then return "" end
     if type(data.not_after_unix) ~= "number" then
-        html[#html + 1] = '<p style="color:#c00">' .. translate("节点目录缺少有效的签名过期时间，不能使用。请重新刷新。") .. '</p>'
-        return table.concat(html)
+        return '<p style="color:#c00">' .. translate("节点目录签名有效期无效，请重新刷新。") .. '</p>'
     end
     if data.not_after_unix <= os.time() then
-        html[#html + 1] = '<p style="color:#c00">' .. translate("已获取的签名节点目录确实过期，请重新刷新。") .. '</p>'
-        return table.concat(html)
+        return '<p style="color:#c00">' .. translate("节点目录已过期，请重新刷新。") .. '</p>'
     end
-    html[#html + 1] = '<p>' .. html_escape(data.count or #data.relays) .. ' ' .. translate("个真实可用节点；更新时间：") .. html_escape(data.fetched_at or "-") .. '</p>'
-    html[#html + 1] = '<p>' .. translate("节点明细已收起，请在下方“手动选择 Relay”中选择节点；选项显示真实 TCP 建连延迟。") .. '</p>'
-    return table.concat(html)
+    return ""
 end
 
 local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay"))
