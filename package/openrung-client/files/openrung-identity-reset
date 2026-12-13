@@ -70,8 +70,8 @@ old_user_id=""
 log "Starting identity regeneration"
 "$INIT" stop
 sleep 1
-for file in $FILES; do rm -f "$STATE_DIR/$file"; done
 ROTATED=1
+for file in $FILES; do rm -f "$STATE_DIR/$file"; done
 
 if ! "$INIT" start; then
     log "Could not start OpenRung after clearing identity"
