@@ -128,9 +128,9 @@ end
 local restart = s:option(Button, "_restart_service", translate("重启服务"))
 restart.inputtitle = translate("重启 OpenRung 服务")
 restart.inputstyle = "reload"
-restart.description = translate("重新启动 OpenRung 服务；保留当前所有配置，不清除或更改任何设置。")
+restart.description = translate("仅点击此按钮时更换本设备身份，然后重新启动服务。普通开机、自动重连和系统自动重启服务均保留原身份。")
 function restart.write(self, section)
-    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
+    sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
 end
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
