@@ -190,6 +190,76 @@ uci commit openrung
 
 不要通过修改系统默认网关、DHCP、DNS、NAT 或防火墙来解决 OpenRung 客户端问题。
 
+## 官方 Broker 域名反向代理
+
+OpenRung 默认使用官方 Broker 域名 `broker.openrung.org`。如果设备所在网络无法直接访问官方域名，或希望通过自己控制的域名接入，可以使用 Cloudflare Workers 建立反向代理。客户端填写你绑定到 Worker 的自定义域名后，Worker 会将请求转发到官方 Broker：`https://broker.openrung.org`。
+
+### 配置步骤
+
+1. 在 Cloudflare 中添加并启用你自己的域名，确保该域名由 Cloudflare DNS 管理。
+2. 创建一个 Cloudflare Worker，将下面的代码完整粘贴到 Worker 编辑器并部署。
+3. 在 Worker 的 **Settings / Domains & Routes** 中，为 Worker 绑定自定义域名（或配置指向该 Worker 的路由）。确保访问自定义域名时实际命中这个 Worker。
+4. 使用 HTTPS 访问自定义域名，确认 Worker 已部署并可正常响应。
+5. 打开 OpenWrt 的 OpenRung LuCI 页面，将 Broker 域名改为你的自定义域名（只填写域名，不要添加协议头或路径），按页面要求完成系统验证，然后保存并重启服务。
+6. 查看 OpenRung 服务日志，并进行实际代理连接测试。仅能访问 Worker 域名或收到 HTTP 响应，不代表 Broker 注册和代理链路已经全部正常。
+
+**注意事项：**
+
+- 下方代码将所有收到的请求转发至官方上游 `broker.openrung.org`，保留原始路径、查询参数、请求方法、请求头和请求正文，并将上游响应原样返回。
+- 请将自定义域名直接绑定到该 Worker。不要把 Worker 的上游目标改成自定义域名，否则可能形成反向代理回环。
+- 自定义域名必须能通过 HTTPS 访问；DNS 记录及 Cloudflare Worker 路由应正确生效。
+- 请勿在 Worker 前配置会缓存 Broker 响应、篡改请求路径或拦截 WebSocket/升级请求的规则。若实际连接失败，请同时检查 Worker 日志、Cloudflare 路由和 Broker 服务日志。
+- 此方案只提供到官方 Broker 的反向代理入口，不会改变 OpenRung 的本地代理端口、设备识别码或节点配置，也不代表可以绕过上游服务端的访问策略。
+
+### Cloudflare Workers 反向代理代码
+
+将以下代码粘贴到 Cloudflare Worker：
+
+```javascript
+const UPSTREAM_HOST = "broker.openrung.org";
+
+export default {
+  async fetch(request, env, ctx) {
+    try {
+      // 获取客户端原始请求地址
+      const incomingUrl = new URL(request.url);
+
+      // 构造官方 Broker 上游地址
+      const upstreamUrl = new URL(incomingUrl);
+
+      upstreamUrl.protocol = "https:";
+      upstreamUrl.hostname = UPSTREAM_HOST;
+      upstreamUrl.port = "";
+
+      // 保留原始路径、查询参数、请求方法、
+      // 请求头、请求正文及 WebSocket 请求属性
+      const upstreamRequest = new Request(
+        upstreamUrl.toString(),
+        request
+      );
+
+      // 转发到官方 Broker
+      const response = await fetch(upstreamRequest);
+
+      // 原样返回上游响应
+      return response;
+
+    } catch (error) {
+      return new Response(
+        "OpenRung Reverse Proxy Error: " + error.message,
+        {
+          status: 502,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        }
+      );
+    }
+  }
+};
+```
+
 ## LuCI 与设备识别码
 
 安装 LuCI 包后，在 OpenWrt 管理界面进入 OpenRung 页面。页面用于查看运行状态、管理服务和配置 Broker 域名。
