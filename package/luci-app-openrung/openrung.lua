@@ -157,42 +157,18 @@ function directory_view.cfgvalue()
     return ""
 end
 
-local country_zh = {
-    us="美国", ca="加拿大", gb="英国", uk="英国", de="德国", fr="法国",
-    nl="荷兰", be="比利时", ch="瑞士", at="奥地利", se="瑞典", no="挪威",
-    fi="芬兰", dk="丹麦", is="冰岛", ie="爱尔兰", es="西班牙", pt="葡萄牙",
-    it="意大利", pl="波兰", cz="捷克", sk="斯洛伐克", hu="匈牙利",
-    ro="罗马尼亚", bg="保加利亚", gr="希腊", tr="土耳其", ua="乌克兰",
-    ru="俄罗斯", jp="日本", kr="韩国", sg="新加坡", hk="中国香港",
-    tw="中国台湾", mo="中国澳门", cn="中国", my="马来西亚", th="泰国",
-    vn="越南", id="印度尼西亚", ph="菲律宾", in="印度", au="澳大利亚",
-    nz="新西兰", br="巴西", ar="阿根廷", mx="墨西哥", cl="智利",
-    za="南非", ae="阿联酋", il="以色列"
-}
-local city_zh = {
-    ["Los Angeles"]="洛杉矶", ["San Francisco"]="旧金山", ["Seattle"]="西雅图",
-    ["New York"]="纽约", ["Chicago"]="芝加哥", ["Dallas"]="达拉斯",
-    ["Miami"]="迈阿密", ["Ashburn"]="阿什本", ["London"]="伦敦",
-    ["Manchester"]="曼彻斯特", ["Frankfurt"]="法兰克福", ["Berlin"]="柏林",
-    ["Amsterdam"]="阿姆斯特丹", ["Paris"]="巴黎", ["Tokyo"]="东京",
-    ["Osaka"]="大阪", ["Seoul"]="首尔", ["Singapore"]="新加坡",
-    ["Hong Kong"]="香港", ["Taipei"]="台北", ["Macau"]="澳门",
-    ["Shanghai"]="上海", ["Beijing"]="北京", ["Shenzhen"]="深圳",
-    ["Guangzhou"]="广州", ["Chengdu"]="成都", ["Mumbai"]="孟买",
-    ["Delhi"]="新德里", ["Sydney"]="悉尼", ["Melbourne"]="墨尔本",
-    ["Toronto"]="多伦多", ["Vancouver"]="温哥华", ["Zurich"]="苏黎世",
-    ["Stockholm"]="斯德哥尔摩", ["Helsinki"]="赫尔辛基",
-    ["Moscow"]="莫斯科", ["Istanbul"]="伊斯坦布尔", ["Dubai"]="迪拜"
-}
-local function relay_location_zh(relay)
-    local country = tostring(relay.country_code or relay.country or "?")
-    local country_name = country_zh[country:lower()] or country_zh[country:upper()] or country
+local function relay_location(relay)
+    local parts = {}
+    local country = tostring(relay.country or relay.country_code or "")
     local city = tostring(relay.city or "")
-    if city ~= "" then
-        city = city_zh[city] or city
-        return country_name .. " · " .. city
+    local label = tostring(relay.label or "")
+    if country ~= "" then parts[#parts + 1] = country end
+    if city ~= "" then parts[#parts + 1] = city end
+    if label ~= "" and label ~= city and label ~= country then
+        parts[#parts + 1] = label
     end
-    return country_name .. "节点"
+    if #parts == 0 then return translate("未知节点") end
+    return table.concat(parts, " · ")
 end
 
 local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay"))
@@ -203,7 +179,7 @@ local configured_relay_id = nil
 if relay_directory_is_fresh(relay_directory) then
     local seen = false
     for _, relay in ipairs(relay_directory.relays) do
-        local place = relay_location_zh(relay)
+        local place = relay_location(relay)
         local latency = type(relay.probe_ms) == "number" and (tostring(relay.probe_ms) .. " 毫秒") or translate("探测失败")
         relay_id:value(relay.id, string.format("%s - 延迟：%s", place, latency))
         if relay.id == m.uci:get("openrung", "main", "relay_id") then seen = true end
