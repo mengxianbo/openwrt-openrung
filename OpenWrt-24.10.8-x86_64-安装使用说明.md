@@ -1,4 +1,4 @@
-# OpenWrt 24.10.8 x86_64 安装与使用说明
+# OpenWrt 24.10.8 x86_64 安装与使用说明（OpenRung Universal 9.9.9.2）
 
 本说明只适用于官方 OpenWrt 24.10.8 r29233-443ec4032a、x86_64/amd64、opkg/IPK。
 
@@ -21,7 +21,7 @@ command -v opkg
 rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
-该命令会先删除本机旧安装脚本，再从仓库 main 分支重新下载当前安装脚本并执行，避免误用之前下载的旧脚本。安装器从 GitHub `/releases/latest` 获取最新正式版本，下载 `openrung-client_x86_64.ipk`、`luci-app-openrung_all.ipk` 和 `IPK-SHA256SUMS`，先校验再安装。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
+该命令会先删除本机旧安装脚本，再从仓库 main 分支重新下载当前安装脚本并执行，避免误用之前下载的旧脚本。安装器固定从 GitHub 正式标签 `openrung-universal-v9.9.9.2` 获取软件包和 SHA256 清单，按设备实际架构与包管理器选择正确文件，先校验再安装。x86_64 opkg 使用 IPK；OpenWrt 25.12 apk-tools v3 使用 APKv3。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
 
 如果 `kenzo`、`small` 等可选软件源更新失败，但 `core`、`base`、`luci`、`packages` 核心官方源均更新成功，安装器会输出警告并继续安装；核心官方源更新失败时会停止。
 
@@ -67,7 +67,7 @@ opkg remove luci-app-openrung openrung-client
 
 ## 8. 不支持的目标
 
-ARM、ARM64、ARMv7、APK、OpenWrt 23.05、24.10 其他补丁版本、25.12，以及 ImmortalWrt、iStoreOS、LEDE、KWRT、X-WRT 均不属于当前目标。旧 Release 资产只作为历史记录，不代表仍受支持。
+本文件中的安装与检查步骤针对 OpenWrt 24.10.8 x86_64 opkg/IPK。OpenRung Universal 9.9.9.2 另提供 x86_64 APKv3，以及 ARM64、ARMv7、ARMv5 opkg/IPK；具体支持范围以 [正式 Release](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.2) 和仓库兼容清单为准。
 
 ## 9. 验收边界
 
