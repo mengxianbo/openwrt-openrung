@@ -183,14 +183,14 @@ if relay_directory_is_fresh(relay_directory) then
         local name = relay.label
         if not name or name == "" then name = relay.city or relay.country or relay.id end
         relay_id:value(relay.id, string.format("%s - %s - %s", place, name, latency))
-        if relay.id == m.uci:get("openrung", "main", "relay_id") then seen = true end
+        if relay.id == m.m.uci:get("openrung", "main", "relay_id") then seen = true end
     end
-    configured_relay_id = uci:get("openrung", "main", "relay_id")
+    configured_relay_id = m.uci:get("openrung", "main", "relay_id")
     if configured_relay_id and configured_relay_id ~= "" and not seen then
         relay_id:value(configured_relay_id, translate("已保存的 Relay ID（当前目录中未找到）") .. ": " .. configured_relay_id)
     end
 else
-    configured_relay_id = uci:get("openrung", "main", "relay_id")
+    configured_relay_id = m.uci:get("openrung", "main", "relay_id")
     if configured_relay_id and configured_relay_id ~= "" then
         relay_id:value(configured_relay_id, translate("已保存的 Relay ID（刷新目录后验证）") .. ": " .. configured_relay_id)
     end
