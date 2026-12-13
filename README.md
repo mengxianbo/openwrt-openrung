@@ -18,14 +18,14 @@ OpenRung OpenWrt 客户端与 LuCI 管理插件。
 
 ```sh
 wget -O /tmp/openrung-install.sh \
-  https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/a255a7d21c48605eaf8e4356fd67fb82dcb99647/install.sh \
+  https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/0e34f645cd0bbc8e018ba6839b0e976301cfcb6f/install.sh \
   && sh /tmp/openrung-install.sh
 ```
 
 也可以使用 curl：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/a255a7d21c48605eaf8e4356fd67fb82dcb99647/install.sh \
+curl -fsSL https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/0e34f645cd0bbc8e018ba6839b0e976301cfcb6f/install.sh \
   -o /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
@@ -43,11 +43,11 @@ curl -fsSL https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/a255a7d
 | ARMv6、Big-endian ARM | — | — | 不支持 |
 | ARM APKv3 | — | — | 暂不提供 |
 
-第三方固件（ImmortalWrt、iStoreOS、LEDE、KWRT 等）需独立 SDK、ABI 和真实设备验收；未明确列入支持清单前不要强制安装。Release 资产存在或 CI 编译通过，不等于所有设备均已完成运行时验收。
+安装器不按发行版名称或 DISTRIB_ID 拦截，可用于 OpenWrt 及其衍生/定制固件（例如 ImmortalWrt、iStoreOS、LEDE、KWRT、Kiddin' 等）；实际能否安装由 CPU 架构、原生包管理器声明的包架构及依赖解析决定。Release 资产存在或 CI 编译通过，不等于所有设备均已完成运行时验收。
 
 ## 安装前要求
 
-1. 官方 OpenWrt，使用 root 权限。
+1. OpenWrt 及其衍生/定制固件，使用 root 权限；安装器不检查发行版名称或 DISTRIB_ID。
 2. 设备 CPU 与包管理器属于上表支持组合。
 3. 有可用网络访问 GitHub Release，或按下文配置可用的 Cloudflare Worker HTTP(S) 反代入口。
 4. 系统具有 `sha256sum`，以及 `wget`、`curl` 或 `uclient-fetch` 中至少一种下载工具。
@@ -55,7 +55,7 @@ curl -fsSL https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/a255a7d
 
 ## 安装器执行流程
 
-1. 检查 root 权限及 OpenWrt 系统身份。
+1. 检查 root 权限、UCI 与原生包管理器环境；不检查发行版身份。
 2. 识别 CPU 架构与原生包管理器。
 3. 选择 Universal 9.9.9.1 中与架构、包格式匹配的客户端和 LuCI 包。
 4. 下载该架构的官方 SHA256 清单及两个软件包。
