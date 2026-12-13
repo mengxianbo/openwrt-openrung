@@ -173,7 +173,9 @@ local relay_id = s:option(ListValue, "relay_id", translate("手动选择 Relay")
 relay_id:value("", translate("自动选择（由客户端自动排名）"))
 relay_id.rmempty = false
 relay_id.default = ""
+local configured_relay_id = nil
 if relay_directory_is_fresh(relay_directory) then
+    local seen = false
     for _, relay in ipairs(relay_directory.relays) do
         local place = relay.country or relay.country_code or "?"
         if relay.city and relay.city ~= "" then place = place .. " / " .. relay.city end
@@ -181,22 +183,35 @@ if relay_directory_is_fresh(relay_directory) then
         local name = relay.label
         if not name or name == "" then name = relay.city or relay.country or relay.id end
         relay_id:value(relay.id, string.format("%s - %s - %s", place, name, latency))
+        if relay.id == uci:get("openrung", "main", "relay_id") then seen = true end
+    end
+    configured_relay_id = uci:get("openrung", "main", "relay_id")
+    if configured_relay_id and configured_relay_id ~= "" and not seen then
+        relay_id:value(configured_relay_id, translate("已保存的 Relay ID（当前目录中未找到）") .. ": " .. configured_relay_id)
+    end
+else
+    configured_relay_id = uci:get("openrung", "main", "relay_id")
+    if configured_relay_id and configured_relay_id ~= "" then
+        relay_id:value(configured_relay_id, translate("已保存的 Relay ID（刷新目录后验证）") .. ": " .. configured_relay_id)
     end
 end
 relay_id.description = translate("只能选择当前已验证目录中的真实 Relay ID。选择“自动选择”会清除固定节点，恢复客户端自动排名。")
 function relay_id.write(self, section, value)
     value = value or ""
+    local current = self.map.uci:get("openrung", section, "relay_id") or ""
     if value ~= "" then
-        local valid = false
-        local data = read_relay_directory()
-        if relay_directory_is_fresh(data) then
-            for _, relay in ipairs(data.relays) do
-                if relay.id == value then valid = true; break end
+        if value ~= current then
+            local valid = false
+            local data = read_relay_directory()
+            if relay_directory_is_fresh(data) then
+                for _, relay in ipairs(data.relays) do
+                    if relay.id == value then valid = true; break end
+                end
             end
-        end
-        if not valid then
-            self:add_error(section, "invalid", translate("所选 Relay ID 不在当前经过验证的节点目录中，请先刷新节点列表。"))
-            return
+            if not valid then
+                self:add_error(section, "invalid", translate("新选择的 Relay ID 不在当前经过验证的节点目录中，请先刷新节点列表。"))
+                return
+            end
         end
         self.map.uci:set("openrung", section, "relay_id", value)
     else
@@ -211,6 +226,21 @@ reconnect.inputtitle = translate("连接当前选择的 Relay")
 reconnect.inputstyle = "apply"
 reconnect.description = translate("保存上方节点条件后，重启 OpenRung 连接进程并重新建立上游连接；本地 SOCKS5 端口保持 127.0.0.1:44025。")
 function reconnect.write(self, section)
+    local selected = self.map.uci:get("openrung", section, "relay_id") or ""
+    if selected ~= "" then
+        sys.call("/usr/libexec/openrung-relays refresh >/dev/null 2>&1")
+        local data = read_relay_directory()
+        local valid = false
+        if relay_directory_is_fresh(data) then
+            for _, relay in ipairs(data.relays) do
+                if relay.id == selected then valid = true; break end
+            end
+        end
+        if not valid then
+            self:add_error(section, "invalid", translate("指定节点未通过最新 Broker 目录验证，未执行连接。请刷新节点列表后重试。"))
+            return
+        end
+    end
     self.map.uci:commit("openrung")
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
