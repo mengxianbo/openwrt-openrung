@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - universal/9.9.9-arm-adaptation
+      - fix/universal-9.9.9.1-installer-assets
     paths:
       - "scripts/build_universal_arm_sdk.sh"
       - "scripts/build_universal_arm_sdk_999.sh"
@@ -157,4 +158,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
+          # Update the existing formal tag only after all architecture builds and package checks pass.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f openrung-universal-v9.9.9.1 "${GITHUB_SHA}"
+          git push origin "refs/tags/openrung-universal-v9.9.9.1" --force
           gh release upload openrung-universal-v9.9.9.1 release-assets/* --clobber
