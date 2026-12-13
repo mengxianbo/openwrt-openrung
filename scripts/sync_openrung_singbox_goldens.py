@@ -29,16 +29,6 @@ for path in sorted(golden_dir.glob("*.golden.json")):
     dns_config = data.get("dns", {})
     dns_servers = dns_config.get("servers", [])
 
-    # The pinned sing-box generator emits these DNS cache defaults. Keep the
-    # expected fixtures aligned with generated output; this changes test data
-    # only and does not alter the production config generator.
-    if any(
-        isinstance(server, dict) and server.get("type") == "tcp"
-        for server in dns_servers
-    ):
-        dns_config.setdefault("cache_capacity", 4096)
-        dns_config.setdefault("disable_cache", False)
-        dns_config.setdefault("disable_expire", False)
     fakeip_enabled = any(
         isinstance(server, dict)
         and server.get("tag") == "fakeip"
