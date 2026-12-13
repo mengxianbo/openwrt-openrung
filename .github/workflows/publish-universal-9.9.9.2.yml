@@ -1,6 +1,9 @@
 name: Publish OpenRung Universal 9.9.9.2
 
 on:
+  pull_request:
+    types: [closed]
+    branches: [main]
   push:
     tags:
       - "openrung-universal-v9.9.9.2"
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   validate:
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.number == 65)
     runs-on: ubuntu-24.04
     steps:
       - name: Require the exact release tag
@@ -21,7 +25,11 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          test "$REF" = "refs/tags/openrung-universal-v9.9.9.2"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            test "$REF" = "refs/tags/openrung-universal-v9.9.9.2"
+          else
+            test "$GITHUB_EVENT_NAME" = "pull_request"
+          fi
 
   build-x86_64:
     needs: validate
@@ -97,6 +105,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: openrung-universal-v9.9.9.2
+          target_commitish: ${{ github.sha }}
           name: OpenRung Universal 9.9.9.2
           draft: false
           prerelease: false
