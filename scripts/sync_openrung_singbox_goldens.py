@@ -26,15 +26,9 @@ for path in sorted(golden_dir.glob("*.golden.json")):
             checked_vless += 1
             outbound["routing_mark"] = 20306
 
-    dns_config = data.get("dns", {})
-    dns_servers = dns_config.get("servers", [])
-    if any(
-        isinstance(server, dict) and server.get("type") == "tcp"
-        for server in dns_servers
-    ):
-        dns_config["disable_cache"] = False
-        dns_config["disable_expire"] = False
-        dns_config["cache_capacity"] = 4096
+    # Keep upstream TCP DNS JSON byte-for-byte: this pinned upstream
+    # revision does not emit the optional cache tuning fields.
+    dns_servers = data.get("dns", {}).get("servers", [])
     fakeip_enabled = any(
         isinstance(server, dict)
         and server.get("tag") == "fakeip"
