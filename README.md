@@ -24,9 +24,9 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 ## 一键安装 / 升级命令
 
-当前正式版为 **9.9.9.3**。仓库现为私有仓库，安装必须先使用辅助账号 `jianxianapp` 的 Fine-grained PAT 读取私有安装器并申请设备授权。请严格按照 [INSTALL-GUIDE.md](INSTALL-GUIDE.md) 的完整步骤操作，不再使用旧的公开 Raw URL、wget 或 curl 一行命令。
+当前正式版为 **9.9.9.3**。仓库现为私有仓库，安装必须先使用辅助账号 `jianxianapp` 的 classic PAT 读取私有安装器并申请设备授权。GitHub Fine-grained PAT 目前不支持访问由其他个人账号拥有、且令牌创建者只是协作者的仓库。请严格按照 [INSTALL-GUIDE.md](INSTALL-GUIDE.md) 的完整步骤操作，不再使用旧的公开 Raw URL、wget 或 curl 一行命令。
 
-PAT 仅限本仓库，权限为 **Issues: Read and write** 与 **Contents: Read**。设备授权请求由辅助账号发起，主账号在 GitHub 手机客户端评论 `APPROVE` 或 `REJECT`。每次授权 10 分钟有效、一次性消费，并使用设备本地 Ed25519 私钥绑定设备。拒绝、超时、验签失败或 GitHub 不可用时，安装器会停止。
+classic PAT 需要 `repo` scope；该 scope 权限较宽，覆盖辅助账号可访问的私有仓库，不能限制为单一仓库。建议辅助账号不要拥有或访问其他私有仓库，并设置较短有效期。设备授权请求由辅助账号发起，主账号在 GitHub 手机客户端评论 `APPROVE` 或 `REJECT`。每次授权 10 分钟有效、一次性消费，并使用设备本地 Ed25519 私钥绑定设备。拒绝、超时、验签失败或 GitHub 不可用时，安装器会停止。
 
 设备需要预先具备 `curl`、支持 Ed25519 的 `openssl`、`jsonfilter`、`sha256sum` 和 `base64`。OpenWrt 24.10 / opkg 可执行：
 
