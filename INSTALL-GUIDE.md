@@ -22,69 +22,41 @@ opkg install curl openssl-util jsonfilter
 
 如果系统已具备这些命令，不需要重复安装。APK 系统请使用其原生包管理器安装对应工具包。
 
-## 2. 一键安装 / 升级（私有仓库）
+## 2. 一键安装 / 升级（GitHub App Device Flow）
 
-以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。请使用辅助账号 **`jianxianapp`** 创建的 Personal Access Token (classic)。GitHub 当前不支持 Fine-grained PAT 用于访问由其他个人账号拥有、且你只是协作者的仓库。令牌不要发送给任何人，也不要粘贴到聊天窗口。
+> **当前仍为 Draft PR 测试方案。** GitHub App 尚未由仓库所有者创建、配置和安装；公开 Bootstrap 也尚未发布到独立公开仓库。此阶段不要在生产设备运行，不要输入任何 PAT。
 
-```sh
-# OpenRung 私有仓库一键安装 / 升级（root 用户执行）
-set -eu
-umask 077
-INSTALL_FILE="/tmp/openrung-install.sh"
-AUTH_FILE="/tmp/openrung-device-auth.sh"
-API_BASE="https://api.github.com/repos/mengxianbo/openwrt-openrung/contents"
-REF="feature/device-auth-client" # PR 测试分支；PR 合并后改为 main
-trap 'stty echo 2>/dev/null || true; unset GH_TOKEN 2>/dev/null || true; rm -f "$INSTALL_FILE" "$AUTH_FILE"' EXIT
-trap 'exit 1' HUP INT TERM
-printf "请输入 GitHub 辅助账号 jianxianapp 的 Fine-grained PAT（输入不回显）："
-stty -echo
-IFS= read -r GH_TOKEN
-stty echo
-printf "\n"
-[ -n "$GH_TOKEN" ] || { echo "错误：未输入令牌。"; exit 1; }
-fetch_private_file() {
-    path="$1"
-    output="$2"
-    printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$GH_TOKEN" |
-        curl --config - -fsS --connect-timeout 15 \
-        "$API_BASE/$path?ref=$REF" -o "$output" || {
-            echo "错误：无法读取私有仓库文件 $path"
-            exit 1
-        }
-    test -s "$output" || { echo "错误：文件为空：$path"; exit 1; }
-}
-command -v curl >/dev/null 2>&1 || { echo "错误：请先安装 curl。"; exit 1; }
-fetch_private_file "install.sh" "$INSTALL_FILE"
-fetch_private_file "scripts/openrung-device-auth.sh" "$AUTH_FILE"
-chmod 700 "$INSTALL_FILE" "$AUTH_FILE"
-if printf '%s' "$GH_TOKEN" | sh "$INSTALL_FILE"; then
-    RESULT=0
-else
-    RESULT=$?
-fi
-unset GH_TOKEN
-rm -f "$INSTALL_FILE" "$AUTH_FILE"
-exit "$RESULT"
-```
+最终入口将是独立公开仓库中的 Bootstrap 脚本。Bootstrap 只负责：
+1. 请求 GitHub App Device Flow 验证码。
+2. 引导用户使用专用辅助账号 `jianxianapp` 完成 GitHub 授权。
+3. 将 Device Flow 令牌限制到 OpenRung 仓库 ID `1466166265`，并校验登录用户 ID 为 `180074037`。
+4. 使用短期用户访问令牌读取私有仓库中的 `install.sh` 和设备授权客户端。
+5. 将令牌通过标准输入交给私有安装器，不写入命令行参数、UCI 或永久文件。
 
-创建令牌前，请确认 `jianxianapp` 已接受仓库邀请。个人账号拥有的私有仓库对协作者提供写入权限，GitHub 不提供该场景下的 Triage/只读协作者角色。
+GitHub App 用户访问令牌的权限是 App 权限与授权用户权限的交集；Device Flow 支持通过 `repository_id` 进一步限制到单一仓库。默认用户令牌有效期为 8 小时。本项目不请求 `offline_access`，不保存 refresh token；每次安装重新授权。详见 [GitHub 官方 Device Flow 文档](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)。
 
-在辅助账号的 Settings → Developer settings → Personal access tokens → Tokens (classic) 中创建经典令牌，只勾选 **repo** scope。注意：经典 `repo` scope 权限范围较宽，会覆盖辅助账号自己拥有的私有仓库以及该账号可访问的私有仓库；它不能像 Fine-grained PAT 那样只限定到本仓库。建议专门使用没有其他私有仓库访问权限的辅助账号，并设置较短有效期。不要给主账号令牌，也不要把令牌发送给任何人。
+**正式启用前必须完成的 GitHub App 设置：**
+- App 归属：主账号 `mengxianbo`。
+- 启用 Device Flow。
+- Repository permissions：`Contents: Read-only`、`Issues: Read and write`、`Metadata: Read-only`。
+- 不授予 Actions、Administration、Contents write、Pull requests write 等权限。
+- 仅安装到 `mengxianbo/openwrt-openrung` 这一个私有仓库。
+- 用户授权必须由 `jianxianapp` 完成；Bootstrap 会校验账号 ID，不接受其他账号。
+- 公开 Bootstrap 仅包含 GitHub App Client ID（公开标识，不是密钥），不得包含 App 私钥、Client Secret、PAT 或任何长期凭证。
 
-令牌只用于辅助账号访问本私有仓库、创建授权 Issue/评论及读取私有 Release。令牌不会写入 UCI 或永久配置文件；安装器通过 curl 配置标准输入传递 Authorization 头，不把令牌放进 curl 命令行参数。安装结束后会清理临时安装脚本。
-
-首次运行时，设备会在 `/etc/openrung/device-auth-ed25519.pem` 生成本机专属 Ed25519 私钥（权限 600）。该私钥用于证明后续消费请求来自同一设备，**不要删除、复制或分享该文件**。GitHub Issue 只记录公钥和指纹，不记录私钥。
+仓库所有者创建 App 后，需要把 App 的 Client ID 配置到公开 Bootstrap。Client ID 尚未提供，因此当前脚本不能实际完成 Device Flow。
 
 ## 3. 手机审批流程
 
-1. 设备创建私有仓库中的授权 Issue，并显示请求链接。
+
+1. 设备使用 Device Flow 获得的短期 GitHub App 用户令牌创建私有仓库授权 Issue，并显示请求链接。
 2. 使用 GitHub 手机客户端打开该 Issue。
 3. 确认是自己的设备请求后，由主账号评论 `APPROVE` 或 `REJECT`。
 4. 设备收到主账号审批回执后，使用本机 Ed25519 私钥签署一次性消费挑战。
 5. GitHub Actions 验证辅助账号身份、主账号审批身份、设备公钥指纹、设备签名、随机 nonce 和请求有效期；成功后生成 `CONSUMED` 回执。
 6. 只有设备收到并验证机器人回执，才会继续下载和安装 OpenRung 9.9.9.3。
 
-授权请求有效期为 10 分钟，一次性使用并绑定本机密钥。拒绝、超时、签名验证失败、GitHub API 不可用或回执不完整时，均默认禁止安装。重新安装或升级时需要重新审批；同一设备继续使用原有设备密钥。
+授权请求有效期为 10 分钟，一次性使用并绑定本机密钥。拒绝、超时、签名验证失败、GitHub API 不可用或回执不完整时，均默认禁止安装。重新安装或升级时需要重新审批；同一设备继续使用原有设备密钥。GitHub App 用户令牌不持久保存，过期或退出后重新执行 Device Flow。
 
 ## 4. 安装器执行内容
 
