@@ -46,14 +46,28 @@ jobs:
             const requestId = field('request_id');
             const nonce = field('nonce');
             const fingerprint = field('device_fingerprint');
+            const publicKeyB64 = field('device_public_key');
             const version = issueBody.split(/\r?\n/)[0];
 
             if (issue.title !== 'OpenRung device authorization: ' + requestId ||
                 version !== 'OPENRUNG-AUTH-V1' ||
                 !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId) ||
                 !/^[0-9a-f]{64}$/i.test(nonce) ||
-                !/^[0-9a-f]{64}$/i.test(fingerprint)) {
+                !/^[0-9a-f]{64}$/i.test(fingerprint) ||
+                !/^[A-Za-z0-9+/=]+$/.test(publicKeyB64)) {
               return fail('Ignored: malformed authorization request.');
+            }
+
+            const crypto = require('crypto');
+            let publicKey;
+            try {
+              const publicDer = Buffer.from(publicKeyB64, 'base64');
+              if (crypto.createHash('sha256').update(publicDer).digest('hex') !== fingerprint.toLowerCase()) {
+                return fail('Ignored: device public-key fingerprint mismatch.');
+              }
+              publicKey = crypto.createPublicKey({ key: publicDer, format: 'der', type: 'spki' });
+            } catch (error) {
+              return fail('Ignored: invalid device public key.');
             }
 
             const created = Date.parse(issue.created_at);
@@ -108,7 +122,22 @@ jobs:
             }
 
             // Only the configured device account can consume an approved request.
-            if (senderId === DEVICE_ACCOUNT_ID && body === 'CONSUME ' + nonce) {
+            const consumeMatch = body.match(/^CONSUME ([0-9a-f]{64}) ([A-Za-z0-9+/=]+)$/i);
+            if (senderId === DEVICE_ACCOUNT_ID && consumeMatch && consumeMatch[1].toLowerCase() === nonce.toLowerCase()) {
+              const challenge = [
+                'OPENRUNG-AUTH-CONSUME-V1',
+                'request_id=' + requestId,
+                'nonce=' + nonce,
+                'device_fingerprint=' + fingerprint,
+                ''
+              ].join('\\n');
+              let signatureValid = false;
+              try {
+                signatureValid = crypto.verify(null, Buffer.from(challenge, 'utf8'), publicKey, Buffer.from(consumeMatch[2], 'base64'));
+              } catch (error) {
+                signatureValid = false;
+              }
+              if (!signatureValid) return fail('Ignored: device proof-of-possession signature is invalid.');
               if (has('CONSUMED') || has('REJECTED')) {
                 return fail('Ignored: request is already consumed or rejected.');
               }
