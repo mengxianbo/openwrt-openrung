@@ -57,7 +57,8 @@ request_id=$UUID
 nonce=$NONCE
 device_fingerprint=$FINGERPRINT
 device_public_key=$PUB_B64"
-JSON="{\"title\":\"OpenRung device authorization: $UUID\",\"body\":\"$BODY\",\"labels\":[\"openrung-device-auth\"]}"
+BODY_ESCAPED="$(printf '%s' "$BODY" | sed ':a;N;$!ba;s/\n/\\n/g')"
+JSON="{\"title\":\"OpenRung device authorization: $UUID\",\"body\":\"$BODY_ESCAPED\"}"
 api_post "$API/issues" "$JSON" "$TMP/issue.json"
 ISSUE_NO="$(jsonfilter -i "$TMP/issue.json" -e '@.number' 2>/dev/null || true)"
 ISSUE_URL="$(jsonfilter -i "$TMP/issue.json" -e '@.html_url' 2>/dev/null || true)"
