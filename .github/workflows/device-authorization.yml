@@ -130,7 +130,7 @@ jobs:
                 'nonce=' + nonce,
                 'device_fingerprint=' + fingerprint,
                 ''
-              ].join('\\n');
+              ].join('\n');
               let signatureValid = false;
               try {
                 signatureValid = crypto.verify(null, Buffer.from(challenge, 'utf8'), publicKey, Buffer.from(consumeMatch[2], 'base64'));
