@@ -31,6 +31,7 @@ umask 077
 INSTALL_FILE="/tmp/openrung-install.sh"
 AUTH_FILE="/tmp/openrung-device-auth.sh"
 API_BASE="https://api.github.com/repos/mengxianbo/openwrt-openrung/contents"
+trap 'stty echo 2>/dev/null || true; unset GH_TOKEN 2>/dev/null || true; rm -f "$INSTALL_FILE" "$AUTH_FILE"' EXIT HUP INT TERM
 printf "请输入 GitHub 辅助账号 jianxianapp 的 Fine-grained PAT（输入不回显）："
 stty -echo
 IFS= read -r GH_TOKEN
