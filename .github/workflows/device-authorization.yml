@@ -85,7 +85,8 @@ jobs:
               Number(c.user?.id) === 41898282 &&
               String(c.body || '').includes('OPENRUNG-AUTH-RECEIPT-V1') &&
               String(c.body || '').includes('request_id=' + requestId) &&
-              String(c.body || '').includes('nonce=' + nonce)
+              String(c.body || '').includes('nonce=' + nonce) &&
+              String(c.body || '').includes('device_fingerprint=' + fingerprint)
             );
             const has = (status) => matching.some(c =>
               new RegExp('^status=' + status + '$', 'm').test(String(c.body || ''))
