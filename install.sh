@@ -3,7 +3,6 @@
 set -eu
 REPO="mengxianbo/openwrt-openrung"
 RELEASE_TAG="openrung-universal-v9.9.9.3"
-BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
 WORK="/tmp/openrung-universal-install"
 AUTH_HELPER="/tmp/openrung-device-auth.sh"
 API="https://api.github.com/repos/${REPO}"
