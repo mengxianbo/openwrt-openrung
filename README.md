@@ -22,23 +22,12 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 **CI 构建通过不等于所有实体设备均已完成运行时验收。** ARM 目标已完成对应构建验证，但仍需按具体设备和固件完成安装、网络及长期运行验收。
 
-> **注意：** 安装前授权目前仍在 Draft PR #69 中，尚未进入默认分支。正式安装流程尚未启用这项门禁；不要按本分支指南在生产设备执行，也不要提前创建 PAT。等 PR 经过审查、所有者明确批准合并并完成真实集成测试后，再发布启用说明。
+> **注意：** 安装前授权仍在 Draft PR #69 中，尚未进入默认分支。GitHub App 尚未配置，公开 Bootstrap 尚未发布；当前不得在生产设备执行安装，也不要创建 PAT。
 
-## 一键安装 / 升级命令
+最终方案采用 GitHub App Device Flow。专用辅助账号 `jianxianapp` 通过 GitHub 官方设备授权流程取得短期用户访问令牌；令牌权限由 App 权限与用户权限共同限制，并在请求时通过 repository ID `1466166265` 限定到本仓库。App 只申请 `Contents: Read`、`Issues: Read and write`、`Metadata: Read`，不申请仓库内容写入、Actions 或管理权限。设备不保存长期 refresh token，每次安装重新授权。
 
-当前正式版为 **9.9.9.3**。仓库现为私有仓库，安装必须先使用辅助账号 `jianxianapp` 的 classic PAT 读取私有安装器并申请设备授权。GitHub Fine-grained PAT 目前不支持访问由其他个人账号拥有、且令牌创建者只是协作者的仓库。请严格按照 [INSTALL-GUIDE.md](INSTALL-GUIDE.md) 的完整步骤操作，不再使用旧的公开 Raw URL、wget 或 curl 一行命令。
+公开 Bootstrap 只负责 Device Flow、账号/仓库校验和下载私有安装器；核心安装器、设备授权客户端、工作流和 Release 仍保留在私有仓库。公开 Bootstrap 尚未发布，GitHub App Client ID 也尚未配置，因此目前不能实际运行。
 
-classic PAT 需要 `repo` scope；该 scope 权限较宽，覆盖辅助账号可访问的私有仓库，不能限制为单一仓库。建议辅助账号不要拥有或访问其他私有仓库，并设置较短有效期。设备授权请求由辅助账号发起，主账号在 GitHub 手机客户端评论 `APPROVE` 或 `REJECT`。每次授权 10 分钟有效、一次性消费，并使用设备本地 Ed25519 私钥绑定设备。拒绝、超时、验签失败或 GitHub 不可用时，安装器会停止。
-
-设备需要预先具备 `curl`、支持 Ed25519 的 `openssl`、`jsonfilter`、`sha256sum` 和 `base64`。OpenWrt 24.10 / opkg 可执行：
-
-```sh
-opkg update
-opkg install curl openssl-util jsonfilter
-```
-
-安装器在授权通过后，才会从固定正式标签 `openrung-universal-v9.9.9.3` 下载匹配架构的客户端、LuCI 软件包和 SHA256 清单；通过校验后继续原有安装步骤。
- 
 ## 安装器会执行什么
 
 正式版安装器的预期流程：
