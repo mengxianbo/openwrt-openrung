@@ -4,7 +4,7 @@
 set -eu
 umask 077
 REPO="mengxianbo/openwrt-openrung"
-REPOSITORY_ID="REPLACE_WITH_OPENRUNG_REPOSITORY_ID"
+REPOSITORY_ID="1466166265"
 APP_CLIENT_ID="REPLACE_WITH_GITHUB_APP_CLIENT_ID"
 REF="${OPENRUNG_REF:-main}"
 API="https://api.github.com/repos/$REPO"
