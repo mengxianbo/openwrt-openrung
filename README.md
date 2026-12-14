@@ -31,7 +31,7 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 整段复制到 OpenWrt SSH 终端执行。脚本会按 curl、wget、uclient-fetch 的顺序下载统一安装器：
 
 ```sh
-INSTALL_URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
+INSTALL_URL="https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh"
 INSTALL_FILE="/tmp/openrung-install.sh"
 
 rm -f "$INSTALL_FILE"
@@ -59,13 +59,13 @@ sh "$INSTALL_FILE"
 ### 方法二：wget 一行安装
 
 ```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
 ### 方法三：curl 一行安装
 
 ```sh
-rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
 ### 安装前检查（可选）
