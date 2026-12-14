@@ -48,7 +48,8 @@ jobs:
             const fingerprint = field('device_fingerprint');
             const version = issueBody.split(/\r?\n/)[0];
 
-            if (version !== 'OPENRUNG-AUTH-V1' ||
+            if (issue.title !== 'OpenRung device authorization: ' + requestId ||
+                version !== 'OPENRUNG-AUTH-V1' ||
                 !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId) ||
                 !/^[0-9a-f]{64}$/i.test(nonce) ||
                 !/^[0-9a-f]{64}$/i.test(fingerprint)) {
