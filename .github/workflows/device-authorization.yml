@@ -1,0 +1,123 @@
+name: OpenRung device authorization
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: openrung-device-auth-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    if: ${{ !github.event.issue.pull_request }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate owner approval and one-time device consumption
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const OWNER_ID = 36605259;
+            const DEVICE_ACCOUNT_ID = 180074037;
+            const issue = context.payload.issue;
+            const comment = context.payload.comment;
+            const senderId = Number(comment.user?.id);
+            const body = String(comment.body || '').trim();
+            const fail = (message) => core.warning(message);
+
+            if (!issue || issue.pull_request) return;
+            if (Number(issue.user?.id) !== DEVICE_ACCOUNT_ID) {
+              return fail('Ignored: issue was not created by the configured device account.');
+            }
+            if (!String(issue.title || '').startsWith('OpenRung device authorization: ')) {
+              return;
+            }
+
+            const issueBody = String(issue.body || '');
+            const field = (name) => {
+              const match = issueBody.match(new RegExp('^' + name + '=([A-Za-z0-9._:-]+)$', 'm'));
+              return match ? match[1] : '';
+            };
+            const requestId = field('request_id');
+            const nonce = field('nonce');
+            const fingerprint = field('device_fingerprint');
+            const version = issueBody.split(/\r?\n/)[0];
+
+            if (version !== 'OPENRUNG-AUTH-V1' ||
+                !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(requestId) ||
+                !/^[0-9a-f]{64}$/i.test(nonce) ||
+                !/^[0-9a-f]{64}$/i.test(fingerprint)) {
+              return fail('Ignored: malformed authorization request.');
+            }
+
+            const created = Date.parse(issue.created_at);
+            if (!Number.isFinite(created) || Date.now() - created > 10 * 60 * 1000 ||
+                Date.now() < created - 60 * 1000) {
+              return fail('Ignored: authorization request is expired or has an invalid creation time.');
+            }
+            if (issue.state !== 'open') return fail('Ignored: authorization request is not open.');
+
+            const { owner, repo } = context.repo;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: issue.number, per_page: 100
+            });
+            const matching = comments.filter(c =>
+              Number(c.user?.id) === 41898282 &&
+              String(c.body || '').includes('OPENRUNG-AUTH-RECEIPT-V1') &&
+              String(c.body || '').includes('request_id=' + requestId) &&
+              String(c.body || '').includes('nonce=' + nonce)
+            );
+            const has = (status) => matching.some(c =>
+              new RegExp('^status=' + status + '$', 'm').test(String(c.body || ''))
+            );
+            const receipt = async (status) => {
+              const expires = new Date(created + 10 * 60 * 1000).toISOString();
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: [
+                  'OPENRUNG-AUTH-RECEIPT-V1',
+                  'request_id=' + requestId,
+                  'nonce=' + nonce,
+                  'device_fingerprint=' + fingerprint,
+                  'status=' + status,
+                  'expires_at=' + expires
+                ].join('\n')
+              });
+            };
+
+            // Approval/rejection can only be issued by the immutable owner account ID.
+            if (senderId === OWNER_ID && (body === 'APPROVE' || body === 'REJECT')) {
+              if (has('APPROVED') || has('REJECTED') || has('CONSUMED')) {
+                return fail('Ignored: this request already has a terminal decision or was consumed.');
+              }
+              if (body === 'APPROVE') {
+                await receipt('APPROVED');
+                core.notice('Owner approval recorded for request #' + issue.number + '.');
+              } else {
+                await receipt('REJECTED');
+                await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                core.notice('Owner rejection recorded for request #' + issue.number + '.');
+              }
+              return;
+            }
+
+            // Only the configured device account can consume an approved request.
+            if (senderId === DEVICE_ACCOUNT_ID && body === 'CONSUME ' + nonce) {
+              if (has('CONSUMED') || has('REJECTED')) {
+                return fail('Ignored: request is already consumed or rejected.');
+              }
+              if (!has('APPROVED')) return fail('Ignored: request has no owner approval.');
+              // Write the durable one-time receipt before closing. The device must require
+              // this exact bot-authored receipt; an APPROVED receipt alone never unlocks install.
+              await receipt('CONSUMED');
+              await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+              core.notice('One-time authorization consumed for request #' + issue.number + '.');
+              return;
+            }
+
+            fail('Ignored: comment author or command is not authorized.');
