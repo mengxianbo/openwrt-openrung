@@ -42,7 +42,7 @@ printf "\n"
 fetch_private_file() {
     path="$1"
     output="$2"
-    printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github.raw"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$GH_TOKEN" |
+    printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$GH_TOKEN" |
         curl --config - -fsS --connect-timeout 15 \
         "$API_BASE/$path?ref=main" -o "$output" || {
             echo "错误：无法读取私有仓库文件 $path"
