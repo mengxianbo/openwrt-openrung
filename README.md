@@ -24,88 +24,19 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 ## 一键安装 / 升级命令
 
-当前正式版为 **9.9.9.3**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.3` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.3-r1`。
+当前正式版为 **9.9.9.3**。仓库现为私有仓库，安装必须先使用辅助账号 \`jianxianapp\` 的 Fine-grained PAT 读取私有安装器并申请设备授权。请严格按照 [INSTALL-GUIDE.md](INSTALL-GUIDE.md) 的完整步骤操作，不再使用旧的公开 Raw URL、wget 或 curl 一行命令。
 
-### 方法一：自动选择下载工具（推荐）
+PAT 仅限本仓库，权限为 **Issues: Read and write** 与 **Contents: Read**。设备授权请求由辅助账号发起，主账号在 GitHub 手机客户端评论 \`APPROVE\` 或 \`REJECT\`。每次授权 10 分钟有效、一次性消费，并使用设备本地 Ed25519 私钥绑定设备。拒绝、超时、验签失败或 GitHub 不可用时，安装器会停止。
 
-整段复制到 OpenWrt SSH 终端执行。脚本会按 curl、wget、uclient-fetch 的顺序下载统一安装器：
+设备需要预先具备 \`curl\`、支持 Ed25519 的 \`openssl\`、\`jsonfilter\`、\`sha256sum\` 和 \`base64\`。OpenWrt 24.10 / opkg 可执行：
 
-```sh
-INSTALL_URL="https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh"
-INSTALL_FILE="/tmp/openrung-install.sh"
+\`\`\`sh
+opkg update
+opkg install curl openssl-util jsonfilter
+\`\`\`
 
-rm -f "$INSTALL_FILE"
-
-if command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --connect-timeout 15 "$INSTALL_URL" -o "$INSTALL_FILE" || exit 1
-elif command -v wget >/dev/null 2>&1; then
-    wget -O "$INSTALL_FILE" "$INSTALL_URL" || exit 1
-elif command -v uclient-fetch >/dev/null 2>&1; then
-    uclient-fetch -O "$INSTALL_FILE" "$INSTALL_URL" || exit 1
-else
-    echo "错误：系统没有 curl、wget 或 uclient-fetch，无法下载安装器。"
-    exit 1
-fi
-
-test -s "$INSTALL_FILE" || {
-    echo "错误：安装器下载失败或文件为空。"
-    exit 1
-}
-
-chmod 755 "$INSTALL_FILE"
-sh "$INSTALL_FILE"
-```
-
-### 方法二：wget 一行安装
-
-```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
-```
-
-### 方法三：curl 一行安装
-
-```sh
-rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
-```
-
-### 安装前检查（可选）
-
-```sh
-# 确认系统发行版
-cat /etc/openwrt_release
-
-# 确认 CPU 架构
-uname -m
-
-# 确认当前包管理器
-command -v opkg
-command -v apk
-
-# 查看 opkg 声明的包架构（opkg 系统执行）
-opkg print-architecture 2>/dev/null
-```
-
-### 安装完成后检查
-
-```sh
-# 查看服务状态
-/etc/init.d/openrung status
-
-# 查看已安装版本（opkg 系统）
-opkg status openrung-client luci-app-openrung | grep -E '^(Package|Version):'
-
-# 查看已安装版本（apk 系统）
-apk list -I 2>/dev/null | grep -E '^(openrung-client|luci-app-openrung)-'
-
-# 查看本地代理监听
-ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep '127.0.0.1:44025'
-
-# 查看最近日志
-logread -e openrung | tail -n 80
-```
-
-预期客户端和 LuCI 插件版本均为 `9.9.9.3-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
-
+安装器在授权通过后，才会从固定正式标签 \`openrung-universal-v9.9.9.3\` 下载匹配架构的客户端、LuCI 软件包和 SHA256 清单；通过校验后继续原有安装步骤。
+ 
 ## 安装器会执行什么
 
 正式版安装器的预期流程：
