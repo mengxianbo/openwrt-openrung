@@ -50,35 +50,9 @@ opkg install curl openssl-util jsonfilter
 7. 启用并重启 OpenRung 服务。
 8. 最长等待 30 秒，检查固定代理监听地址 `127.0.0.1:44025`；超时则输出服务状态和相关日志。
 
-## 手动安装软件包
+## 手动安装限制
 
-仅在已经从同一个正式 Release 下载了**匹配架构、匹配包管理器**的客户端包和 LuCI 包，并完成官方 SHA256 校验后使用。不要混用不同版本或不同 ABI 的包。
-
-opkg / IPK：
-
-```sh
-opkg update
-opkg install ./openrung-client_<版本及架构>.ipk
-opkg install ./luci-app-openrung_<版本及架构>.ipk
-uci set openrung.main.enabled='1'
-uci commit openrung
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-```
-
-apk-tools v3 / APKv3（仅 x86_64）：
-
-```sh
-apk update
-apk add --allow-untrusted ./openrung-client_<版本及架构>.apk
-apk add --allow-untrusted ./luci-app-openrung_<版本及架构>.apk
-uci set openrung.main.enabled='1'
-uci commit openrung
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-```
-
-手动安装前请先核对 Release 中的 SHA256 清单。上面的占位文件名必须替换成 Release 中与设备架构完全匹配的实际文件名。
+**启用安装前授权后，不支持绕过统一安装器直接安装 IPK/APK。** 直接使用 `opkg install`、`apk add` 或手动解包不会执行设备授权门禁，因此不能作为受保护安装流程。请只使用 [INSTALL-GUIDE.md](INSTALL-GUIDE.md) 中的统一安装器。若有人拿到软件包文件并直接安装，软件包本身目前并不具备独立授权校验；此 PR 实现的是安装器前置门禁，不是软件包内部 DRM。
 
 ## 安装后检查
 
