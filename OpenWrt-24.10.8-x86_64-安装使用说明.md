@@ -18,7 +18,7 @@ command -v opkg
 以 root 登录目标设备，执行以下命令：
 
 ```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
 该命令会先删除本机旧安装脚本，再从仓库 main 分支重新下载当前安装脚本并执行，避免误用之前下载的旧脚本。安装器固定从 GitHub 正式标签 `openrung-universal-v9.9.9.2` 获取软件包和 SHA256 清单，按设备实际架构与包管理器选择正确文件，先校验再安装。x86_64 opkg 使用 IPK；OpenWrt 25.12 apk-tools v3 使用 APKv3。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
