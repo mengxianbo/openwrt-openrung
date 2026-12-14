@@ -7,7 +7,7 @@
 以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。安装器会自动识别 CPU 架构和原生包管理器，下载对应软件包并校验 SHA256：
 
 ```sh
-INSTALL_URL="https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh"
+INSTALL_URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
 INSTALL_FILE="/tmp/openrung-install.sh"
 
 rm -f "$INSTALL_FILE"
@@ -41,13 +41,13 @@ opkg 系统会使用强制重装/降级参数，确保客户端和 LuCI 插件�
 wget：
 
 ```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
 curl：
 
 ```sh
-rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
 ## 3. 安装前检查（可选）
@@ -152,5 +152,5 @@ apk info | grep -i openrung
 ## 8. 正式版本
 
 - 正式 Release：<https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3>
-- 安装器：<https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh>
+- 安装器：<https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh>
 - GitHub 仓库：<https://github.com/mengxianbo/openwrt-openrung>
