@@ -124,11 +124,13 @@ TOKEN="$(cat)"
 say "设备识别：CPU=$MACHINE，包管理器=$PM，客户端=$CLIENT"
 say "正在执行一次性设备绑定授权；授权通过前不会下载或安装 OpenRung 软件包。"
 printf '%s' "$TOKEN" | sh "$AUTH_HELPER" || die "设备授权失败，默认禁止安装。"
+mkdir -p "$WORK"; cd "$WORK"
 api_get "$API/releases/tags/$RELEASE_TAG" "$WORK/release.json"
-mkdir -p "$WORK"; cd "$WORK"; rm -f "$CLIENT" "$LUCI" "$SUM" selected.sha256
+ rm -f "$CLIENT" "$LUCI" "$SUM" selected.sha256
 download_asset "$SUM" "$SUM"
 download_asset "$CLIENT" "$CLIENT"
 download_asset "$LUCI" "$LUCI"
+unset TOKEN
 awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a||n==b){print; found[n]=1}} END{if(!found[a]||!found[b])exit 2}' "$SUM" > selected.sha256 || die "SHA256 清单缺少当前设备对应软件包。"
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 if [ "$PM" = opkg ]; then
