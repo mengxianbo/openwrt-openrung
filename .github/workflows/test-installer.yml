@@ -3,7 +3,7 @@ name: Test OpenRung Universal installer
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["install.sh", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
+    paths: ["install.sh", "scripts/openrung-device-auth.sh", "scripts/test_device_auth_contract.sh", ".github/workflows/device-authorization.yml", ".github/workflows/test-installer.yml", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
   push:
     branches: ["universal/9.9.9-clean-start"]
     paths: ["install.sh", ".github/workflows/validate-installer.yml", "COMPATIBILITY-MANIFEST.json"]
@@ -22,8 +22,10 @@ jobs:
         run: |
           set -euxo pipefail
           sh -n install.sh
-          shellcheck -s sh -S error install.sh scripts/test_universal_installer_contract.sh
+          sh -n scripts/openrung-device-auth.sh
+          shellcheck -s sh -S error install.sh scripts/openrung-device-auth.sh scripts/test_universal_installer_contract.sh scripts/test_device_auth_contract.sh
           sh scripts/test_universal_installer_contract.sh
+          sh scripts/test_device_auth_contract.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
       - name: Verify immutable production behavior
         run: |
