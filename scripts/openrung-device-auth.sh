@@ -9,7 +9,8 @@ TMP="/tmp/openrung-auth.$$"
 umask 077
 mkdir -p "$TMP" "$DEVICE_DIR"
 chmod 700 "$DEVICE_DIR"
-trap 'rm -rf "$TMP"; unset TOKEN 2>/dev/null || true' EXIT HUP INT TERM
+trap 'rm -rf "$TMP"; unset TOKEN 2>/dev/null || true' EXIT
+trap 'exit 1' HUP INT TERM
 
 say(){ printf '%s\n' "[OpenRung 授权] $*"; }
 die(){ printf '%s\n' "[OpenRung 授权] 错误：$*" >&2; exit 1; }
