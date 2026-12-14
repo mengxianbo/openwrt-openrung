@@ -52,8 +52,11 @@ command -v curl >/dev/null 2>&1 || { echo "错误：请先安装 curl。"; exit 
 fetch_private_file "install.sh" "$INSTALL_FILE"
 fetch_private_file "scripts/openrung-device-auth.sh" "$AUTH_FILE"
 chmod 700 "$INSTALL_FILE" "$AUTH_FILE"
-printf '%s' "$GH_TOKEN" | sh "$INSTALL_FILE"
-RESULT=$?
+if printf '%s' "$GH_TOKEN" | sh "$INSTALL_FILE"; then
+    RESULT=0
+else
+    RESULT=$?
+fi
 unset GH_TOKEN
 rm -f "$INSTALL_FILE" "$AUTH_FILE"
 exit "$RESULT"
