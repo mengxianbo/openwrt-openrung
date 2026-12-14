@@ -5,16 +5,49 @@ REPO="mengxianbo/openwrt-openrung"
 RELEASE_TAG="openrung-universal-v9.9.9.3"
 BASE="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
 WORK="/tmp/openrung-universal-install"
+AUTH_HELPER="/tmp/openrung-device-auth.sh"
+API="https://api.github.com/repos/${REPO}"
 say(){ printf '%s\n' "[OpenRung] $*"; }
 die(){ printf '%s\n' "[OpenRung] 错误：$*" >&2; exit 1; }
-download(){
- url="$1"; out="$2"; rm -f "$out"
- if command -v curl >/dev/null 2>&1 && curl -fL --retry 3 --connect-timeout 15 -o "$out" "$url" >/dev/null 2>&1 && [ -s "$out" ]; then return 0; fi
- rm -f "$out"
- if command -v wget >/dev/null 2>&1 && wget -q -O "$out" "$url" >/dev/null 2>&1 && [ -s "$out" ]; then return 0; fi
- if command -v uclient-fetch >/dev/null 2>&1 && uclient-fetch -q -O "$out" "$url" >/dev/null 2>&1 && [ -s "$out" ]; then return 0; fi
- die "HTTPS 下载失败：$url"
+api_get(){
+ url="$1"; out="$2"
+ printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$TOKEN" |
+  curl --config - -fsS --connect-timeout 15 --retry 2 "$url" -o "$out" ||
+  die "GitHub API 请求失败：$url"
 }
+download_asset(){
+ name="$1"; out="$2"
+ [ -s "$WORK/release.json" ] || die "缺少已认证的 Release 元数据。"
+ i=0; asset_id=""
+ while [ "$i" -lt 100 ]; do
+  asset_name="$(jsonfilter -i "$WORK/release.json" -e "@.assets[$i].name" 2>/dev/null || true)"
+  [ -n "$asset_name" ] || break
+  if [ "$asset_name" = "$name" ]; then
+   asset_id="$(jsonfilter -i "$WORK/release.json" -e "@.assets[$i].id" 2>/dev/null || true)"
+   break
+  fi
+  i=$((i + 1))
+ done
+ case "$asset_id" in ''|*[!0-9]*) die "正式 Release 缺少资产：$name";; esac
+ headers="$WORK/$name.headers"
+ code="$(printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/octet-stream"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$TOKEN" |
+  curl --config - -sS --connect-timeout 15 -D "$headers" -o "$out" -w '%{http_code}' "$API/releases/assets/$asset_id")" ||
+  die "无法请求私有 Release 资产：$name"
+ case "$code" in
+  200) [ -s "$out" ] || die "Release 资产为空：$name" ;;
+  302|301|303)
+   location="$(sed -n 's/^[Ll]ocation: //p' "$headers" | tr -d '\r' | tail -n 1)"
+   [ -n "$location" ] || die "GitHub 未返回 Release 资产临时下载地址：$name"
+   rm -f "$out"
+   curl -fLsS --retry 2 --connect-timeout 15 "$location" -o "$out" ||
+    die "Release 资产下载失败：$name"
+   [ -s "$out" ] || die "Release 资产为空：$name"
+   ;;
+  *) die "私有 Release 资产请求失败（HTTP $code）：$name" ;;
+ esac
+ rm -f "$headers"
+}
+
 read_value(){
  f="$1"; k="$2"; [ -r "$f" ] || return 0
  awk -v key="$k" 'index($0,key"=")==1 {v=substr($0,length(key)+2); q=substr(v,1,1); if(q=="\""||q==sprintf("%c",39)){v=substr(v,2); sub(q"$","",v)} print v; exit}' "$f"
@@ -82,11 +115,20 @@ case "$MACHINE" in
  ;;
  *) die "暂不支持 CPU 架构：$MACHINE";;
 esac
+[ -x "$AUTH_HELPER" ] || die "缺少授权客户端 $AUTH_HELPER；请使用最新版私有仓库安装命令。"
+command -v curl >/dev/null 2>&1 || die "私有仓库安装需要 curl；不会使用可能暴露令牌的 wget/uclient-fetch。"
+command -v jsonfilter >/dev/null 2>&1 || die "缺少 jsonfilter。"
+command -v openssl >/dev/null 2>&1 || die "缺少 openssl（需支持 Ed25519）；请先安装 openssl-util 后重试。"
+TOKEN="$(cat)"
+[ -n "$TOKEN" ] || die "没有收到 GitHub 辅助账号令牌。"
 say "设备识别：CPU=$MACHINE，包管理器=$PM，客户端=$CLIENT"
+say "正在执行一次性设备绑定授权；授权通过前不会下载或安装 OpenRung 软件包。"
+printf '%s' "$TOKEN" | sh "$AUTH_HELPER" || die "设备授权失败，默认禁止安装。"
+api_get "$API/releases/tags/$RELEASE_TAG" "$WORK/release.json"
 mkdir -p "$WORK"; cd "$WORK"; rm -f "$CLIENT" "$LUCI" "$SUM" selected.sha256
-download "$BASE/$SUM" "$SUM"
-download "$BASE/$CLIENT" "$CLIENT"
-download "$BASE/$LUCI" "$LUCI"
+download_asset "$SUM" "$SUM"
+download_asset "$CLIENT" "$CLIENT"
+download_asset "$LUCI" "$LUCI"
 awk -v a="$CLIENT" -v b="$LUCI" '{n=$2; sub(/^\*/,"",n); sub(/^\.\//,"",n); if(n==a||n==b){print; found[n]=1}} END{if(!found[a]||!found[b])exit 2}' "$SUM" > selected.sha256 || die "SHA256 清单缺少当前设备对应软件包。"
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 if [ "$PM" = opkg ]; then
