@@ -345,3 +345,11 @@ uci show openrung
 - [OpenRung 上游项目](https://github.com/openrung/openrung)
 
 许可证：GPL-3.0-or-later。
+
+---
+
+## 赞赏支持
+
+如果 OpenRung 对你有所帮助，欢迎赞赏支持项目持续维护。
+
+![赞赏二维码](https://github.com/mengxianbo/openwrt-openrung/blob/main/zanshang.jpg?raw=true)
