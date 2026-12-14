@@ -123,6 +123,8 @@ TOKEN="$(cat)"
 say "设备识别：CPU=$MACHINE，包管理器=$PM，客户端=$CLIENT"
 say "正在执行一次性设备绑定授权；授权通过前不会下载或安装 OpenRung 软件包。"
 printf '%s' "$TOKEN" | sh "$AUTH_HELPER" || die "设备授权失败，默认禁止安装。"
+rm -f "$AUTH_HELPER"
+unset TOKEN
 mkdir -p "$WORK"; cd "$WORK"
 api_get "$API/releases/tags/$RELEASE_TAG" "$WORK/release.json"
  rm -f "$CLIENT" "$LUCI" "$SUM" selected.sha256
