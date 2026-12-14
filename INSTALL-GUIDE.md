@@ -1,71 +1,99 @@
 # OpenRung Universal 9.9.9.3 安装指南
 
-**当前正式版：9.9.9.3（软件包版本 9.9.9.3-r1）。** 本指南只介绍安装、升级、检查和卸载命令，不列出仓库目录或源代码文件说明。
+**当前正式版：9.9.9.3（软件包版本 9.9.9.3-r1）。** 本指南只介绍安装、升级、检查和卸载命令。安装前授权是新增的前置门禁；原有架构识别、包管理器识别、SHA256 校验、安装、版本核验和服务检查步骤保持不变。
 
-## 1. 一键安装 / 升级（推荐）
+## 1. 安装前准备
 
-以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。安装器会自动识别 CPU 架构和原生包管理器，下载对应软件包并校验 SHA256：
+安装器需要以下命令行工具：
 
-```sh
-INSTALL_URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
+- \`curl\`：通过 HTTPS 安全访问私有 GitHub 仓库和 Release 资产。
+- \`openssl\`（支持 Ed25519）：生成并使用本设备专属密钥。
+- \`jsonfilter\`：解析 GitHub API 响应。
+- \`sha256sum\`、\`base64\`：校验软件包并处理设备公钥。
+
+OpenWrt 24.10 / opkg 可先执行：
+
+\`\`\`sh
+opkg update
+opkg install curl openssl-util jsonfilter
+\`\`\`
+
+如果系统已具备这些命令，不需要重复安装。APK 系统请使用其原生包管理器安装对应工具包。
+
+## 2. 一键安装 / 升级（私有仓库）
+
+以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。请使用辅助账号 **\`jianxianapp\`** 创建的 Fine-grained Personal Access Token（PAT），不要把令牌发送给任何人，也不要粘贴到聊天窗口。
+
+\`\`\`sh
+# OpenRung 私有仓库一键安装 / 升级（root 用户执行）
+set -eu
+umask 077
 INSTALL_FILE="/tmp/openrung-install.sh"
-
-rm -f "$INSTALL_FILE"
-
-if command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --connect-timeout 15 "$INSTALL_URL" -o "$INSTALL_FILE" || exit 1
-elif command -v wget >/dev/null 2>&1; then
-    wget -O "$INSTALL_FILE" "$INSTALL_URL" || exit 1
-elif command -v uclient-fetch >/dev/null 2>&1; then
-    uclient-fetch -O "$INSTALL_FILE" "$INSTALL_URL" || exit 1
-else
-    echo "错误：系统没有 curl、wget 或 uclient-fetch，无法下载安装器。"
-    exit 1
-fi
-
-test -s "$INSTALL_FILE" || {
-    echo "错误：安装器下载失败或文件为空。"
-    exit 1
+AUTH_FILE="/tmp/openrung-device-auth.sh"
+API_BASE="https://api.github.com/repos/mengxianbo/openwrt-openrung/contents"
+printf "请输入 GitHub 辅助账号 jianxianapp 的 Fine-grained PAT（输入不回显）："
+stty -echo
+IFS= read -r GH_TOKEN
+stty echo
+printf "\n"
+[ -n "$GH_TOKEN" ] || { echo "错误：未输入令牌。"; exit 1; }
+fetch_private_file() {
+    path="$1"
+    output="$2"
+    printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github.raw"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$GH_TOKEN" |
+        curl --config - -fsS --connect-timeout 15 \
+        "$API_BASE/$path?ref=main" -o "$output" || {
+            echo "错误：无法读取私有仓库文件 $path"
+            exit 1
+        }
+    test -s "$output" || { echo "错误：文件为空：$path"; exit 1; }
 }
+command -v curl >/dev/null 2>&1 || { echo "错误：请先安装 curl。"; exit 1; }
+fetch_private_file "install.sh" "$INSTALL_FILE"
+fetch_private_file "scripts/openrung-device-auth.sh" "$AUTH_FILE"
+chmod 700 "$INSTALL_FILE" "$AUTH_FILE"
+printf '%s' "$GH_TOKEN" | sh "$INSTALL_FILE"
+RESULT=$?
+unset GH_TOKEN
+rm -f "$INSTALL_FILE" "$AUTH_FILE"
+exit "$RESULT"
+\`\`\`
 
-chmod 755 "$INSTALL_FILE"
-sh "$INSTALL_FILE"
-```
+Fine-grained PAT 只授予本仓库以下权限：
 
-安装器固定使用正式标签 `openrung-universal-v9.9.9.3`，不会使用会变化的 `releases/latest`。它会检查 root 权限、OpenWrt 系统身份、CPU 架构、包管理器和包 ABI；下载当前设备对应的客户端包、LuCI 包及 SHA256 清单；校验通过后才安装。
+- **Issues: Read and write**：创建授权请求、提交一次性消费命令并读取授权回执。
+- **Contents: Read**：读取私有安装器和正式 Release 资产。
 
-opkg 系统会使用强制重装/降级参数，确保客户端和 LuCI 插件最终版本为 **`9.9.9.3-r1`**。apk-tools v3 系统安装对应 APKv3 包。任一架构检查、文件下载、摘要校验、安装或版本核验失败，安装器都会停止并输出错误。
+不要授予 Contents 写入、Actions、Administration 或其他仓库权限。建议设置较短有效期。令牌只在当前安装进程内存中使用，不写入 UCI、配置文件或永久磁盘位置；安装器不会把令牌放进 curl 命令行参数。安装结束后会清理临时安装脚本。
 
-## 2. 最简一行命令
+首次运行时，设备会在 \`/etc/openrung/device-auth-ed25519.pem\` 生成本机专属 Ed25519 私钥（权限 600）。该私钥用于证明后续消费请求来自同一设备，**不要删除、复制或分享该文件**。GitHub Issue 只记录公钥和指纹，不记录私钥。
 
-wget：
+## 3. 手机审批流程
 
-```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
-```
+1. 设备创建私有仓库中的授权 Issue，并显示请求链接。
+2. 使用 GitHub 手机客户端打开该 Issue。
+3. 确认是自己的设备请求后，由主账号评论 \`APPROVE\` 或 \`REJECT\`。
+4. 设备收到主账号审批回执后，使用本机 Ed25519 私钥签署一次性消费挑战。
+5. GitHub Actions 验证辅助账号身份、主账号审批身份、设备公钥指纹、设备签名、随机 nonce 和请求有效期；成功后生成 \`CONSUMED\` 回执。
+6. 只有设备收到并验证机器人回执，才会继续下载和安装 OpenRung 9.9.9.3。
 
-curl：
+授权请求有效期为 10 分钟，一次性使用并绑定本机密钥。拒绝、超时、签名验证失败、GitHub API 不可用或回执不完整时，均默认禁止安装。重新安装或升级时需要重新审批；同一设备继续使用原有设备密钥。
 
-```sh
-rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
-```
+## 4. 安装器执行内容
 
-## 3. 安装前检查（可选）
+授权成功后，安装器仍固定使用正式标签 \`openrung-universal-v9.9.9.3\`，不会使用会变化的 \`releases/latest\`。它会检查 root 权限、OpenWrt 系统身份、CPU 架构、包管理器和包 ABI；下载当前设备对应的客户端包、LuCI 包及 SHA256 清单；校验通过后才安装。
 
-```sh
-# 系统版本与发行版
+opkg 系统会使用强制重装/降级参数，确保客户端和 LuCI 插件最终版本为 **\`9.9.9.3-r1\`**。apk-tools v3 系统安装对应 APKv3 包。任一架构检查、授权、文件下载、摘要校验、安装或版本核验失败，安装器都会停止。
+
+## 5. 安装前检查（可选）
+
+\`\`\`sh
 cat /etc/openwrt_release
-
-# CPU 架构
 uname -m
-
-# 检查包管理器
 command -v opkg
 command -v apk
-
-# opkg 系统：查看系统声明的包架构
 opkg print-architecture 2>/dev/null
-```
+\`\`\`
 
 当前支持范围：
 
@@ -76,81 +104,61 @@ opkg print-architecture 2>/dev/null
 
 ARMv6、Big-endian ARM、ARM APKv3，以及未知或不匹配的包 ABI 不在当前支持范围。
 
-## 4. 安装后检查
+## 6. 安装后检查
 
-```sh
-# 查看服务状态
+\`\`\`sh
 /etc/init.d/openrung status
-
-# opkg 系统：确认两个软件包版本
 opkg status openrung-client luci-app-openrung | grep -E '^(Package|Version):'
-
-# apk 系统：确认两个软件包版本
 apk list -I 2>/dev/null | grep -E '^(openrung-client|luci-app-openrung)-'
-
-# 查看代理监听
 ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep '127.0.0.1:44025'
-
-# 查看最近日志
 logread -e openrung | tail -n 80
-```
+\`\`\`
 
-预期版本为 `9.9.9.3-r1`，固定 HTTP / SOCKS5 mixed 代理地址为 `127.0.0.1:44025`。端口监听只证明本地服务启动，不代表远端节点连通；请再通过该地址执行真实代理访问测试。
+预期版本为 \`9.9.9.3-r1\`，固定 HTTP / SOCKS5 mixed 代理地址为 \`127.0.0.1:44025\`。端口监听只证明本地服务启动，不代表远端节点连通；请再通过该地址执行真实代理访问测试。
 
-## 5. 手动重启服务
+## 7. 手动重启服务
 
-```sh
+\`\`\`sh
 /etc/init.d/openrung restart
 /etc/init.d/openrung status
 logread -e openrung | tail -n 80
-```
+\`\`\`
 
-## 6. 升级或重新安装
+## 8. 升级或重新安装
 
-再次执行第 1 节的一键安装命令即可。安装器会重新下载并校验 9.9.9.3 正式版软件包，opkg 路径会强制重装/降级到 `9.9.9.3-r1`。升级前如需保留配置，可先备份：
+再次执行第 2 节的一键安装命令即可。每次安装或升级都需要新的 10 分钟授权审批。设备私钥保存在 \`/etc/openrung/device-auth-ed25519.pem\`，不要删除，否则设备指纹会改变并需要重新绑定。
 
-```sh
+升级前如需保留配置，可先备份：
+
+\`\`\`sh
 cp -p /etc/config/openrung /root/openrung.config.backup
-```
+\`\`\`
 
-升级后重新执行第 4 节检查。
-
-## 7. 卸载
+## 9. 卸载
 
 先备份配置，再停止并禁用服务：
 
-```sh
+\`\`\`sh
 cp -p /etc/config/openrung /root/openrung.config.backup
 /etc/init.d/openrung stop
 /etc/init.d/openrung disable
-```
+\`\`\`
 
 opkg / IPK 系统：
 
-```sh
+\`\`\`sh
 opkg remove luci-app-openrung openrung-client
-```
+\`\`\`
 
 apk-tools v3 / APKv3 系统：
 
-```sh
+\`\`\`sh
 apk del luci-app-openrung openrung-client
-```
+\`\`\`
 
-卸载后确认软件包已移除：
+卸载 OpenRung 软件包不会自动删除设备授权私钥。确认不再需要该设备身份后，才可手动删除 \`/etc/openrung/device-auth-ed25519.pem\`。
 
-```sh
-# opkg
-opkg list-installed | grep -i openrung
-
-# apk
-apk info | grep -i openrung
-```
-
-配置备份位于 `/root/openrung.config.backup`。确认不再需要配置后，再自行删除备份文件。
-
-## 8. 正式版本
+## 10. 正式版本
 
 - 正式 Release：<https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3>
-- 安装器：<https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh>
 - GitHub 仓库：<https://github.com/mengxianbo/openwrt-openrung>
