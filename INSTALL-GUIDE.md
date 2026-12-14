@@ -22,7 +22,7 @@ opkg install curl openssl-util jsonfilter
 
 ## 2. 一键安装 / 升级（私有仓库）
 
-以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。请使用辅助账号 **`jianxianapp`** 创建的 Fine-grained Personal Access Token（PAT），不要把令牌发送给任何人，也不要粘贴到聊天窗口。
+以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。请使用辅助账号 **`jianxianapp`** 创建的 Personal Access Token (classic)。GitHub 当前不支持 Fine-grained PAT 用于访问由其他个人账号拥有、且你只是协作者的仓库。令牌不要发送给任何人，也不要粘贴到聊天窗口。
 
 ```sh
 # OpenRung 私有仓库一键安装 / 升级（root 用户执行）
@@ -31,6 +31,7 @@ umask 077
 INSTALL_FILE="/tmp/openrung-install.sh"
 AUTH_FILE="/tmp/openrung-device-auth.sh"
 API_BASE="https://api.github.com/repos/mengxianbo/openwrt-openrung/contents"
+REF="feature/device-auth-client" # PR 测试分支；PR 合并后改为 main
 trap 'stty echo 2>/dev/null || true; unset GH_TOKEN 2>/dev/null || true; rm -f "$INSTALL_FILE" "$AUTH_FILE"' EXIT
 trap 'exit 1' HUP INT TERM
 printf "请输入 GitHub 辅助账号 jianxianapp 的 Fine-grained PAT（输入不回显）："
@@ -44,7 +45,7 @@ fetch_private_file() {
     output="$2"
     printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github.raw+json"\nheader = "X-GitHub-Api-Version: 2022-11-28"\n' "$GH_TOKEN" |
         curl --config - -fsS --connect-timeout 15 \
-        "$API_BASE/$path?ref=main" -o "$output" || {
+        "$API_BASE/$path?ref=$REF" -o "$output" || {
             echo "错误：无法读取私有仓库文件 $path"
             exit 1
         }
@@ -64,12 +65,11 @@ rm -f "$INSTALL_FILE" "$AUTH_FILE"
 exit "$RESULT"
 ```
 
-创建令牌前，请先在仓库 Settings → Collaborators 中将辅助账号 `jianxianapp` 添加为本私有仓库协作者，仓库角色至少为 **Triage**；不要给它仓库管理权限。随后创建 Fine-grained PAT，只选择 `mengxianbo/openwrt-openrung` 这一个仓库。令牌只授予以下权限：
+创建令牌前，请确认 `jianxianapp` 已接受仓库邀请。个人账号拥有的私有仓库对协作者提供写入权限，GitHub 不提供该场景下的 Triage/只读协作者角色。
 
-- **Issues: Read and write**：创建授权请求、提交一次性消费命令并读取授权回执。
-- **Contents: Read**：读取私有安装器和正式 Release 资产。
+在辅助账号的 Settings → Developer settings → Personal access tokens → Tokens (classic) 中创建经典令牌，只勾选 **repo** scope。注意：经典 `repo` scope 权限范围较宽，会覆盖辅助账号自己拥有的私有仓库以及该账号可访问的私有仓库；它不能像 Fine-grained PAT 那样只限定到本仓库。建议专门使用没有其他私有仓库访问权限的辅助账号，并设置较短有效期。不要给主账号令牌，也不要把令牌发送给任何人。
 
-不要授予 Contents 写入、Actions、Administration 或其他仓库权限。建议设置较短有效期。令牌只在当前安装进程内存中使用，不写入 UCI、配置文件或永久磁盘位置；安装器不会把令牌放进 curl 命令行参数。安装结束后会清理临时安装脚本。
+令牌只用于辅助账号访问本私有仓库、创建授权 Issue/评论及读取私有 Release。令牌不会写入 UCI 或永久配置文件；安装器通过 curl 配置标准输入传递 Authorization 头，不把令牌放进 curl 命令行参数。安装结束后会清理临时安装脚本。
 
 首次运行时，设备会在 `/etc/openrung/device-auth-ed25519.pem` 生成本机专属 Ed25519 私钥（权限 600）。该私钥用于证明后续消费请求来自同一设备，**不要删除、复制或分享该文件**。GitHub Issue 只记录公钥和指纹，不记录私钥。
 
