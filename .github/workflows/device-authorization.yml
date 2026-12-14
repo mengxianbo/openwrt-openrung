@@ -40,7 +40,7 @@ jobs:
 
             const issueBody = String(issue.body || '');
             const field = (name) => {
-              const match = issueBody.match(new RegExp('^' + name + '=([A-Za-z0-9._:-]+)$', 'm'));
+              const match = issueBody.match(new RegExp('^' + name + '=([A-Za-z0-9._:+/=-]+)$', 'm'));
               return match ? match[1] : '';
             };
             const requestId = field('request_id');
