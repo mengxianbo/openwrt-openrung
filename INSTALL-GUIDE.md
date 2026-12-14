@@ -62,7 +62,7 @@ rm -f "$INSTALL_FILE" "$AUTH_FILE"
 exit "$RESULT"
 \`\`\`
 
-Fine-grained PAT 只授予本仓库以下权限：
+创建令牌前，请先在仓库 Settings → Collaborators 中将辅助账号 `jianxianapp` 添加为本私有仓库协作者，仓库角色至少为 **Triage**；不要给它仓库管理权限。随后创建 Fine-grained PAT，只选择 `mengxianbo/openwrt-openrung` 这一个仓库。令牌只授予以下权限：
 
 - **Issues: Read and write**：创建授权请求、提交一次性消费命令并读取授权回执。
 - **Contents: Read**：读取私有安装器和正式 Release 资产。
