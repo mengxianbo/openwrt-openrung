@@ -14,7 +14,7 @@ AUTH_HELPER="/tmp/openrung-device-auth.sh"
 TOKEN=""
 mkdir -p "$TMP"
 chmod 700 "$TMP"
-cleanup(){ rm -rf "$TMP"; unset TOKEN DEVICE_CODE 2>/dev/null || true; }
+cleanup(){ rm -rf "$TMP"; rm -f "$AUTH_HELPER"; unset TOKEN DEVICE_CODE 2>/dev/null || true; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 say(){ printf '%s\n' "[OpenRung Bootstrap] $*"; }
@@ -45,13 +45,8 @@ ELAPSED=0
 while [ "$ELAPSED" -lt "$EXPIRES" ]; do
   sleep "$INTERVAL"
   ELAPSED=$((ELAPSED + INTERVAL))
-  curl -sS --connect-timeout 15 -X POST \
-    -H 'Accept: application/json' \
-    --data-urlencode "client_id=$APP_CLIENT_ID" \
-    --data-urlencode "device_code=$DEVICE_CODE" \
-    --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:device_code' \
-    --data-urlencode "repository_id=$REPOSITORY_ID" \
-    https://github.com/login/oauth/access_token -o "$TMP/token.json" ||
+  printf 'url = "https://github.com/login/oauth/access_token"\nrequest = "POST"\nheader = "Accept: application/json"\ndata-urlencode = "client_id=%s"\ndata-urlencode = "device_code=%s"\ndata-urlencode = "grant_type=urn:ietf:params:oauth:grant-type:device_code"\ndata-urlencode = "repository_id=%s"\n' "$APP_CLIENT_ID" "$DEVICE_CODE" "$REPOSITORY_ID" |
+    curl --config - -sS --connect-timeout 15 -o "$TMP/token.json" ||
     die "GitHub Device Flow 轮询失败。"
   TOKEN="$(jsonfilter -i "$TMP/token.json" -e '@.access_token' 2>/dev/null || true)"
   [ -n "$TOKEN" ] && break
