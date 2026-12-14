@@ -1,13 +1,13 @@
-# OpenRung Universal 9.9.9.2 安装指南
+# OpenRung Universal 9.9.9.3 安装指南
 
-**当前正式版：9.9.9.2（软件包版本 9.9.9.2-r1）。** 本指南只介绍安装、升级、检查和卸载命令，不列出仓库目录或源代码文件说明。
+**当前正式版：9.9.9.3（软件包版本 9.9.9.3-r1）。** 本指南只介绍安装、升级、检查和卸载命令，不列出仓库目录或源代码文件说明。
 
 ## 1. 一键安装 / 升级（推荐）
 
 以 root 用户登录 OpenWrt，通过 SSH 执行下面整段命令。安装器会自动识别 CPU 架构和原生包管理器，下载对应软件包并校验 SHA256：
 
 ```sh
-INSTALL_URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
+INSTALL_URL="https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh"
 INSTALL_FILE="/tmp/openrung-install.sh"
 
 rm -f "$INSTALL_FILE"
@@ -32,22 +32,22 @@ chmod 755 "$INSTALL_FILE"
 sh "$INSTALL_FILE"
 ```
 
-安装器固定使用正式标签 `openrung-universal-v9.9.9.2`，不会使用会变化的 `releases/latest`。它会检查 root 权限、OpenWrt 系统身份、CPU 架构、包管理器和包 ABI；下载当前设备对应的客户端包、LuCI 包及 SHA256 清单；校验通过后才安装。
+安装器固定使用正式标签 `openrung-universal-v9.9.9.3`，不会使用会变化的 `releases/latest`。它会检查 root 权限、OpenWrt 系统身份、CPU 架构、包管理器和包 ABI；下载当前设备对应的客户端包、LuCI 包及 SHA256 清单；校验通过后才安装。
 
-opkg 系统会使用强制重装/降级参数，确保客户端和 LuCI 插件最终版本为 **`9.9.9.2-r1`**。apk-tools v3 系统安装对应 APKv3 包。任一架构检查、文件下载、摘要校验、安装或版本核验失败，安装器都会停止并输出错误。
+opkg 系统会使用强制重装/降级参数，确保客户端和 LuCI 插件最终版本为 **`9.9.9.3-r1`**。apk-tools v3 系统安装对应 APKv3 包。任一架构检查、文件下载、摘要校验、安装或版本核验失败，安装器都会停止并输出错误。
 
 ## 2. 最简一行命令
 
 wget：
 
 ```sh
-rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
 curl：
 
 ```sh
-rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && curl -fL --retry 3 --connect-timeout 15 https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh -o /tmp/openrung-install.sh && chmod 755 /tmp/openrung-install.sh && sh /tmp/openrung-install.sh
 ```
 
 ## 3. 安装前检查（可选）
@@ -95,7 +95,7 @@ ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep
 logread -e openrung | tail -n 80
 ```
 
-预期版本为 `9.9.9.2-r1`，固定 HTTP / SOCKS5 mixed 代理地址为 `127.0.0.1:44025`。端口监听只证明本地服务启动，不代表远端节点连通；请再通过该地址执行真实代理访问测试。
+预期版本为 `9.9.9.3-r1`，固定 HTTP / SOCKS5 mixed 代理地址为 `127.0.0.1:44025`。端口监听只证明本地服务启动，不代表远端节点连通；请再通过该地址执行真实代理访问测试。
 
 ## 5. 手动重启服务
 
@@ -107,7 +107,7 @@ logread -e openrung | tail -n 80
 
 ## 6. 升级或重新安装
 
-再次执行第 1 节的一键安装命令即可。安装器会重新下载并校验 9.9.9.2 正式版软件包，opkg 路径会强制重装/降级到 `9.9.9.2-r1`。升级前如需保留配置，可先备份：
+再次执行第 1 节的一键安装命令即可。安装器会重新下载并校验 9.9.9.3 正式版软件包，opkg 路径会强制重装/降级到 `9.9.9.3-r1`。升级前如需保留配置，可先备份：
 
 ```sh
 cp -p /etc/config/openrung /root/openrung.config.backup
@@ -151,6 +151,6 @@ apk info | grep -i openrung
 
 ## 8. 正式版本
 
-- 正式 Release：<https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.2>
-- 安装器：<https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh>
+- 正式 Release：<https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3>
+- 安装器：<https://github.com/mengxianbo/openwrt-openrung/raw/refs/heads/main/install.sh>
 - GitHub 仓库：<https://github.com/mengxianbo/openwrt-openrung>
