@@ -1,71 +1,102 @@
-name: Publish OpenRung Universal 9.9.9.5 x86_64
+name: Publish OpenRung Universal 9.9.9.5 complete architecture matrix
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - ".github/workflows/publish-universal-9.9.9.5.yml"
-    tags:
-      - "openrung-universal-v9.9.9.5"
+      - ".github/workflows/universal-9.9.9.5-arm.yml"
+      - ".github/workflows/universal-9.9.9.5-apk.yml"
+      - "install.sh"
+      - "scripts/test_universal_installer_contract.sh"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type publish-9.9.9.5-universal to add the missing architecture assets to the existing Release"
+        required: true
+        type: string
 
 permissions:
   actions: read
   contents: write
 
 concurrency:
-  group: openrung-universal-v9.9.9.5-release
+  group: openrung-universal-v9.9.9.5-universal-assets
   cancel-in-progress: false
 
 jobs:
-  build-x86_64:
-    uses: ./.github/workflows/build.yml
-    with:
-      package_version: "9.9.9.5-r1"
+  build-arm:
+    uses: ./.github/workflows/universal-9.9.9.5-arm.yml
     permissions:
-      actions: read
-      contents: write
+      contents: read
 
-  publish:
-    needs: build-x86_64
+  build-apkv3-x86_64:
+    uses: ./.github/workflows/universal-9.9.9.5-apk.yml
+    permissions:
+      contents: read
+
+  publish-additional-assets:
+    needs: [build-arm, build-apkv3-x86_64]
     runs-on: ubuntu-24.04
     steps:
-      - name: Download verified x86_64 IPK build
+      - name: Download ARM IPK artifacts
         uses: actions/download-artifact@v4
         with:
-          name: openrung-openwrt-ipk
-          path: dist
+          pattern: openrung-universal-9.9.9.5-*-ipk
+          path: dist/arm
+          merge-multiple: true
 
-      - name: Prepare immutable release assets
+      - name: Download x86_64 APKv3 artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: openrung-universal-9.9.9.5-apkv3-x86_64
+          path: dist/apkv3
+
+      - name: Assemble and verify only the missing architecture assets
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          cp dist/openrung-client_9.9.9.5-r1_x86_64.ipk release-assets/openrung-client_9.9.9.5-r1_openwrt-opkg_x86_64.ipk
-          cp dist/luci-app-openrung_9.9.9.5-r1_all.ipk release-assets/luci-app-openrung_9.9.9.5-r1_openwrt-opkg_all.ipk
-          (cd release-assets && sha256sum *.ipk > IPK-SHA256SUMS-x86_64)
-          (cd release-assets && sha256sum -c IPK-SHA256SUMS-x86_64)
-          test "$(find release-assets -maxdepth 1 -name '*.ipk' | wc -l)" -eq 2
-          ls -lh release-assets
+          cp dist/arm/openrung-client_aarch64_generic.ipk release-assets/
+          cp dist/arm/luci-app-openrung_all_aarch64_generic.ipk release-assets/
+          cp dist/arm/SHA256SUMS-aarch64_generic release-assets/
+          cp dist/arm/openrung-client_arm_cortex-a15_neon-vfpv4.ipk release-assets/
+          cp dist/arm/luci-app-openrung_all_arm_cortex-a15_neon-vfpv4.ipk release-assets/
+          cp dist/arm/SHA256SUMS-arm_cortex-a15_neon-vfpv4 release-assets/
+          cp dist/arm/openrung-client_arm_xscale.ipk release-assets/
+          cp dist/arm/luci-app-openrung_all_arm_xscale.ipk release-assets/
+          cp dist/arm/SHA256SUMS-arm_xscale release-assets/
+          cp dist/apkv3/openrung-client_9.9.9.5-r1_openwrt-apkv3_x86_64.apk release-assets/
+          cp dist/apkv3/luci-app-openrung_9.9.9.5-r1_openwrt-apkv3_all.apk release-assets/
+          cp dist/apkv3/APK-SHA256SUMS-x86_64 release-assets/
+          for arch in aarch64_generic arm_cortex-a15_neon-vfpv4 arm_xscale; do
+            (cd release-assets && sha256sum -c "SHA256SUMS-$arch")
+          done
+          (cd release-assets && sha256sum -c APK-SHA256SUMS-x86_64)
+          test "$(find release-assets -maxdepth 1 -name '*.ipk' | wc -l)" -eq 6
+          test "$(find release-assets -maxdepth 1 -name '*.apk' | wc -l)" -eq 2
+          find release-assets -maxdepth 1 -type f -printf '%f\n' | sort
 
-      - name: Publish new immutable GitHub Release
+      - name: Add missing architecture assets to existing 9.9.9.5 Release (never replace existing assets)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: openrung-universal-v9.9.9.5
-          target_commitish: ${{ github.sha }}
-          name: OpenRung Universal 9.9.9.5
           draft: false
           prerelease: false
-          make_latest: true
           fail_on_unmatched_files: true
           files: |
             release-assets/*.ipk
+            release-assets/*.apk
             release-assets/*SHA256SUMS*
           body: |
-            OpenRung Universal 9.9.9.5
+            OpenRung Universal 9.9.9.5 — complete universal architecture matrix.
 
-            x86_64 packages for OpenWrt 24.10.x (opkg/IPK).
-            Includes the author GitHub homepage link at the top of the LuCI page.
-            Existing service, DNS, proxy isolation, socket marking, identity and network behavior are unchanged.
-            All packages are generated by GitHub Actions and SHA256-verified before publication.
-            The 9.9.9.4 release and its assets are not modified.
+            Supported package targets:
+            - x86_64 OpenWrt 24.10.x: opkg / IPK (existing assets retained)
+            - x86_64 OpenWrt 25.12.x: apk-tools v3 / APKv3
+            - ARM64: opkg / IPK (aarch64_generic)
+            - ARMv7: opkg / IPK (arm_cortex-a15_neon-vfpv4)
+            - ARMv5: opkg / IPK (arm_xscale)
+
+            Additional assets are SHA256-verified before upload. Existing x86_64 IPK assets are not replaced.
+            ARM runtime acceptance remains device-specific; CI build validation is not a substitute for physical-device acceptance.
