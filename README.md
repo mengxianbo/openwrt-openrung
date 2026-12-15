@@ -2,9 +2,9 @@
 
 OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包含客户端打包、LuCI 页面、架构构建脚本、统一安装器、兼容性测试和发布工作流。
 
-> **当前正式版本：OpenRung Universal 9.9.9.4**  
-> Release：[`openrung-universal-v9.9.9.4`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.4)（当前 Latest）  
-> 9.9.9.4 已正式发布，Release 附件包含 x86_64（opkg/IPK、apk/APKv3）及 ARM64、ARMv7、ARMv5（opkg/IPK）软件包和对应 SHA256 校验清单。此前 9.9.9.3 的正式标签及 Release 资产保持不变。
+> **当前正式版本：OpenRung Universal 9.9.9.5（x86_64）**  
+> Release：[`openrung-universal-v9.9.9.5`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.5)  
+> 9.9.9.5 面向 OpenWrt 24.10.x x86_64 / opkg（IPK），LuCI 页面顶部新增作者 GitHub 主页链接。9.9.9.4 的既有 Release、Tag 和全部附件保持不变；9.9.9.4 原有 APKv3 与 ARM 包仍可从旧版 Release 获取。
 
 ## 支持架构与包格式
 
@@ -24,7 +24,7 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 ## 一键安装 / 升级命令
 
-当前正式版为 **9.9.9.4**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.4` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.4-r1`。
+当前正式版为 **9.9.9.5**（OpenWrt 24.10.x x86_64 / opkg）。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.5` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.5-r1`。
 
 ### 方法一：自动选择下载工具（推荐）
 
@@ -104,7 +104,7 @@ ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep
 logread -e openrung | tail -n 80
 ```
 
-预期客户端和 LuCI 插件版本均为 `9.9.9.4-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
+预期客户端和 LuCI 插件版本均为 `9.9.9.5-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
 
 ## 安装器会执行什么
 
