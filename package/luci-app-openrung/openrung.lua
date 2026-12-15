@@ -252,6 +252,19 @@ function restart.write(self, section)
     sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
 end
 
+local identity_reset = s:option(Button, "_regenerate_identity", translate("重新生成设备识别码"))
+identity_reset.inputtitle = translate("重新生成设备身份")
+identity_reset.inputstyle = "remove"
+identity_reset.description = translate("永久删除当前设备身份文件并重新向 Broker 注册新身份；不会备份旧识别码。原设备授权可能不再适用，需要按授权规则重新激活。请确认服务已启用且网络可用。")
+function identity_reset.write(self, section)
+    if (self.map.uci:get("openrung", section, "enabled") or "0") ~= "1" then
+        self:add_error(section, "invalid", translate("请先启用 OpenRung，再重新生成设备识别码。"))
+        return
+    end
+    sys.call("/usr/libexec/openrung-identity-reset >/dev/null 2>&1 &")
+    http.redirect(dispatcher.build_url("admin/services/openrung"))
+end
+
 local device_identity = s:option(DummyValue, "_device_identity", translate("本设备识别码（身份）"))
 device_identity.rawhtml = false
 function device_identity.cfgvalue()
