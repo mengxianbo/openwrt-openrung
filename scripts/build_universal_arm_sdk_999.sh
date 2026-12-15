@@ -6,7 +6,7 @@ SDK_SHA256="$2"
 EXPECTED_ARCH="$3"
 EXPECTED_ELF="$4"
 CLIENT_BINARY="$5"
-PACKAGE_VERSION="${OPENRUNG_PACKAGE_VERSION:-9.9.9.3-r1}"
+PACKAGE_VERSION="${OPENRUNG_PACKAGE_VERSION:-9.9.9.4-r1}"
 
 test -s "$CLIENT_BINARY"
 curl -fL --retry 3 --retry-all-errors "$SDK_URL" -o openwrt-arm-sdk.tar.zst

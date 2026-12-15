@@ -24,7 +24,7 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 
 ## 一键安装 / 升级命令
 
-当前正式版为 **9.9.9.3**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.3` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.3-r1`。
+当前正式版为 **9.9.9.4**。在 OpenWrt 设备上使用 root 账户执行。安装器固定从正式 Release `openrung-universal-v9.9.9.4` 下载软件包，不会跟随 `releases/latest` 漂移；会识别设备架构和原生包管理器、校验 SHA256，并强制将客户端和 LuCI 插件安装/降级到 `9.9.9.4-r1`。
 
 ### 方法一：自动选择下载工具（推荐）
 
@@ -104,7 +104,7 @@ ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep
 logread -e openrung | tail -n 80
 ```
 
-预期客户端和 LuCI 插件版本均为 `9.9.9.3-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
+预期客户端和 LuCI 插件版本均为 `9.9.9.4-r1`，本地 HTTP / SOCKS5 mixed 代理监听地址为 `127.0.0.1:44025`。端口监听只代表本地服务已启动，不代表远端 Broker 或代理节点连通；仍需执行真实代理访问测试。
 
 ## 安装器会执行什么
 

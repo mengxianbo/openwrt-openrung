@@ -20,6 +20,8 @@ on:
       - "package/**"
       - "scripts/**"
       - ".github/workflows/build.yml"
+      - "install.sh"
+      - ".github/workflows/publish-universal-9.9.9.4.yml"
   push:
     branches: [main]
     paths:
