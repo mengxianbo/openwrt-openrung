@@ -2,6 +2,10 @@ name: Publish OpenRung Universal 9.9.9.5 x86_64
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-universal-9.9.9.5.yml"
     tags:
       - "openrung-universal-v9.9.9.5"
 
