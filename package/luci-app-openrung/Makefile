@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openrung
-PKG_VERSION:=9.9.9.4
+PKG_VERSION:=9.9.9.5
 PKG_RELEASE:=1
 
 include $(INCLUDE_DIR)/package.mk
