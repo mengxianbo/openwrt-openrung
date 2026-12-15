@@ -139,15 +139,15 @@ uci commit openrung
 /etc/init.d/openrung restart
 ```
 
-apk-tools v3 / APKv3（仅 x86_64）：
-
-```sh
-apk update
-apk add --allo**9.9.9.5 当前正式版只提供 OpenWrt 24.10.x x86_64 / opkg 的 IPK。** 不要在 apk/APKv3 系统或 ARM 设备上使用 9.9.9.5 的安装命令。
+**9.9.9.5 当前正式版只提供 OpenWrt 24.10.x x86_64 / opkg 的 IPK。** 不要在 apk/APKv3 系统或 ARM 设备上使用 9.9.9.5 的安装命令。
 
 需要旧版 APKv3 或 ARM 软件包时，请单独进入 [9.9.9.4 历史 Release](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.4)，并按该版本附件和对应说明操作；旧版资产不属于当前默认安装来源。
 
-ng
+## 安装后检查
+
+```sh
+# 查看已安装的软件包
+opkg list-installed | grep -i openrung
 # apk 系统使用：
 # apk info | grep -i openrung
 
@@ -304,9 +304,7 @@ apk del openrung-client
 - 保留现有 LuCI 生产页面布局、Broker 域名编辑及其验证流程。
 - 不把实验性功能或未经验收的功能混入正式生产版本。
 
-## 9.9.9.4 发布与验证说明
-
-- 正式 Latest Release：[`OpenRung Universal 9.9.9.4`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-uni## 9.9.9.5 正式发布与校验说明
+## 9.9.9.5 正式发布与校验说明
 
 - 当前正式 Latest Release：[OpenRung Universal 9.9.9.5](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.5)。
 - 当前正式资产：openrung-client_9.9.9.5-r1_openwrt-opkg_x86_64.ipk、luci-app-openrung_9.9.9.5-r1_openwrt-opkg_all.ipk、IPK-SHA256SUMS-x86_64。
@@ -315,7 +313,18 @@ apk del openrung-client
 - 安装器验证安装后的客户端和 LuCI 包版本均为 9.9.9.5-r1，启用服务并检查 127.0.0.1:44025 监听。
 - 9.9.9.4 是历史版本，保留其既有 Release、Tag、APKv3/ARM/IPK 附件，不覆盖、不删除，也不作为 9.9.9.5 的备用下载源。
 
-ull | grep ':44025'
+## 常见排查命令
+
+```sh
+# 进程与服务
+/etc/init.d/openrung status
+ps w | grep '[o]penrung'
+
+# 日志
+logread -e openrung | tail -n 100
+
+# 监听端口
+ss -lntp 2>/dev/null | grep ':44025'
 
 # 配置
 uci show openrung
