@@ -1,0 +1,130 @@
+name: OpenRung Universal 9.9.9.5 ARM IPK build
+
+on:
+  workflow_call: {}
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/build_universal_arm_sdk_999.sh"
+      - "package/**"
+      - ".github/workflows/universal-9.9.9.5-arm.yml"
+  push:
+    branches:
+      - release/openrung-universal-v9.9.9.5-build-validation
+    paths:
+      - "scripts/build_universal_arm_sdk.sh"
+      - "scripts/build_universal_arm_sdk_999.sh"
+      - "package/**"
+      - "install.sh"
+      - "INSTALL-GUIDE.md"
+      - "COMPATIBILITY-MANIFEST.json"
+      - "scripts/test_universal_installer_contract.sh"
+      - ".github/workflows/universal-9.9.9.5-arm.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrung-universal-9.9.9.5-arm-validation-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build-arm:
+    name: Build OpenWrt ARM IPK — ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: arm64
+            goarch: arm64
+            goarm: ""
+            elf: "ELF 64-bit.*ARM aarch64"
+            sdk_url: "https://downloads.openwrt.org/releases/24.10.3/targets/armsr/armv8/openwrt-sdk-24.10.3-armsr-armv8_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "c9f107f07ce74bd85998f1e08541aeaff882e8c6084477d268ba857fe22ebdf7"
+            package_arch: "aarch64_generic"
+          - name: armv7
+            goarch: arm
+            goarm: "7"
+            elf: "ELF 32-bit.*ARM"
+            sdk_url: "https://downloads.openwrt.org/releases/24.10.3/targets/armsr/armv7/openwrt-sdk-24.10.3-armsr-armv7_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst"
+            sdk_sha256: "b4daa31ef8b7d41d0a1270e36d38eab01312478ebc9bab8f3c9757c6e6aa6d02"
+            package_arch: "arm_cortex-a15_neon-vfpv4"
+          - name: armv5
+            goarch: arm
+            goarm: "5"
+            elf: "ELF 32-bit.*ARM"
+            sdk_url: "https://downloads.openwrt.org/releases/24.10.3/targets/kirkwood/generic/openwrt-sdk-24.10.3-kirkwood-generic_gcc-13.3.0_musl_eabi.Linux-x86_64.tar.zst"
+            sdk_sha256: "1af5a039a64b439fca411b7c67a34dc3218028d70272c3dc6217567208d23370"
+            package_arch: "arm_xscale"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate unified installer contract and identity helper
+        run: |
+          sh scripts/test_universal_installer_contract.sh
+          sh -n package/openrung-client/files/openrung-identity-reset
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file python3 zstd xz-utils rsync unzip libncurses-dev zlib1g-dev gawk gettext libssl-dev xsltproc
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+      - name: Checkout pinned OpenRung production source
+        run: |
+          set -euxo pipefail
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin 9240c6aa1224dc39f998dbcd45a8f7974b1973c1
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
+      - name: Apply production-preserving OpenWrt patches
+        run: |
+          set -euxo pipefail
+          python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_dns_cache.py upstream
+          python3 scripts/patch_openrung_directory.py upstream
+          cd upstream
+          python3 ../scripts/patch_openrung_dns.py
+          gofmt -w cmd/client/host.go cmd/client/headless.go cmd/client/tui.go \
+            cmd/client/socket_protection_linux.go cmd/client/socket_protection_other.go \
+            cmd/client/socket_protection_linux_test.go cmd/client/singbox_socket_mark_linux_test.go \
+            cmd/client/directory_list.go cmd/client/directory_list_test.go \
+            connectcore/client/dns_cache_test.go brokerapi/relay_schema.go \
+            internal/enginepunch/enginepunch.go internal/punch/session.go \
+            internal/punch/socket_protection.go internal/punch/socket_protection_other.go \
+            internal/punch/socket_protection_test.go connectcore/client/singbox_config.go \
+            connectcore/client/singbox_config_test.go connectcore/client/openwrt_dns_failover_test.go \
+            connectcore/engine.go
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
+      - name: Cross-compile ARM client binary
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          set -euxo pipefail
+          go env GOOS GOARCH GOARM CGO_ENABLED
+          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o "../openrung-client-linux-${{ matrix.name }}" ./cmd/client
+          file "../openrung-client-linux-${{ matrix.name }}" | grep -E '${{ matrix.elf }}'
+          test -s "../openrung-client-linux-${{ matrix.name }}"
+      - name: Build native OpenWrt IPK for ARM ABI
+        env:
+          OPENRUNG_PACKAGE_VERSION: "9.9.9.5-r1"
+        run: |
+          set -euxo pipefail
+          bash scripts/build_universal_arm_sdk_999.sh \
+            "${{ matrix.sdk_url }}" "${{ matrix.sdk_sha256 }}" \
+            "${{ matrix.package_arch }}" "${{ matrix.elf }}" \
+            "openrung-client-linux-${{ matrix.name }}"
+      - name: Upload ARM package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrung-universal-9.9.9.5-${{ matrix.name }}-ipk
+          path: arm-package-output/*
+          if-no-files-found: error
+          retention-days: 30
+

@@ -1,5 +1,5 @@
 #!/bin/sh
-# OpenRung Universal 9.9.9.5 — OpenWrt 24.10.x x86_64 / opkg.
+# OpenRung Universal 9.9.9.5 — one installer for OpenWrt x86_64 and ARM.
 set -eu
 REPO="mengxianbo/openwrt-openrung"
 RELEASE_TAG="openrung-universal-v9.9.9.5"
@@ -51,14 +51,36 @@ else die "未检测到 opkg 或 apk。"; fi
 
 case "$MACHINE" in
  x86_64|amd64)
-  [ "$PM" = opkg ] || die "9.9.9.5 当前发布目标为 OpenWrt 24.10.x x86_64 / opkg。"
+  [ "$PM" = apk ] || [ "$PM" = opkg ] || die "不支持的包管理器。"
+  if [ "$PM" = apk ]; then
+   APK_ARCH="$(apk --print-arch 2>/dev/null || true)"
+   case "$APK_ARCH" in x86_64|x86_64-openwrt-linux-musl) ;; *) die "APK 架构不匹配：${APK_ARCH:-未知}";; esac
+   CLIENT="openrung-client_9.9.9.5-r1_openwrt-apkv3_x86_64.apk"
+   LUCI="luci-app-openrung_9.9.9.5-r1_openwrt-apkv3_all.apk"
+   SUM="APK-SHA256SUMS-x86_64"
+  else
+   OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+   printf '%s\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux"){ok=1} END{exit !ok}' || die "opkg 未声明 x86_64 包架构。"
+   CLIENT="openrung-client_9.9.9.5-r1_openwrt-opkg_x86_64.ipk"
+   LUCI="luci-app-openrung_9.9.9.5-r1_openwrt-opkg_all.ipk"
+   SUM="IPK-SHA256SUMS-x86_64"
+  fi
+ ;;
+ aarch64|arm64|armv7l|armv7*|armv6l|armv5tel|armv5*)
+  [ "$PM" = opkg ] || die "当前 ARM 仅发布原生 IPK；APK 系统暂不支持。"
   OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
-  printf '%s\\n' "$OPKG_ARCHES" | awk '$1=="arch" && ($2=="x86_64" || $2=="x86_64-openwrt-linux"){ok=1} END{exit !ok}' || die "opkg 未声明 x86_64 包架构。"
-  CLIENT="openrung-client_9.9.9.5-r1_openwrt-opkg_x86_64.ipk"
-  LUCI="luci-app-openrung_9.9.9.5-r1_openwrt-opkg_all.ipk"
-  SUM="IPK-SHA256SUMS-x86_64"
-  ;;
- *) die "9.9.9.5 当前仅支持 OpenWrt x86_64 / opkg；检测到 CPU 架构：$MACHINE" ;;
+  case "$MACHINE" in
+   aarch64|arm64) PKGARCH=aarch64_generic ;;
+   armv7l|armv7*) PKGARCH=arm_cortex-a15_neon-vfpv4 ;;
+   armv5tel|armv5*) PKGARCH=arm_xscale ;;
+   armv6l) die "ARMv6 尚未纳入已构建验证的正式支持范围。" ;;
+  esac
+  printf '%s\n' "$OPKG_ARCHES" | awk -v a="$PKGARCH" '$1=="arch" && $2==a {ok=1} END{exit !ok}' || die "opkg 未声明匹配的包架构 $PKGARCH；拒绝安装不匹配的 IPK。"
+  CLIENT="openrung-client_${PKGARCH}.ipk"
+  LUCI="luci-app-openrung_all_${PKGARCH}.ipk"
+  SUM="SHA256SUMS-${PKGARCH}"
+ ;;
+ *) die "暂不支持 CPU 架构：$MACHINE";;
 esac
 say "设备识别：CPU=$MACHINE，包管理器=$PM，客户端=$CLIENT"
 mkdir -p "$WORK"; cd "$WORK"; rm -f "$CLIENT" "$LUCI" "$SUM" selected.sha256
