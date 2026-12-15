@@ -1,5 +1,5 @@
 #!/bin/sh
-# OpenRung Universal 9.9.9.5 — one installer for OpenWrt x86_64 and ARM.
+# OpenRung Universal 9.9.9.5 — OpenWrt 24.10.x x86_64 / opkg.
 set -eu
 REPO="mengxianbo/openwrt-openrung"
 RELEASE_TAG="openrung-universal-v9.9.9.5"
