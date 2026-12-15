@@ -9,12 +9,6 @@ on:
       - ".github/workflows/universal-9.9.9.5-apk.yml"
       - "install.sh"
       - "scripts/test_universal_installer_contract.sh"
-  workflow_dispatch:
-    inputs:
-      confirm:
-        description: "Type publish-9.9.9.5-universal to add the missing architecture assets to the existing Release"
-        required: true
-        type: string
 
 permissions:
   actions: read
