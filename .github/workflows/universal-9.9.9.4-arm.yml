@@ -19,7 +19,7 @@ on:
       - "INSTALL-GUIDE.md"
       - "COMPATIBILITY-MANIFEST.json"
       - "scripts/test_universal_installer_contract.sh"
-      - ".github/workflows/universal-9.9.9-arm.yml"
+      - ".github/workflows/universal-9.9.9.4-arm.yml"
 
 permissions:
   contents: read
