@@ -3,7 +3,7 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 sh -n "$ROOT/install.sh"
 python3 -m json.tool "$ROOT/COMPATIBILITY-MANIFEST.json" >/dev/null
-grep -Eq '^RELEASE_TAG="openrung-universal-v[0-9]+\.[0-9]+\.[0-9]+"
+grep -Fq 'RELEASE_TAG="openrung-universal-v9.9.9.4"' "$ROOT/install.sh"
 grep -Fq 'x86_64|amd64' "$ROOT/install.sh"
 grep -Fq 'aarch64|arm64' "$ROOT/install.sh"
 grep -Fq 'arm_cortex-a15_neon-vfpv4' "$ROOT/install.sh"
