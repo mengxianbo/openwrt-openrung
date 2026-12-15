@@ -83,9 +83,8 @@ uname -m
 
 # 确认当前包管理器
 command -v opkg
-command -v apk
 
-# 查看 opkg 声明的包架构（opkg 系统执行）
+# 查看 opkg 声明的 x86_64 包架构
 opkg print-architecture 2>/dev/null
 ```
 
@@ -97,9 +96,6 @@ opkg print-architecture 2>/dev/null
 
 # 查看已安装版本（opkg 系统）
 opkg status openrung-client luci-app-openrung | grep -E '^(Package|Version):'
-
-# 查看已安装版本（apk 系统）
-apk list -I 2>/dev/null | grep -E '^(openrung-client|luci-app-openrung)-'
 
 # 查看本地代理监听
 ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep '127.0.0.1:44025'
@@ -115,7 +111,7 @@ logread -e openrung | tail -n 80
 正式版安装器的预期流程：
 
 1. 检查 root 权限及 OpenWrt 系统身份；拒绝普通 Debian、Ubuntu 和未知发行版。
-2. 识别 CPU 架构以及唯一的原生包管理器（opkg 或 apk）。
+2. 确认设备为 x86_64，并使用 opkg 包管理器。
 3. 校验包管理器声明的架构 ABI，选择对应客户端和 LuCI 软件包。
 4. 下载对应 SHA256 清单和两个软件包。
 5. 对下载文件执行 SHA256 校验；校验失败立即停止。
@@ -148,9 +144,6 @@ uci commit openrung
 ```sh
 # 查看已安装的软件包
 opkg list-installed | grep -i openrung
-# apk 系统使用：
-# apk info | grep -i openrung
-
 # 服务状态和日志
 /etc/init.d/openrung status
 logread -e openrung | tail -n 80
@@ -285,14 +278,6 @@ opkg 卸载示例：
 /etc/init.d/openrung stop
 opkg remove luci-app-openrung
 opkg remove openrung-client
-```
-
-apk 卸载示例：
-
-```sh
-/etc/init.d/openrung stop
-apk del luci-app-openrung
-apk del openrung-client
 ```
 
 ## 生产行为约束
