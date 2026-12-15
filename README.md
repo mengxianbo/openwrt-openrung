@@ -6,21 +6,25 @@ OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包�
 > Release：[`openrung-universal-v9.9.9.5`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.5)  
 > 9.9.9.5 面向 OpenWrt 24.10.x x86_64 / opkg（IPK），LuCI 页面顶部新增作者 GitHub 主页链接。9.9.9.4 的既有 Release、Tag 和全部附件保持不变；9.9.9.4 原有 APKv3 与 ARM 包仍可从旧版 Release 获取。
 
-## 支持架构与包格式
+## 当前正式版支持范围
 
-9.9.9.4 的正式发布目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
+当前默认安装版本 **9.9.9.5** 仅支持：
 
-| CPU 架构 | OpenWrt 包管理器 | 软件包格式 | 包架构 |
-|---|---|---|---|
-| x86_64 / amd64 | opkg | IPK | x86_64 |
-| x86_64 / amd64 | apk-tools v3（OpenWrt 25.12.x） | APKv3 | x86_64 |
-| ARM64 / aarch64 | opkg | IPK | aarch64_generic |
-| ARMv7 | opkg | IPK | arm_cortex-a15_neon-vfpv4 |
-| ARMv5 | opkg | IPK | arm_xscale |
+| 项目 | 当前正式支持目标 |
+|---|---|
+| OpenWrt 版本 | 24.10.x |
+| CPU 架构 | x86_64 / amd64 |
+| 包管理器 | opkg |
+| 软件包格式 | IPK |
+| 客户端包版本 | 9.9.9.5-r1 |
+| LuCI 包版本 | 9.9.9.5-r1 |
+| 本地代理监听 | 127.0.0.1:44025 |
 
-以下不在当前支持范围：ARMv6、Big-endian ARM、ARM APKv3、未知或不匹配的 opkg ABI，以及未经独立 SDK/ABI/设备验收的 ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件。x86_64 的 opkg/IPK 发布目标为 OpenWrt 24.10.x，apk/APKv3 发布目标为 OpenWrt 25.12.x。
+当前 9.9.9.5 Release 只包含 x86_64 / opkg 的客户端 IPK、LuCI IPK 和对应 SHA256 清单。安装器会拒绝 apk/APKv3、ARM 及其他不匹配的平台，不会回退下载旧版软件包。
 
-**CI 构建通过不等于所有实体设备均已完成运行时验收。** ARM 目标已完成对应构建验证，但仍需按具体设备和固件完成安装、网络及长期运行验收。
+**历史兼容包说明：** 9.9.9.4 Release 仍保留此前发布的 x86_64 APKv3、x86_64 IPK，以及 ARM64、ARMv7、ARMv5 IPK 资产。它们只供需要旧版的用户手动查阅，不是当前默认安装源，也不会被 9.9.9.5 安装器自动选用。9.9.9.4 的 Tag、Release 和附件均保持原样。
+
+构建与安装/升级测试通过不等于所有实体设备均已完成长期运行验收。安装前请确认设备确实运行 OpenWrt 24.10.x x86_64，且使用 opkg。
 
 ## 一键安装 / 升级命令
 
@@ -139,21 +143,11 @@ apk-tools v3 / APKv3（仅 x86_64）：
 
 ```sh
 apk update
-apk add --allow-untrusted ./openrung-client_<版本及架构>.apk
-apk add --allow-untrusted ./luci-app-openrung_<版本及架构>.apk
-uci set openrung.main.enabled='1'
-uci commit openrung
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-```
+apk add --allo**9.9.9.5 当前正式版只提供 OpenWrt 24.10.x x86_64 / opkg 的 IPK。** 不要在 apk/APKv3 系统或 ARM 设备上使用 9.9.9.5 的安装命令。
 
-手动安装前请先核对 Release 中的 SHA256 清单。上面的占位文件名必须替换成 Release 中与设备架构完全匹配的实际文件名。
+需要旧版 APKv3 或 ARM 软件包时，请单独进入 [9.9.9.4 历史 Release](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.4)，并按该版本附件和对应说明操作；旧版资产不属于当前默认安装来源。
 
-## 安装后检查
-
-```sh
-# 查看已安装的软件包
-opkg list-installed | grep -i openrung
+ng
 # apk 系统使用：
 # apk info | grep -i openrung
 
@@ -312,25 +306,16 @@ apk del openrung-client
 
 ## 9.9.9.4 发布与验证说明
 
-- 正式 Latest Release：[`OpenRung Universal 9.9.9.4`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.4)。
-- x86_64：OpenWrt 24.10.x 的 opkg/IPK，以及 OpenWrt 25.12.x 的 apk-tools v3/APKv3。
-- ARM64、ARMv7、ARMv5：原生 opkg/IPK。
-- Release 附件包含对应客户端、LuCI 软件包及 SHA256 清单；统一安装器固定下载 9.9.9.4 Release，不跟随 Latest 标签漂移，并在安装前校验软件包哈希及设备包架构。
-- 9.9.9.3 的正式 Release 和附件未被覆盖或修改。
-- CI 构建、软件包校验及安装/升级测试通过，不等于所有实体设备均已完成长期运行验收。
+- 正式 Latest Release：[`OpenRung Universal 9.9.9.4`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-uni## 9.9.9.5 正式发布与校验说明
 
-## 常见排查命令
+- 当前正式 Latest Release：[OpenRung Universal 9.9.9.5](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.5)。
+- 当前正式资产：openrung-client_9.9.9.5-r1_openwrt-opkg_x86_64.ipk、luci-app-openrung_9.9.9.5-r1_openwrt-opkg_all.ipk、IPK-SHA256SUMS-x86_64。
+- GitHub Actions 已完成 x86_64 IPK 构建、软件包校验、OpenWrt 24.10.8 x86_64 安装及原位升级测试，并成功发布 Release。
+- 统一安装器固定使用上述 9.9.9.5 Release 地址，下载客户端、LuCI 软件包及 SHA256 清单；校验失败、架构不符或包管理器不符时停止安装。
+- 安装器验证安装后的客户端和 LuCI 包版本均为 9.9.9.5-r1，启用服务并检查 127.0.0.1:44025 监听。
+- 9.9.9.4 是历史版本，保留其既有 Release、Tag、APKv3/ARM/IPK 附件，不覆盖、不删除，也不作为 9.9.9.5 的备用下载源。
 
-```sh
-# 进程与服务
-/etc/init.d/openrung status
-ps w | grep '[o]penrung'
-
-# 日志
-logread -e openrung | tail -n 100
-
-# 监听端口
-ss -lntp 2>/dev/null | grep ':44025'
+ull | grep ':44025'
 
 # 配置
 uci show openrung
