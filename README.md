@@ -79,9 +79,13 @@ uname -m
 
 # 确认当前包管理器
 command -v opkg
+command -v apk
 
-# 查看 opkg 声明的 x86_64 包架构
+# opkg 系统查看设备支持的包架构
 opkg print-architecture 2>/dev/null
+
+# apk 系统查看设备支持的包架构
+apk --print-arch 2>/dev/null
 ```
 
 ### 安装完成后检查
@@ -90,8 +94,11 @@ opkg print-architecture 2>/dev/null
 # 查看服务状态
 /etc/init.d/openrung status
 
-# 查看已安装版本（opkg 系统）
+# opkg 系统查看已安装版本
 opkg status openrung-client luci-app-openrung | grep -E '^(Package|Version):'
+
+# apk 系统查看已安装版本
+apk list -I 2>/dev/null | grep -E '^(openrung-client|luci-app-openrung)-'
 
 # 查看本地代理监听
 ss -lntp 2>/dev/null | grep '127.0.0.1:44025' || netstat -lnt 2>/dev/null | grep '127.0.0.1:44025'
@@ -119,12 +126,24 @@ logread -e openrung | tail -n 80
 
 仅在已经从同一个正式 Release 下载了**匹配架构、匹配包管理器**的客户端包和 LuCI 包，并完成官方 SHA256 校验后使用。不要混用不同版本或不同 ABI 的包。
 
-opkg / IPK：
+opkg / IPK（x86_64 或匹配的 ARM ABI）：
 
 ```sh
 opkg update
-opkg install ./openrung-client_<版本及架构>.ipk
-opkg install ./luci-app-openrung_<版本及架构>.ipk
+opkg install ./openrung-client_<匹配设备架构>.ipk
+opkg install ./luci-app-openrung_<匹配设备架构>.ipk
+uci set openrung.main.enabled='1'
+uci commit openrung
+/etc/init.d/openrung enable
+/etc/init.d/openrung restart
+```
+
+apk-tools v3 / APKv3（仅 x86_64）：
+
+```sh
+apk update
+apk add --allow-untrusted ./openrung-client_9.9.9.5-r1_openwrt-apkv3_x86_64.apk
+apk add --allow-untrusted ./luci-app-openrung_9.9.9.5-r1_openwrt-apkv3_all.apk
 uci set openrung.main.enabled='1'
 uci commit openrung
 /etc/init.d/openrung enable
