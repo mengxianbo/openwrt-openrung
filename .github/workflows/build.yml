@@ -424,8 +424,10 @@ jobs:
           sh -n package/openrung-client/files/openrung-relays
           sh -n package/openrung-client/files/openrung-identity-reset
           grep -Fq 'sys.call("/etc/init.d/openrung restart' package/luci-app-openrung/openrung.lua
-          ! grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
-          ! grep -Fq 'REGENERATE' package/luci-app-openrung/openrung.lua
+          grep -Fq '/usr/libexec/openrung-identity-reset' package/luci-app-openrung/openrung.lua
+          grep -Fq '重新生成设备识别码' package/luci-app-openrung/openrung.lua
+          grep -Fq '不会备份旧识别码' package/luci-app-openrung/openrung.lua
+          ! grep -Eq 'BACKUP=|mktemp.*openrung-identity|restore_previous_identity|cp -p .*STATE_DIR' package/openrung-client/files/openrung-identity-reset
           luac5.1 -p package/luci-app-openrung/openrung.lua
           grep -Fq 'sys.user.checkpasswd("root", password)' package/luci-app-openrung/openrung.lua
           grep -Fq 'input.type = "password"' package/luci-app-openrung/openrung.lua
