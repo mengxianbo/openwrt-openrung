@@ -17,7 +17,7 @@ on:
       - "COMPATIBILITY-MANIFEST.json"
       - "scripts/patch_openrung_*.py"
       - "scripts/sync_openrung_singbox_goldens.py"
-      - ".github/workflows/universal-apk-25.12.yml"
+      - ".github/workflows/universal-9.9.9.4-apk.yml"
 
 permissions:
   contents: read
