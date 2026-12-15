@@ -2,23 +2,23 @@
 
 OpenRung 是面向 OpenWrt 的客户端与 LuCI 管理插件。仓库同时包含客户端打包、LuCI 页面、架构构建脚本、统一安装器、兼容性测试和发布工作流。
 
-> **当前正式版本：OpenRung Universal 9.9.9.3**  
-> Release：[`openrung-universal-v9.9.9.3`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3)  
-> 9.9.9.3 已正式发布，包含 x86_64（opkg/IPK、apk/APKv3）及 ARM64、ARMv7、ARMv5（opkg/IPK）。9.9.9.1 的正式标签和 Release 资产保持不变。
+> **当前正式版本：OpenRung Universal 9.9.9.4**  
+> Release：[`openrung-universal-v9.9.9.4`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.4)（当前 Latest）  
+> 9.9.9.4 已正式发布，Release 附件包含 x86_64（opkg/IPK、apk/APKv3）及 ARM64、ARMv7、ARMv5（opkg/IPK）软件包和对应 SHA256 校验清单。此前 9.9.9.3 的正式标签及 Release 资产保持不变。
 
 ## 支持架构与包格式
 
-9.9.9.3 的构建目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
+9.9.9.4 的正式发布目标如下。实际安装必须同时满足设备 CPU、OpenWrt 包管理器及其声明的包架构；安装器不会因架构不匹配而强行安装。
 
 | CPU 架构 | OpenWrt 包管理器 | 软件包格式 | 包架构 |
 |---|---|---|---|
 | x86_64 / amd64 | opkg | IPK | x86_64 |
-| x86_64 / amd64 | apk-tools v3 | APKv3 | x86_64 |
+| x86_64 / amd64 | apk-tools v3（OpenWrt 25.12.x） | APKv3 | x86_64 |
 | ARM64 / aarch64 | opkg | IPK | aarch64_generic |
 | ARMv7 | opkg | IPK | arm_cortex-a15_neon-vfpv4 |
 | ARMv5 | opkg | IPK | arm_xscale |
 
-以下不在当前支持范围：ARMv6、Big-endian ARM、ARM APKv3、未知或不匹配的 opkg ABI，以及未经独立 SDK/ABI/设备验收的 ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件。
+以下不在当前支持范围：ARMv6、Big-endian ARM、ARM APKv3、未知或不匹配的 opkg ABI，以及未经独立 SDK/ABI/设备验收的 ImmortalWrt、iStoreOS、LEDE、KWRT 等第三方固件。x86_64 的 opkg/IPK 发布目标为 OpenWrt 24.10.x，apk/APKv3 发布目标为 OpenWrt 25.12.x。
 
 **CI 构建通过不等于所有实体设备均已完成运行时验收。** ARM 目标已完成对应构建验证，但仍需按具体设备和固件完成安装、网络及长期运行验收。
 
@@ -270,13 +270,13 @@ export default {
 /root/.config/openrung/client-id
 ```
 
-LuCI 页面会显示本设备识别码。按照当前实现，**通过 LuCI“重启服务”按钮执行的手动身份重置流程**会调用：
+LuCI 页面会显示本设备识别码。当前版本提供手动“重新生成设备识别码”操作（仅由用户主动触发），对应执行程序为：
 
 ```
 /usr/libexec/openrung-identity-reset
 ```
 
-该流程会备份旧身份、停止服务、生成新身份并等待 Broker 注册；如果重置失败且存在旧身份，会尝试回滚。普通系统启动、自动重连和系统触发的服务重启不会主动轮换身份。不要把身份文件当作普通缓存随意删除。
+该流程会停止服务、删除旧身份文件并重新启动客户端，等待生成新的设备识别码；旧身份不会自动备份或回滚。新身份可能需要重新激活。普通系统启动、自动重连和系统触发的服务重启不会主动轮换身份。不要把身份文件当作普通缓存随意删除。
 
 ## 升级、重装与卸载
 
@@ -310,13 +310,14 @@ apk del openrung-client
 - 保留现有 LuCI 生产页面布局、Broker 域名编辑及其验证流程。
 - 不把实验性功能或未经验收的功能混入正式生产版本。
 
-## CI 与发布验证
+## 9.9.9.4 发布与验证说明
 
-- 正式 Release：[`OpenRung Universal 9.9.9.2`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.3)。
-- x86_64：opkg/IPK 与 apk-tools v3/APKv3。
+- 正式 Latest Release：[`OpenRung Universal 9.9.9.4`](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-universal-v9.9.9.4)。
+- x86_64：OpenWrt 24.10.x 的 opkg/IPK，以及 OpenWrt 25.12.x 的 apk-tools v3/APKv3。
 - ARM64、ARMv7、ARMv5：原生 opkg/IPK。
-- Release 附件包含对应软件包及 SHA256 清单；安装器下载后先校验再安装。
-- CI 构建和安装/升级测试通过不等于所有实体设备均已完成长期运行验收。
+- Release 附件包含对应客户端、LuCI 软件包及 SHA256 清单；统一安装器固定下载 9.9.9.4 Release，不跟随 Latest 标签漂移，并在安装前校验软件包哈希及设备包架构。
+- 9.9.9.3 的正式 Release 和附件未被覆盖或修改。
+- CI 构建、软件包校验及安装/升级测试通过，不等于所有实体设备均已完成长期运行验收。
 
 ## 常见排查命令
 
