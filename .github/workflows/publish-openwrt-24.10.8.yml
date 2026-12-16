@@ -60,10 +60,124 @@ jobs:
           test -s IPK-SHA256SUMS
           test -s openrung-ipk.zip
           sha256sum -c IPK-SHA256SUMS
-          gzip -t openrung-client_x86_64.ipk
-          gzip -t luci-app-openrung_all.ipk
-          tar -tzf openrung-client_x86_64.ipk >/dev/null
-          tar -tzf luci-app-openrung_all.ipk >/dev/null
+          # OpenWrt .ipk files are Debian ar containers, not standalone gzip/tar.gz files.
+          # Validate the ar envelope and both embedded tarballs without assuming compression.
+          for ipk in openrung-client_x86_64.ipk luci-app-openrung_all.ipk; do
+            ar t "$ipk" > "${ipk}.members"
+            grep -qx 'debian-binary' "${ipk}.members"
+            grep -Eq '^(control|control\.tar\.(gz|xz|zst))
+          if find . -maxdepth 1 -type f \( -name '*.apk' -o -iname '*arm*' -o -iname '*aarch64*' \) | grep -q .; then
+            echo 'Unexpected APK or ARM asset in single-target release payload' >&2
+            exit 1
+          fi
+          VERSIONED_CLIENT=$(find . -maxdepth 1 -type f -name 'openrung-client_*_x86_64.ipk' ! -name 'openrung-client_x86_64.ipk' -print -quit)
+          test -n "$VERSIONED_CLIENT"
+          VERSION=$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
+          TAG="openrung-openwrt-24.10.8-x86_64-v${VERSION}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Release tag: $TAG"
+
+      - name: Refuse existing tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists: $TAG" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Git tag already exists: $TAG" >&2
+            exit 1
+          fi
+
+      - name: Publish immutable x86_64 IPK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets=(release-assets/openrung-client_x86_64.ipk release-assets/luci-app-openrung_all.ipk release-assets/IPK-SHA256SUMS release-assets/openrung-ipk.zip)
+          shopt -s nullglob
+          versioned_assets=(release-assets/openrung-client_*_x86_64.ipk release-assets/luci-app-openrung_*_all.ipk)
+          assets+=("${versioned_assets[@]}")
+          source_assets=(release-assets/*-source-*.tar.gz)
+          if (( ${#source_assets[@]} > 0 )); then
+            assets+=("${source_assets[@]}")
+          else
+            echo "No source archive attached; publishing verified IPKs and checksum manifest."
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 r29233-443ec4032a, x86_64/amd64, opkg/IPK. Includes the complete Universal branch integration: IPv6 policy, PassWall IPv6 guard, and runtime Broker hostname/IP controls. The Broker origin IP pins only the configured official Broker HTTPS hostname while preserving TLS SNI and certificate verification; failed custom-IP attempts fall back to DNS. Ordinary custom hostnames do not enable Cloudflare ECH. The local SOCKS5 endpoint remains fixed at 127.0.0.1:44025. One x86_64 client IPK and one architecture-independent LuCI IPK. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f make_latest=true
+ "${ipk}.members"
+            grep -Eq '^(data|data\.tar\.(gz|xz|zst))
+          if find . -maxdepth 1 -type f \( -name '*.apk' -o -iname '*arm*' -o -iname '*aarch64*' \) | grep -q .; then
+            echo 'Unexpected APK or ARM asset in single-target release payload' >&2
+            exit 1
+          fi
+          VERSIONED_CLIENT=$(find . -maxdepth 1 -type f -name 'openrung-client_*_x86_64.ipk' ! -name 'openrung-client_x86_64.ipk' -print -quit)
+          test -n "$VERSIONED_CLIENT"
+          VERSION=$(basename "$VERSIONED_CLIENT" | sed -E 's/^openrung-client_(.*)_x86_64\.ipk$/\1/')
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] || { echo "Unexpected package version: $VERSION" >&2; exit 1; }
+          TAG="openrung-openwrt-24.10.8-x86_64-v${VERSION}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Release tag: $TAG"
+
+      - name: Refuse existing tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists: $TAG" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Git tag already exists: $TAG" >&2
+            exit 1
+          fi
+
+      - name: Publish immutable x86_64 IPK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets=(release-assets/openrung-client_x86_64.ipk release-assets/luci-app-openrung_all.ipk release-assets/IPK-SHA256SUMS release-assets/openrung-ipk.zip)
+          shopt -s nullglob
+          versioned_assets=(release-assets/openrung-client_*_x86_64.ipk release-assets/luci-app-openrung_*_all.ipk)
+          assets+=("${versioned_assets[@]}")
+          source_assets=(release-assets/*-source-*.tar.gz)
+          if (( ${#source_assets[@]} > 0 )); then
+            assets+=("${source_assets[@]}")
+          else
+            echo "No source archive attached; publishing verified IPKs and checksum manifest."
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 r29233-443ec4032a, x86_64/amd64, opkg/IPK. Includes the complete Universal branch integration: IPv6 policy, PassWall IPv6 guard, and runtime Broker hostname/IP controls. The Broker origin IP pins only the configured official Broker HTTPS hostname while preserving TLS SNI and certificate verification; failed custom-IP attempts fall back to DNS. Ordinary custom hostnames do not enable Cloudflare ECH. The local SOCKS5 endpoint remains fixed at 127.0.0.1:44025. One x86_64 client IPK and one architecture-independent LuCI IPK. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
+          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f make_latest=true
+ "${ipk}.members"
+            mkdir -p "verify-${ipk}"
+            (cd "verify-${ipk}" && ar x "../$ipk")
+            test -s "verify-${ipk}/debian-binary"
+            control_file="$(find "verify-${ipk}" -maxdepth 1 -type f -name 'control*' -print -quit)"
+            data_file="$(find "verify-${ipk}" -maxdepth 1 -type f -name 'data*' -print -quit)"
+            test -n "$control_file" && test -n "$data_file"
+            case "$control_file" in
+              *.gz) gzip -t "$control_file"; tar -tzf "$control_file" >/dev/null ;;
+              *.xz) xz -t "$control_file"; tar -tJf "$control_file" >/dev/null ;;
+              *.zst) zstd -t "$control_file"; tar --zstd -tf "$control_file" >/dev/null ;;
+              *) tar -tf "$control_file" >/dev/null ;;
+            esac
+            case "$data_file" in
+              *.gz) gzip -t "$data_file"; tar -tzf "$data_file" >/dev/null ;;
+              *.xz) xz -t "$data_file"; tar -tJf "$data_file" >/dev/null ;;
+              *.zst) zstd -t "$data_file"; tar --zstd -tf "$data_file" >/dev/null ;;
+              *) tar -tf "$data_file" >/dev/null ;;
+            esac
+          done
           if find . -maxdepth 1 -type f \( -name '*.apk' -o -iname '*arm*' -o -iname '*aarch64*' \) | grep -q .; then
             echo 'Unexpected APK or ARM asset in single-target release payload' >&2
             exit 1
