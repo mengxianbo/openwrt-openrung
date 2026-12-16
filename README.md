@@ -341,11 +341,3 @@ uci show openrung
 许可证：GPL-3.0-or-later。
 
 ---
-
-## 赞赏支持
-
-如果 OpenRung 对你有所帮助，欢迎赞赏支持项目持续维护。
-
-[**微信赞赏支持**](wxp://f2f0G7nmfuUhAtLkyTuop122UnKV8ukyeSMk3vu8xz8rNuUHwy-0-4hoZV17jolRDe1X)
-
-> 请使用支持微信的手机环境打开此链接。部分浏览器或 GitHub 页面可能会拦截自定义协议；如无法唤起微信，请在微信内打开本 README 链接后再试。
