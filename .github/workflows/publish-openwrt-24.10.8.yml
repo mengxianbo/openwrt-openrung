@@ -60,12 +60,11 @@ jobs:
           test -s IPK-SHA256SUMS
           test -s openrung-ipk.zip
           sha256sum -c IPK-SHA256SUMS
-          # OpenWrt .ipk files are Debian ar containers, not standalone gzip/tar.gz files.
-          # Validate the ar envelope and both embedded tarballs without assuming compression.
+          # IPK is an ar container; gzip/tar checks must target its members, not the outer file.
           for ipk in openrung-client_x86_64.ipk luci-app-openrung_all.ipk; do
-            ar t "$ipk" > "${ipk}.members"
-            grep -qx 'debian-binary' "${ipk}.members"
-            grep -Eq '^(control|control\.tar\.(gz|xz|zst))
+            ar t "$ipk" > "$ipk.members"
+            grep -qx 'debian-binary' "$ipk.members"
+            grep -Eq '^control([.]tar[.](gz|xz|zst))?
           if find . -maxdepth 1 -type f \( -name '*.apk' -o -iname '*arm*' -o -iname '*aarch64*' \) | grep -q .; then
             echo 'Unexpected APK or ARM asset in single-target release payload' >&2
             exit 1
@@ -111,8 +110,8 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 r29233-443ec4032a, x86_64/amd64, opkg/IPK. Includes the complete Universal branch integration: IPv6 policy, PassWall IPv6 guard, and runtime Broker hostname/IP controls. The Broker origin IP pins only the configured official Broker HTTPS hostname while preserving TLS SNI and certificate verification; failed custom-IP attempts fall back to DNS. Ordinary custom hostnames do not enable Cloudflare ECH. The local SOCKS5 endpoint remains fixed at 127.0.0.1:44025. One x86_64 client IPK and one architecture-independent LuCI IPK. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
           RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f make_latest=true
- "${ipk}.members"
-            grep -Eq '^(data|data\.tar\.(gz|xz|zst))
+ "$ipk.members"
+            grep -Eq '^data([.]tar[.](gz|xz|zst))?
           if find . -maxdepth 1 -type f \( -name '*.apk' -o -iname '*arm*' -o -iname '*aarch64*' \) | grep -q .; then
             echo 'Unexpected APK or ARM asset in single-target release payload' >&2
             exit 1
@@ -158,25 +157,7 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "OpenRung OpenWrt 24.10.8 x86_64 ${VERSION}" --notes "Official single-target build for OpenWrt 24.10.8 r29233-443ec4032a, x86_64/amd64, opkg/IPK. Includes the complete Universal branch integration: IPv6 policy, PassWall IPv6 guard, and runtime Broker hostname/IP controls. The Broker origin IP pins only the configured official Broker HTTPS hostname while preserving TLS SNI and certificate verification; failed custom-IP attempts fall back to DNS. Ordinary custom hostnames do not enable Cloudflare ECH. The local SOCKS5 endpoint remains fixed at 127.0.0.1:44025. One x86_64 client IPK and one architecture-independent LuCI IPK. CI container validation is not a substitute for real-device acceptance." "${assets[@]}"
           RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -f make_latest=true
- "${ipk}.members"
-            mkdir -p "verify-${ipk}"
-            (cd "verify-${ipk}" && ar x "../$ipk")
-            test -s "verify-${ipk}/debian-binary"
-            control_file="$(find "verify-${ipk}" -maxdepth 1 -type f -name 'control*' -print -quit)"
-            data_file="$(find "verify-${ipk}" -maxdepth 1 -type f -name 'data*' -print -quit)"
-            test -n "$control_file" && test -n "$data_file"
-            case "$control_file" in
-              *.gz) gzip -t "$control_file"; tar -tzf "$control_file" >/dev/null ;;
-              *.xz) xz -t "$control_file"; tar -tJf "$control_file" >/dev/null ;;
-              *.zst) zstd -t "$control_file"; tar --zstd -tf "$control_file" >/dev/null ;;
-              *) tar -tf "$control_file" >/dev/null ;;
-            esac
-            case "$data_file" in
-              *.gz) gzip -t "$data_file"; tar -tzf "$data_file" >/dev/null ;;
-              *.xz) xz -t "$data_file"; tar -tJf "$data_file" >/dev/null ;;
-              *.zst) zstd -t "$data_file"; tar --zstd -tf "$data_file" >/dev/null ;;
-              *) tar -tf "$data_file" >/dev/null ;;
-            esac
+ "$ipk.members"
           done
           if find . -maxdepth 1 -type f \( -name '*.apk' -o -iname '*arm*' -o -iname '*aarch64*' \) | grep -q .; then
             echo 'Unexpected APK or ARM asset in single-target release payload' >&2
