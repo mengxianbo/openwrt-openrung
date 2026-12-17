@@ -44,7 +44,7 @@ jobs:
             }
 
             // Keep runs tied to the exact 9.9.9.5 tag/version, plus this cleanup run.
-            const runs = await github.paginate(github.rest.actions.listWorkflowRuns,
+            const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo,
               { owner, repo, per_page: 100 }, response => response.data.workflow_runs);
             const keepRuns = runs.filter(r => r.id === currentRunId || r.head_branch === keepTag ||
               (r.head_branch || '').includes(keepVersion) || (r.display_title || '').includes(keepVersion));
