@@ -54,7 +54,7 @@ jobs:
             const releases = await github.paginate(github.rest.repos.listReleases,
               { owner, repo, per_page: 100 });
             const oldReleases = releases.filter(r => r.id !== keepRelease.data.id);
-            const tags = await github.paginate(github.rest.git.listMatchingRefs,
+            const tags = await github.paginate(github.rest.git.getMatchingRefs,
               { owner, repo, ref: 'tags/' });
             const oldTags = tags.filter(t => t.ref !== 'refs/tags/' + keepTag);
 
