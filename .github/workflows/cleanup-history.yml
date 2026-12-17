@@ -37,7 +37,7 @@ jobs:
             const assets = await github.paginate(github.rest.repos.listReleaseAssets,
               { owner, repo, release_id: keepRelease.data.id, per_page: 100 });
             const hasVersionedPackage = assets.some(a =>
-              a.name.includes(keepVersion) && /\\.(ipk|apk|zip)$/i.test(a.name));
+              a.name.includes(keepVersion) && (a.name.endsWith('.ipk') || a.name.endsWith('.apk') || a.name.endsWith('.zip')));
             if (!hasVersionedPackage || assets.length === 0) {
               core.setFailed('Safety stop: 9.9.9.5 release assets were not verified. Nothing was deleted.');
               return;
@@ -84,7 +84,7 @@ jobs:
             }
             const tagBatch = oldTags.slice(0, 75);
             for (const tag of tagBatch) {
-              const tagName = tag.ref.replace(/^refs\\/tags\\//, '');
+              const tagName = tag.ref.slice('refs/tags/'.length);
               await github.rest.git.deleteRef({ owner, repo, ref: 'tags/' + tagName });
             }
             core.notice('Deleted this pass: ' + runBatch.length + ' old runs (and their artifacts), ' +
